@@ -309,45 +309,51 @@ export default function HomePage() {
 
             </div>
 
-            {/* Right KPI & Live Database Stats Grid (5 cols) */}
-            <div className="lg:col-span-5 grid grid-cols-2 gap-3.5">
-              
-              <div className="bg-white border border-slate-200/90 p-5 rounded-2xl shadow-sm space-y-2 hover:border-indigo-200 transition">
-                <div className="w-9 h-9 rounded-xl bg-indigo-50 text-[#5A4BDA] flex items-center justify-center font-bold">
-                  <Users className="w-4 h-4" />
+            {/* Right EdTech Ecosystem Quick-Launch Grid (5 cols) */}
+            <div className="lg:col-span-5 grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div
+                onClick={() => navigate('mentors')}
+                className="bg-white border border-slate-200/90 p-5 rounded-2xl shadow-sm space-y-2.5 hover:border-[#5A4BDA] hover:shadow-md cursor-pointer transition group"
+              >
+                <div className="w-10 h-10 rounded-xl bg-indigo-50 text-[#5A4BDA] flex items-center justify-center">
+                  <Video className="w-5 h-5" />
                 </div>
-                <div className="text-2xl sm:text-3xl font-black text-[#1B2124]">{platformStats.totalUsers || 0}</div>
-                <div className="text-xs font-bold text-slate-500 uppercase tracking-wider">Registered Accounts</div>
-                <p className="text-[11px] text-slate-500 leading-tight">Live verified accounts stored in SQLite.</p>
+                <div className="text-sm font-extrabold text-[#1B2124] group-hover:text-[#5A4BDA] transition">Live 1-on-1 Mentors</div>
+                <p className="text-[11px] text-slate-500 leading-relaxed">Book verified rankers &amp; faculty for Free or paid live doubt sessions.</p>
               </div>
 
-              <div className="bg-white border border-slate-200/90 p-5 rounded-2xl shadow-sm space-y-2 hover:border-teal-200 transition">
-                <div className="w-9 h-9 rounded-xl bg-teal-50 text-[#0F766E] flex items-center justify-center font-bold">
-                  <FileText className="w-4 h-4" />
+              <div
+                onClick={() => navigate('ncert')}
+                className="bg-white border border-slate-200/90 p-5 rounded-2xl shadow-sm space-y-2.5 hover:border-[#0F766E] hover:shadow-md cursor-pointer transition group"
+              >
+                <div className="w-10 h-10 rounded-xl bg-teal-50 text-[#0F766E] flex items-center justify-center">
+                  <BookOpen className="w-5 h-5" />
                 </div>
-                <div className="text-2xl sm:text-3xl font-black text-[#1B2124]">{platformStats.totalNotes || 0}</div>
-                <div className="text-xs font-bold text-slate-500 uppercase tracking-wider">Published Notes</div>
-                <p className="text-[11px] text-slate-500 leading-tight">{platformStats.totalStudyMaterials || 0} free study materials available.</p>
+                <div className="text-sm font-extrabold text-[#1B2124] group-hover:text-[#0F766E] transition">NCERT Hub &amp; Tests</div>
+                <p className="text-[11px] text-slate-500 leading-relaxed">Interactive book reader with free Easy, Medium &amp; Hard chapter tests.</p>
               </div>
 
-              <div className="bg-white border border-slate-200/90 p-5 rounded-2xl shadow-sm space-y-2 hover:border-amber-200 transition">
-                <div className="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center font-bold">
-                  <GraduationCap className="w-4 h-4" />
+              <div
+                onClick={() => navigate('pyqs')}
+                className="bg-white border border-slate-200/90 p-5 rounded-2xl shadow-sm space-y-2.5 hover:border-amber-400 hover:shadow-md cursor-pointer transition group"
+              >
+                <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+                  <FileText className="w-5 h-5" />
                 </div>
-                <div className="text-2xl sm:text-3xl font-black text-[#1B2124]">{platformStats.totalMentors || 0}</div>
-                <div className="text-xs font-bold text-slate-500 uppercase tracking-wider">Active Mentors</div>
-                <p className="text-[11px] text-slate-500 leading-tight">Admin-approved faculty for 1-on-1 classes.</p>
+                <div className="text-sm font-extrabold text-[#1B2124] group-hover:text-amber-700 transition">PYQs &amp; Topper Notes</div>
+                <p className="text-[11px] text-slate-500 leading-relaxed">Previous year question papers, exam blueprints &amp; revision decks.</p>
               </div>
 
-              <div className="bg-white border border-slate-200/90 p-5 rounded-2xl shadow-sm space-y-2 hover:border-slate-300 transition">
-                <div className="w-9 h-9 rounded-xl bg-slate-100 text-[#1B2124] flex items-center justify-center font-bold">
-                  <ShieldCheck className="w-4 h-4" />
+              <div
+                onClick={() => navigate('current-affairs')}
+                className="bg-white border border-slate-200/90 p-5 rounded-2xl shadow-sm space-y-2.5 hover:border-slate-400 hover:shadow-md cursor-pointer transition group"
+              >
+                <div className="w-10 h-10 rounded-xl bg-slate-100 text-[#1B2124] flex items-center justify-center">
+                  <Calendar className="w-5 h-5" />
                 </div>
-                <div className="text-2xl sm:text-3xl font-black text-[#1B2124]">6 Tracks</div>
-                <div className="text-xs font-bold text-slate-500 uppercase tracking-wider">Exam Curriculums</div>
-                <p className="text-[11px] text-slate-500 leading-tight">JEE, NEET, UPSC, SSC, Banking &amp; Defense.</p>
+                <div className="text-sm font-extrabold text-[#1B2124] group-hover:text-[#5A4BDA] transition">News &amp; Media + Groups</div>
+                <p className="text-[11px] text-slate-500 leading-relaxed">Multimedia exam briefs, study groups &amp; peer doubt discussions.</p>
               </div>
-
             </div>
 
           </div>
@@ -476,7 +482,7 @@ export default function HomePage() {
             onClick={() => navigate('mentors')}
             className="text-xs font-bold text-[#5A4BDA] hover:text-[#4938C7] flex items-center gap-1 transition"
           >
-            <span>See All Verified Mentors ({mentors.length})</span>
+            <span>See All Verified Mentors</span>
             <ArrowRight className="w-3.5 h-3.5" />
           </button>
         </div>
@@ -696,24 +702,30 @@ export default function HomePage() {
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-2xs grid grid-cols-1 md:grid-cols-3 gap-6">
           <div className="flex items-start gap-3.5">
-            <div className="w-9 h-9 rounded-xl bg-[#5A4BDA] text-white font-black text-sm flex items-center justify-center shrink-0">01</div>
+            <div className="w-10 h-10 rounded-xl bg-[#5A4BDA] text-white flex items-center justify-center shrink-0">
+              <Compass className="w-5 h-5" />
+            </div>
             <div>
               <h3 className="text-sm font-black text-[#1B2124]">Choose Your Exam Track</h3>
               <p className="text-xs text-slate-500 mt-1 leading-relaxed">Select JEE, NEET, UPSC, SSC, Banking, or Defense to filter relevant notes, NCERT chapters, PYQs, and study blueprints.</p>
             </div>
           </div>
           <div className="flex items-start gap-3.5">
-            <div className="w-9 h-9 rounded-xl bg-[#0F766E] text-white font-black text-sm flex items-center justify-center shrink-0">02</div>
+            <div className="w-10 h-10 rounded-xl bg-[#0F766E] text-white flex items-center justify-center shrink-0">
+              <Video className="w-5 h-5" />
+            </div>
             <div>
               <h3 className="text-sm font-black text-[#1B2124]">Learn with Verified Mentors</h3>
               <p className="text-xs text-slate-500 mt-1 leading-relaxed">Book dedicated 1-on-1 live interactive sessions with admin-verified rankers and subject specialists.</p>
             </div>
           </div>
           <div className="flex items-start gap-3.5">
-            <div className="w-9 h-9 rounded-xl bg-[#1B2124] text-white font-black text-sm flex items-center justify-center shrink-0">03</div>
+            <div className="w-10 h-10 rounded-xl bg-[#1B2124] text-white flex items-center justify-center shrink-0">
+              <TrendingUp className="w-5 h-5" />
+            </div>
             <div>
               <h3 className="text-sm font-black text-[#1B2124]">Download &amp; Track Progress</h3>
-              <p className="text-xs text-slate-500 mt-1 leading-relaxed">Access purchased notes, free study materials, session messages, and wallet earnings inside your account library.</p>
+              <p className="text-xs text-slate-500 mt-1 leading-relaxed">Access purchased notes, NCERT test reports, session messages, and wallet earnings inside your account library.</p>
             </div>
           </div>
         </div>

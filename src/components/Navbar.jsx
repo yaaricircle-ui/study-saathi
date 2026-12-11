@@ -206,16 +206,6 @@ export default function Navbar() {
             >
               PYQs
             </button>
-            <button
-              onClick={() => navigate('become-mentor')}
-              className={`px-2.5 py-2 rounded-lg transition whitespace-nowrap ${
-                currentPage === 'become-mentor'
-                  ? 'text-[#5A4BDA] bg-indigo-50 font-extrabold'
-                  : 'text-slate-700 hover:text-[#5A4BDA] hover:bg-slate-50'
-              }`}
-            >
-              Careers
-            </button>
 
             {/* More Dropdown */}
             <div className="relative">
