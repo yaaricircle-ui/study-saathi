@@ -1829,8 +1829,9 @@ app.post('/api/ncert/test-attempts', (req, res) => {
   });
 });
 
-// Newsletter & Editorial Briefs (formerly Current Affairs)
+// NEWS & MEDIA / Newsletter & Editorial Briefs
 app.get('/api/current-affairs', (req, res) => {
+  const commentCountStmt = db.prepare('SELECT COUNT(*) as cnt FROM news_comments WHERE news_id = ?');
   const articles = db.prepare('SELECT * FROM current_affairs ORDER BY rowid DESC').all().map(a => ({
     id: a.id,
     title: a.title,
@@ -1842,11 +1843,14 @@ app.get('/api/current-affairs', (req, res) => {
     authorRole: a.author_role || 'Editorial Desk',
     authorEmail: a.author_email || '',
     image: a.image,
+    mediaType: a.media_type || 'article',
+    mediaUrl: a.media_url || '',
     excerpt: a.excerpt,
     content: a.content,
     prelimsPointers: a.prelims_pointers_json ? JSON.parse(a.prelims_pointers_json) : [],
     mainsQuestion: a.mains_question,
-    period: a.period || 'Daily'
+    period: a.period || 'Daily',
+    commentsCount: commentCountStmt.get(a.id)?.cnt || 0
   }));
 
   const highlights = db.prepare('SELECT highlight_text FROM today_highlights ORDER BY id DESC LIMIT 5').all().map(h => h.highlight_text);
@@ -1854,10 +1858,10 @@ app.get('/api/current-affairs', (req, res) => {
   res.json({ articles, todayHighlights: highlights });
 });
 
-app.post('/api/current-affairs', (req, res) => {
-  const { title, category, excerpt, content, prelimsPointers, mainsQuestion, author, authorRole, authorEmail, period, image, readTime } = req.body;
+app.post('/api/current-affairs', upload.single('mediaFile'), (req, res) => {
+  const { title, category, excerpt, content, prelimsPointers, mainsQuestion, author, authorRole, authorEmail, period, image, readTime, mediaType, mediaUrl } = req.body || {};
   if (!title || !title.trim() || !content || !content.trim()) {
-    return res.status(400).json({ error: 'Newsletter title and content are required' });
+    return res.status(400).json({ error: 'Title and descriptive content are required' });
   }
   const id = 'nl-' + Date.now();
   const dateStr = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'long', year: 'numeric' });
@@ -1865,25 +1869,34 @@ app.post('/api/current-affairs', (req, res) => {
   const finalRole = (authorRole && authorRole.trim()) ? authorRole.trim() : 'Admin';
   const finalPeriod = period || 'Daily';
   const finalCategory = category || 'General';
-  const finalImage = image || 'https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?auto=format&fit=crop&w=600&q=80';
+  const uploadedUrl = req.file ? `/uploads/${req.file.filename}` : '';
+  const finalMediaType = mediaType || (req.file ? (req.file.mimetype.startsWith('video/') ? 'video' : req.file.mimetype.startsWith('audio/') ? 'audio' : 'photo') : 'article');
+  const finalMediaUrl = uploadedUrl || (mediaUrl ? String(mediaUrl).trim() : '');
+  const finalImage = (finalMediaType === 'photo' && finalMediaUrl)
+    ? finalMediaUrl
+    : (image || 'https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?auto=format&fit=crop&w=600&q=80');
   const finalReadTime = readTime || `${Math.max(2, Math.ceil(content.split(/\s+/).length / 120))} min read`;
   const finalExcerpt = (excerpt && excerpt.trim()) ? excerpt.trim() : content.trim().slice(0, 140) + '...';
-  const pointers = Array.isArray(prelimsPointers) ? prelimsPointers : [];
+  let pointers = [];
+  if (Array.isArray(prelimsPointers)) pointers = prelimsPointers;
+  else if (typeof prelimsPointers === 'string' && prelimsPointers.trim()) {
+    try { pointers = JSON.parse(prelimsPointers); } catch { pointers = prelimsPointers.split('\n').map(s => s.trim()).filter(Boolean); }
+  }
 
   db.prepare(`
-    INSERT INTO current_affairs (id, title, category, tag, date, read_time, author, author_role, author_email, image, excerpt, content, prelims_pointers_json, mains_question, period, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, date('now'))
-  `).run(id, title.trim(), finalCategory, finalCategory, dateStr, finalReadTime, finalAuthor, finalRole, authorEmail || '', finalImage, finalExcerpt, content.trim(), JSON.stringify(pointers), mainsQuestion || '', finalPeriod);
+    INSERT INTO current_affairs (id, title, category, tag, date, read_time, author, author_role, author_email, image, media_type, media_url, excerpt, content, prelims_pointers_json, mains_question, period, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, date('now'))
+  `).run(id, title.trim(), finalCategory, finalCategory, dateStr, finalReadTime, finalAuthor, finalRole, authorEmail || '', finalImage, finalMediaType, finalMediaUrl, finalExcerpt, content.trim(), JSON.stringify(pointers), mainsQuestion || '', finalPeriod);
 
   createNotification({
     targetRole: 'all',
-    message: `New Newsletter post by ${finalAuthor}: "${title.trim()}"`,
+    message: `New NEWS & MEDIA post by ${finalAuthor}: "${title.trim()}"`,
     linkPage: 'current-affairs'
   });
 
   res.status(201).json({
     success: true,
-    message: 'Newsletter post published',
+    message: 'Published to NEWS & MEDIA!',
     article: {
       id,
       title: title.trim(),
@@ -1895,12 +1908,34 @@ app.post('/api/current-affairs', (req, res) => {
       authorRole: finalRole,
       authorEmail: authorEmail || '',
       image: finalImage,
+      mediaType: finalMediaType,
+      mediaUrl: finalMediaUrl,
       excerpt: finalExcerpt,
       content: content.trim(),
       prelimsPointers: pointers,
       mainsQuestion: mainsQuestion || '',
-      period: finalPeriod
+      period: finalPeriod,
+      commentsCount: 0
     }
+  });
+});
+
+app.get('/api/current-affairs/:id/comments', (req, res) => {
+  const comments = db.prepare('SELECT * FROM news_comments WHERE news_id = ? ORDER BY id ASC').all(req.params.id);
+  res.json({ comments });
+});
+
+app.post('/api/current-affairs/:id/comments', (req, res) => {
+  const { message, senderName, senderRole } = req.body || {};
+  if (!message || !message.trim()) return res.status(400).json({ error: 'Message cannot be empty' });
+  const now = new Date().toISOString();
+  const info = db.prepare(`
+    INSERT INTO news_comments (news_id, sender_name, sender_role, message, created_at)
+    VALUES (?, ?, ?, ?, ?)
+  `).run(req.params.id, senderName || 'Reader', senderRole || 'Student', message.trim(), now);
+  res.status(201).json({
+    success: true,
+    comment: { id: info.lastInsertRowid, news_id: req.params.id, sender_name: senderName || 'Reader', sender_role: senderRole || 'Student', message: message.trim(), created_at: now }
   });
 });
 
@@ -2180,6 +2215,62 @@ app.post('/api/community/:id/reply', (req, res) => {
       body: body.trim(),
       timeAgo: dateStr
     }
+  });
+});
+
+// Study Groups & Group Chat APIs inside Community
+app.get('/api/community/groups', (req, res) => {
+  const msgCountStmt = db.prepare('SELECT COUNT(*) as cnt FROM study_group_messages WHERE group_id = ?');
+  const groups = db.prepare('SELECT * FROM study_groups ORDER BY rowid DESC').all().map(g => ({
+    ...g,
+    messagesCount: msgCountStmt.get(g.id)?.cnt || 0
+  }));
+  res.json({ groups });
+});
+
+app.post('/api/community/groups', (req, res) => {
+  const { name, subject, description, creatorName, creatorEmail } = req.body || {};
+  if (!name || !name.trim()) return res.status(400).json({ error: 'Group name is required' });
+  const id = 'GRP-' + Date.now();
+  const now = new Date().toISOString();
+  db.prepare(`
+    INSERT INTO study_groups (id, name, subject, description, creator_name, creator_email, members_count, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, 1, ?)
+  `).run(id, name.trim(), subject || 'General', (description || '').trim(), creatorName || 'Student', creatorEmail || '', now);
+
+  db.prepare(`
+    INSERT INTO study_group_messages (group_id, sender_name, sender_role, message, created_at)
+    VALUES (?, ?, 'Creator', ?, ?)
+  `).run(id, creatorName || 'Student', `Welcome to "${name.trim()}"! Post your doubts and discuss together.`, now);
+
+  res.status(201).json({
+    success: true,
+    group: { id, name: name.trim(), subject: subject || 'General', description: (description || '').trim(), creator_name: creatorName || 'Student', members_count: 1, messagesCount: 1, created_at: now }
+  });
+});
+
+app.post('/api/community/groups/:id/join', (req, res) => {
+  db.prepare('UPDATE study_groups SET members_count = members_count + 1 WHERE id = ?').run(req.params.id);
+  const row = db.prepare('SELECT members_count FROM study_groups WHERE id = ?').get(req.params.id);
+  res.json({ success: true, members_count: row ? row.members_count : 1 });
+});
+
+app.get('/api/community/groups/:id/messages', (req, res) => {
+  const messages = db.prepare('SELECT * FROM study_group_messages WHERE group_id = ? ORDER BY id ASC').all(req.params.id);
+  res.json({ messages });
+});
+
+app.post('/api/community/groups/:id/messages', (req, res) => {
+  const { message, senderName, senderRole } = req.body || {};
+  if (!message || !message.trim()) return res.status(400).json({ error: 'Message cannot be empty' });
+  const now = new Date().toISOString();
+  const info = db.prepare(`
+    INSERT INTO study_group_messages (group_id, sender_name, sender_role, message, created_at)
+    VALUES (?, ?, ?, ?, ?)
+  `).run(req.params.id, senderName || 'Student', senderRole || 'Student', message.trim(), now);
+  res.status(201).json({
+    success: true,
+    messageObj: { id: info.lastInsertRowid, group_id: req.params.id, sender_name: senderName || 'Student', sender_role: senderRole || 'Student', message: message.trim(), created_at: now }
   });
 });
 

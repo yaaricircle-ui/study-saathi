@@ -358,6 +358,35 @@ function initDatabase() {
       name TEXT,
       created_at TEXT
     );
+
+    CREATE TABLE IF NOT EXISTS study_groups (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      subject TEXT NOT NULL,
+      description TEXT,
+      creator_name TEXT NOT NULL,
+      creator_email TEXT DEFAULT '',
+      members_count INTEGER DEFAULT 1,
+      created_at TEXT
+    );
+
+    CREATE TABLE IF NOT EXISTS study_group_messages (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      group_id TEXT NOT NULL,
+      sender_name TEXT NOT NULL,
+      sender_role TEXT DEFAULT 'Student',
+      message TEXT NOT NULL,
+      created_at TEXT
+    );
+
+    CREATE TABLE IF NOT EXISTS news_comments (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      news_id TEXT NOT NULL,
+      sender_name TEXT NOT NULL,
+      sender_role TEXT DEFAULT 'Student',
+      message TEXT NOT NULL,
+      created_at TEXT
+    );
   `);
 
   // Safe schema migrations for existing SQLite databases
@@ -371,6 +400,8 @@ function initDatabase() {
   ensureColumn('pyqs', 'file_size', 'TEXT');
   ensureColumn('current_affairs', 'author_role', 'TEXT');
   ensureColumn('current_affairs', 'author_email', 'TEXT');
+  ensureColumn('current_affairs', 'media_type', 'TEXT');
+  ensureColumn('current_affairs', 'media_url', 'TEXT');
 
   ensureCoreConfiguration();
 }

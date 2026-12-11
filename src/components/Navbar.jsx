@@ -204,7 +204,7 @@ export default function Navbar() {
                   : 'text-slate-700 hover:text-[#5A4BDA] hover:bg-slate-50'
               }`}
             >
-              Newsletter
+              News &amp; Media
             </button>
             <button
               onClick={() => navigate('community')}

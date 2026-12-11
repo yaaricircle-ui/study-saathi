@@ -17,6 +17,7 @@ import {
 export default function CommunityPage() {
   const { user, showToast } = useApp();
 
+  const [communityTab, setCommunityTab] = useState('doubts'); // 'doubts' | 'groups'
   const [discussions, setDiscussions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -28,9 +29,113 @@ export default function CommunityPage() {
   const [isPostModalOpen, setIsPostModalOpen] = useState(false);
   const [replyTextMap, setReplyTextMap] = useState({});
 
+  // Study Groups & Group Chat states
+  const [groups, setGroups] = useState([]);
+  const [activeGroup, setActiveGroup] = useState(null);
+  const [groupMessages, setGroupMessages] = useState([]);
+  const [groupMsgInput, setGroupMsgInput] = useState('');
+  const [isCreateGroupOpen, setIsCreateGroupOpen] = useState(false);
+  const [newGroupName, setNewGroupName] = useState('');
+  const [newGroupSubject, setNewGroupSubject] = useState('Polity');
+  const [newGroupDesc, setNewGroupDesc] = useState('');
+
   useEffect(() => {
     fetchDiscussions();
+    fetchGroups();
   }, []);
+
+  const fetchGroups = async () => {
+    try {
+      const res = await fetch('/api/community/groups');
+      const data = await res.json();
+      setGroups(data.groups || []);
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
+  const fetchGroupMessages = async (groupId) => {
+    try {
+      const res = await fetch(`/api/community/groups/${groupId}/messages`);
+      const data = await res.json();
+      setGroupMessages(data.messages || []);
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
+  useEffect(() => {
+    if (!activeGroup) return;
+    fetchGroupMessages(activeGroup.id);
+    const interval = setInterval(() => fetchGroupMessages(activeGroup.id), 3000);
+    return () => clearInterval(interval);
+  }, [activeGroup?.id]);
+
+  const handleCreateGroup = async (e) => {
+    e.preventDefault();
+    if (!newGroupName.trim()) {
+      showToast('Please enter a Study Group name', 'error');
+      return;
+    }
+    try {
+      const res = await fetch('/api/community/groups', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: newGroupName,
+          subject: newGroupSubject,
+          description: newGroupDesc,
+          creatorName: user?.name || guestName.trim() || 'Student',
+          creatorEmail: user?.email || ''
+        })
+      });
+      const data = await res.json();
+      if (res.ok && data.group) {
+        setGroups(prev => [data.group, ...prev]);
+        setActiveGroup(data.group);
+        setIsCreateGroupOpen(false);
+        setNewGroupName('');
+        setNewGroupDesc('');
+        showToast(`Created study group "${data.group.name}"!`);
+      }
+    } catch {
+      showToast('Could not create study group', 'error');
+    }
+  };
+
+  const handleJoinGroup = async (grp) => {
+    setActiveGroup(grp);
+    try {
+      const res = await fetch(`/api/community/groups/${grp.id}/join`, { method: 'POST' });
+      const data = await res.json();
+      if (res.ok) {
+        setGroups(prev => prev.map(g => g.id === grp.id ? { ...g, members_count: data.members_count } : g));
+      }
+    } catch {}
+  };
+
+  const handleSendGroupMessage = async (e) => {
+    e.preventDefault();
+    if (!activeGroup || !groupMsgInput.trim()) return;
+    try {
+      const res = await fetch(`/api/community/groups/${activeGroup.id}/messages`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          message: groupMsgInput,
+          senderName: user?.name || guestName.trim() || 'Student',
+          senderRole: user?.role === 'mentor' ? 'Mentor' : user?.role === 'admin' ? 'Admin' : 'Student'
+        })
+      });
+      const data = await res.json();
+      if (res.ok && data.messageObj) {
+        setGroupMessages(prev => [...prev, data.messageObj]);
+        setGroupMsgInput('');
+      }
+    } catch {
+      showToast('Failed to send group message', 'error');
+    }
+  };
 
   const fetchDiscussions = async () => {
     try {
@@ -148,14 +253,161 @@ export default function CommunityPage() {
           </p>
         </div>
 
-        <button
-          onClick={() => setIsPostModalOpen(true)}
-          className="bg-[#5A4BDA] hover:bg-[#4938C7] text-white font-bold text-xs px-4 py-2.5 rounded-xl shadow-xs transition flex items-center gap-1.5 shrink-0"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Ask a Doubt</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex bg-slate-100 p-1 rounded-xl text-xs font-bold">
+            <button
+              onClick={() => setCommunityTab('doubts')}
+              className={`px-3.5 py-2 rounded-lg transition ${communityTab === 'doubts' ? 'bg-zinc-950 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}
+            >
+              Public Doubts Q&amp;A
+            </button>
+            <button
+              onClick={() => setCommunityTab('groups')}
+              className={`px-3.5 py-2 rounded-lg transition ${communityTab === 'groups' ? 'bg-[#5A4BDA] text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}
+            >
+              Study Groups &amp; Chat ({groups.length})
+            </button>
+          </div>
+          {communityTab === 'groups' ? (
+            <button
+              onClick={() => setIsCreateGroupOpen(true)}
+              className="bg-[#5A4BDA] hover:bg-[#4938C7] text-white font-bold text-xs px-4 py-2.5 rounded-xl shadow-xs transition flex items-center gap-1.5 shrink-0"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Create Group</span>
+            </button>
+          ) : (
+            <button
+              onClick={() => setIsPostModalOpen(true)}
+              className="bg-[#5A4BDA] hover:bg-[#4938C7] text-white font-bold text-xs px-4 py-2.5 rounded-xl shadow-xs transition flex items-center gap-1.5 shrink-0"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Ask a Doubt</span>
+            </button>
+          )}
+        </div>
       </div>
+
+      {communityTab === 'groups' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {/* Groups Directory */}
+          <div className="lg:col-span-5 space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-extrabold text-slate-900">Student Study Groups</h2>
+              <button
+                onClick={() => setIsCreateGroupOpen(true)}
+                className="text-xs font-bold text-[#5A4BDA] hover:underline"
+              >
+                + New Group
+              </button>
+            </div>
+            {groups.length === 0 ? (
+              <div className="bg-white rounded-3xl border border-dashed border-slate-300 p-8 text-center space-y-2">
+                <Users className="w-9 h-9 text-slate-400 mx-auto" />
+                <div className="text-sm font-bold text-slate-800">No study groups yet</div>
+                <p className="text-xs text-slate-500">Create the first study group to discuss doubts and chat with peers!</p>
+                <button
+                  onClick={() => setIsCreateGroupOpen(true)}
+                  className="px-4 py-2 bg-[#5A4BDA] text-white rounded-xl text-xs font-bold"
+                >
+                  Create Study Group
+                </button>
+              </div>
+            ) : (
+              groups.map(grp => (
+                <div
+                  key={grp.id}
+                  onClick={() => handleJoinGroup(grp)}
+                  className={`p-4 rounded-2xl border cursor-pointer transition space-y-1.5 ${
+                    activeGroup?.id === grp.id
+                      ? 'bg-indigo-50/80 border-[#5A4BDA] ring-1 ring-[#5A4BDA]'
+                      : 'bg-white border-slate-200 hover:border-indigo-300'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-zinc-900 text-white">
+                      {grp.subject}
+                    </span>
+                    <span className="text-[11px] font-semibold text-slate-500">
+                      {grp.members_count || 1} members • {grp.messagesCount || 0} msgs
+                    </span>
+                  </div>
+                  <div className="text-sm font-extrabold text-slate-900">{grp.name}</div>
+                  {grp.description && <p className="text-xs text-slate-500 line-clamp-2">{grp.description}</p>}
+                  <div className="text-[11px] text-slate-400 pt-1">Created by {grp.creator_name}</div>
+                </div>
+              ))
+            )}
+          </div>
+
+          {/* Live Group Chat Panel */}
+          <div className="lg:col-span-7 bg-white rounded-3xl border border-slate-200 shadow-xs overflow-hidden flex flex-col min-h-[460px] max-h-[560px]">
+            {!activeGroup ? (
+              <div className="flex-1 flex flex-col items-center justify-center p-10 text-center space-y-2 text-slate-400">
+                <MessageSquare className="w-10 h-10 text-slate-300" />
+                <p className="text-sm font-bold text-slate-700">Select or Create a Study Group</p>
+                <p className="text-xs max-w-xs">Click any group on the left to join the live chat room and discuss doubts with peers.</p>
+              </div>
+            ) : (
+              <>
+                <div className="bg-zinc-950 text-white px-5 py-3.5 flex items-center justify-between">
+                  <div>
+                    <div className="text-sm font-extrabold">{activeGroup.name}</div>
+                    <div className="text-[11px] text-zinc-400">{activeGroup.subject} • Live Group Doubt Chat</div>
+                  </div>
+                  <span className="text-[10px] font-bold bg-[#0F766E] px-2.5 py-1 rounded-full">LIVE CHAT</span>
+                </div>
+
+                <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-slate-50/70">
+                  {groupMessages.map(m => (
+                    <div key={m.id} className="bg-white border border-slate-200 rounded-2xl p-3 space-y-1 shadow-2xs">
+                      <div className="flex items-center justify-between text-[11px]">
+                        <span className="font-extrabold text-slate-900">
+                          {m.sender_name}{' '}
+                          <span className="text-[10px] font-semibold text-[#5A4BDA] bg-indigo-50 px-1.5 py-0.5 rounded ml-1">
+                            {m.sender_role}
+                          </span>
+                        </span>
+                        <span className="text-slate-400">{String(m.created_at || '').slice(11, 16) || 'Now'}</span>
+                      </div>
+                      <p className="text-xs text-slate-700 leading-relaxed">{m.message}</p>
+                    </div>
+                  ))}
+                </div>
+
+                <form onSubmit={handleSendGroupMessage} className="p-3 bg-white border-t border-slate-200 flex gap-2">
+                  {!user && (
+                    <input
+                      type="text"
+                      placeholder="Your Name"
+                      value={guestName}
+                      onChange={(e) => setGuestName(e.target.value)}
+                      className="w-28 text-xs px-3 py-2 border border-slate-200 rounded-xl bg-slate-50"
+                    />
+                  )}
+                  <input
+                    type="text"
+                    placeholder="Type a doubt or message in this group..."
+                    value={groupMsgInput}
+                    onChange={(e) => setGroupMsgInput(e.target.value)}
+                    className="flex-1 text-xs px-3.5 py-2.5 border border-slate-200 rounded-xl bg-slate-50 focus:outline-none focus:border-[#5A4BDA]"
+                  />
+                  <button
+                    type="submit"
+                    className="bg-[#5A4BDA] hover:bg-[#4938C7] text-white font-bold text-xs px-4 py-2.5 rounded-xl flex items-center gap-1.5"
+                  >
+                    <Send className="w-3.5 h-3.5" />
+                    <span>Send</span>
+                  </button>
+                </form>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
+      {communityTab === 'doubts' && (
+        <>
 
       {/* Inline Quick Ask a Doubt Box */}
       <form onSubmit={handleCreatePost} className="bg-white rounded-3xl border border-slate-200/90 p-5 shadow-2xs space-y-3">
@@ -346,6 +598,63 @@ export default function CommunityPage() {
             ))
         )}
       </div>
+        </>
+      )}
+
+      {/* Create Study Group Modal */}
+      {isCreateGroupOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-100 space-y-4">
+            <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+              <h3 className="font-bold text-slate-900 text-base">Create Student Study Group</h3>
+              <button onClick={() => setIsCreateGroupOpen(false)} className="text-slate-400 hover:text-slate-600">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <form onSubmit={handleCreateGroup} className="space-y-3 text-xs">
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Group Name *</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. UPSC Polity & Constitution Squad"
+                  value={newGroupName}
+                  onChange={(e) => setNewGroupName(e.target.value)}
+                  className="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl focus:outline-none focus:border-[#5A4BDA]"
+                />
+              </div>
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Subject</label>
+                <select
+                  value={newGroupSubject}
+                  onChange={(e) => setNewGroupSubject(e.target.value)}
+                  className="w-full px-3 py-2.5 border border-slate-200 rounded-xl bg-slate-50 font-semibold"
+                >
+                  {['Polity', 'Economy', 'History', 'Geography', 'Physics', 'Chemistry', 'Biology', 'Mathematics', 'Science', 'CSAT', 'General'].map(s => (
+                    <option key={s} value={s}>{s}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Group Description</label>
+                <textarea
+                  rows="3"
+                  placeholder="What doubts or exam goals will this group focus on?"
+                  value={newGroupDesc}
+                  onChange={(e) => setNewGroupDesc(e.target.value)}
+                  className="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl focus:outline-none focus:border-[#5A4BDA]"
+                />
+              </div>
+              <button
+                type="submit"
+                className="w-full py-3 bg-[#5A4BDA] hover:bg-[#4938C7] text-white font-bold rounded-xl transition"
+              >
+                Create &amp; Open Group Chat
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* Post Modal */}
       {isPostModalOpen && (
