@@ -48,7 +48,7 @@ const SUBJECT_FILTERS = [
 ];
 
 export default function MentorsPage() {
-  const { navigate, goBack, user, showToast, openPaymentModal } = useApp();
+  const { navigate, goBack, user, showToast, openCheckout } = useApp();
   const [mentors, setMentors] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedExam, setSelectedExam] = useState('All Exams');
@@ -119,7 +119,7 @@ export default function MentorsPage() {
 
     const examName = selectedExam !== 'All Exams' ? selectedExam : selectedMentor.exams_taught.split(',')[0].trim();
     setBookingModalOpen(false);
-    openPaymentModal({
+    openCheckout({
       type: 'mentor_booking',
       id: selectedMentor.id,
       title: `1-on-1 Class with ${selectedMentor.name} (${bookingSubject})`,

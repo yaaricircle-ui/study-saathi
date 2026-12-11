@@ -68,6 +68,14 @@ export default function PaymentModal() {
   const [cardNumber, setCardNumber] = useState('');
 
   useEffect(() => {
+    if (paymentModalOpen) {
+      setIsSuccess(false);
+      setIsProcessing(false);
+      setCompletedOrder(null);
+    }
+  }, [paymentModalOpen, paymentItem?.id, paymentItem?.amount, paymentItem?.type]);
+
+  useEffect(() => {
     fetch('/api/config/payment')
       .then(r => r.json())
       .then(d => {

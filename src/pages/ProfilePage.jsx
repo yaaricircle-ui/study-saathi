@@ -34,7 +34,7 @@ import {
 } from 'lucide-react';
 
 export default function ProfilePage() {
-  const { user, setUser, authToken, setAuthSession, navigate, showToast, openPaymentModal, paymentModalOpen } = useApp();
+  const { user, setUser, authToken, setAuthSession, navigate, showToast, openCheckout, paymentModalOpen } = useApp();
 
   const [activeTab, setActiveTab] = useState('profile'); // 'dashboard' | 'my-notes' | 'orders' | 'sales' | 'wallet' | 'profile' | 'settings'
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
@@ -222,7 +222,7 @@ export default function ProfilePage() {
     if (val <= 0) return;
 
     setIsWalletModalOpen(false);
-    openPaymentModal({
+    openCheckout({
       type: 'wallet_topup',
       id: 'wallet',
       title: `StudySaathi Wallet Top-Up (₹${val})`,

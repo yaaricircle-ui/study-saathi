@@ -201,6 +201,7 @@ export function AppProvider({ children, storagePrefix = 'studysaathi' }) {
         setPaymentModalOpen,
         paymentItem,
         openCheckout,
+        openPaymentModal: openCheckout,
         toast,
         showToast,
         notifications,
