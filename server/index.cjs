@@ -1769,7 +1769,7 @@ app.get('/api/ncert/chapter-test', (req, res) => {
     ],
     hard: [
       { q: `[Hard • Class ${classNum} ${subject}] In multi-statement elimination questions from ${chapter}, which error most commonly invalidates a statement?`, opts: ['Absolute/extreme qualifiers ("only", "always", "never") ignoring NCERT exceptions', 'Using SI units', 'Citing the correct scientist/article', 'Following chronological order'], ans: 0, exp: 'Competitive exams (UPSC/JEE/NEET) frequently swap specific NCERT conditions with absolute qualifiers to create subtle false statements.' },
-      { q: `[Hard • ${subject}] Integrating concepts across ${chapter} and later units primarily tests:', opts: ['Higher-order analytical synthesis & cross-topic application', 'Handwriting speed', 'Page numbering', 'Dictionary spelling'], ans: 0, exp: 'Hard-level questions combine 2–3 concepts from different chapters into one analytical scenario.' },
+      { q: `[Hard • ${subject}] Integrating concepts across ${chapter} and later units primarily tests:`, opts: ['Higher-order analytical synthesis & cross-topic application', 'Handwriting speed', 'Page numbering', 'Dictionary spelling'], ans: 0, exp: 'Hard-level questions combine 2–3 concepts from different chapters into one analytical scenario.' },
       { q: `[Hard • ${chapter}] If experimental or historical evidence contradicts a naive assumption in ${chapter}, what should guide the answer?`, opts: ['Primary NCERT mechanism & empirical boundary conditions', 'Assumed shortcut formula', 'Unverified rumor', 'Skipping verification'], ans: 0, exp: 'Always trace back to first principles and empirical NCERT mechanisms.' }
     ]
   };
