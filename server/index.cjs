@@ -6,6 +6,22 @@ const multer = require('multer');
 const crypto = require('crypto');
 const db = require('./database.cjs');
 
+// Load .env variables into process.env without extra dependencies
+const envPath = path.join(__dirname, '..', '.env');
+if (fs.existsSync(envPath)) {
+  const envLines = fs.readFileSync(envPath, 'utf8').split(/\r?\n/);
+  for (const line of envLines) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith('#')) continue;
+    const eqIdx = trimmed.indexOf('=');
+    if (eqIdx > 0) {
+      const k = trimmed.slice(0, eqIdx).trim();
+      const v = trimmed.slice(eqIdx + 1).trim().replace(/^['"]|['"]$/g, '');
+      if (k && !(k in process.env)) process.env[k] = v;
+    }
+  }
+}
+
 const app = express();
 const PORT = process.env.PORT || 5000;
 
