@@ -5,6 +5,7 @@ const fs = require('fs');
 const multer = require('multer');
 const crypto = require('crypto');
 const db = require('./database.cjs');
+const { buildStructuredNcertChapters, getChapterTestQuestions } = require('./ncertData.cjs');
 
 // Load .env variables into process.env without extra dependencies
 const envPath = path.join(__dirname, '..', '.env');
@@ -1643,57 +1644,7 @@ app.get('/api/admin/export/orders', (req, res) => {
 // 5. NCERT, CURRENT AFFAIRS & PYQs
 // ==========================================
 
-// NCERT
-function buildStructuredNcertChapters(classNum, subject, bookTitle, officialUrl = 'https://ncert.nic.in/textbook.php', pdfUrl = '') {
-  const cls = Number(classNum) || 10;
-  const sub = subject || 'General';
-  const templates = {
-    Polity: [
-      { title: 'Chapter 1: Constitutional Foundations & Preamble', summary: `Core values of Sovereignty, Socialism, Secularism, Democracy, Justice, Liberty, Equality, and Fraternity in Class ${cls} Polity.`, keyPoints: ['Preamble as the philosophy and basic structure of the Constitution (Kesavananda Bharati 1973).', 'Difference between Procedural Democracy and Substantive Democracy.', 'Checks and balances across Legislature, Executive, and Judiciary.'] },
-      { title: 'Chapter 2: Fundamental Rights, Duties & Directive Principles', summary: 'Articles 12–51A: Enforceable Fundamental Rights vs. Non-justiciable Directive Principles of State Policy.', keyPoints: ['Right to Equality (Arts 14–18), Freedom (Arts 19–22), Constitutional Remedies (Art 32).', '42nd Amendment (1976) added Fundamental Duties (Part IVA, Art 51A).', 'Harmonious balance between FRs and DPSPs (Minerva Mills case).'] },
-      { title: 'Chapter 3: Federalism, Parliament & Local Governance', summary: 'Union-State legislative relations, Seventh Schedule lists, and 73rd/74th Panchayati Raj Constitutional Amendments.', keyPoints: ['Union List, State List, and Concurrent List distribution of powers.', 'Money Bill (Art 110) exclusive Lok Sabha powers vs. Ordinary Bill.', 'Three-tier Panchayati Raj & Municipalities (Parts IX and IXA).'] }
-    ],
-    History: [
-      { title: 'Chapter 1: Early Civilizations, Trade & Cultural Exchange', summary: `Origins of urban settlements, agrarian surpluses, and cross-regional trade routes studied in Class ${cls} History.`, keyPoints: ['Harappan urban grid planning, drainage systems, and seals.', 'Transition from pastoral Vedic society to 16 Mahajanapadas.', 'Ashokan Dhamma inscriptions and Mauryan administrative centralization.'] },
-      { title: 'Chapter 2: Medieval Polity, Bhakti-Sufi Movements & Culture', summary: 'Regional kingdoms, agrarian revenue systems (Iqtadari & Mansabdari), and syncretic social reform traditions.', keyPoints: ['Nirguna & Saguna Bhakti traditions (Kabir, Nanak, Mirabai, Chaitanya).', 'Mughal Zabti/Dahsala revenue administration under Todar Mal.', 'Indo-Islamic architectural synthesis and regional vernacular literature.'] },
-      { title: 'Chapter 3: Colonialism, 1857 Uprising & National Movement', summary: 'Economic critique of British rule, social-religious reforms, and Gandhian mass Satyagraha.', keyPoints: ['Drain of Wealth theory (Dadabhai Naoroji) and deindustrialization.', 'Non-Cooperation (1920), Civil Disobedience (1930), and Quit India (1942).', 'Constituent Assembly debates and Independence (1947).'] }
-    ],
-    Geography: [
-      { title: 'Chapter 1: Resources, Landforms & Earth Interior', summary: `Lithospheric plates, soil formation, resource conservation, and physical features of India (Class ${cls}).`, keyPoints: ['Endogenic (volcanism, earthquakes) vs. Exogenic (weathering, erosion) forces.', 'Alluvial, Black (Regur), Red, and Laterite soil profiles across India.', 'Himalayan vs. Peninsular river systems and drainage basins.'] },
-      { title: 'Chapter 2: Indian Monsoon, Climate & Natural Vegetation', summary: 'ITCZ shift, El Nino/La Nina, Western Disturbances, and biome distribution.', keyPoints: ['Southwest Monsoon branches (Arabian Sea & Bay of Bengal) and Retreating Monsoon.', 'Tropical Evergreen, Deciduous, Thorn, and Montane forest zones.', 'Biosphere reserves, wetlands (Ramsar sites), and biodiversity hotspots.'] },
-      { title: 'Chapter 3: Agriculture, Minerals & Human Geography', summary: 'Cropping seasons (Kharif, Rabi, Zaid), industrial corridors, and sustainable resource planning.', keyPoints: ['Green Revolution impact on cropping patterns and groundwater.', 'Iron-ore, coal, bauxite, and renewable solar/wind belts in India.', 'Demographic transition, urbanization, and transport corridors.'] }
-    ],
-    Physics: [
-      { title: 'Chapter 1: Units, Kinematics & Laws of Motion', summary: `Dimensional analysis, vector projectile motion, Newton's laws, and conservation of momentum (Class ${cls}).`, keyPoints: ['Free-body diagrams, static vs. kinetic friction, and centripetal force.', 'Work-Energy Theorem and Conservative vs. Non-conservative forces.', 'Impulse-momentum relation and elastic/inelastic collisions.'] },
-      { title: 'Chapter 2: Gravitation, Rotational Mechanics & Properties of Matter', summary: 'Moment of inertia, torque, angular momentum, Kepler laws, and fluid dynamics.', keyPoints: ['Parallel and Perpendicular Axis Theorems for rigid bodies.', 'Escape velocity and orbital energy of satellites.', 'Bernoulli principle, viscosity, and surface tension applications.'] },
-      { title: 'Chapter 3: Electromagnetism, Optics & Modern Physics', summary: 'Gauss Law, Faraday induction, wave optics interference, and photoelectric effect.', keyPoints: ['Kirchhoff loop/junction rules and Wheatstone bridge balance.', 'Young Double Slit fringe width and Snell refraction law.', 'Einstein photoelectric equation, Bohr atomic levels, and nuclear binding energy.'] }
-    ],
-    Chemistry: [
-      { title: 'Chapter 1: Atomic Structure, Periodicity & Chemical Bonding', summary: `Quantum numbers, periodic trends, VSEPR geometry, and Molecular Orbital Theory (Class ${cls}).`, keyPoints: ['Aufbau, Pauli Exclusion, and Hund rules for electronic configuration.', 'Ionization enthalpy, electronegativity, and hydration energy trends.', 'Hybridization (sp, sp2, sp3) and hydrogen bonding effects on boiling point.'] },
-      { title: 'Chapter 2: Thermodynamics, Equilibrium & Electrochemistry', summary: 'Enthalpy, Gibbs free energy, Le Chatelier principle, and Nernst equation.', keyPoints: ['Spontaneity criterion: ΔG = ΔH - TΔS < 0.', 'Buffer pH (Henderson-Hasselbalch) and solubility product (Ksp).', 'Standard electrode potentials, Kohlrausch law, and Faraday electrolysis.'] },
-      { title: 'Chapter 3: Organic Mechanisms, Hydrocarbons & Biomolecules', summary: 'Inductive/resonance effects, SN1/SN2 pathways, and carbonyl reactions.', keyPoints: ['Carbocation stability order (3° > 2° > 1°) and Markovnikov addition.', 'Aldol condensation, Cannizzaro, and nucleophilic acyl substitution.', 'Carbohydrates, amino acids, peptide bonds, and DNA base pairing.'] }
-    ],
-    Biology: [
-      { title: 'Chapter 1: Cell Biology, Biomolecules & Division', summary: `Prokaryotic vs. Eukaryotic organelles, enzyme kinetics, Mitosis, and Meiosis (Class ${cls}).`, keyPoints: ['Fluid Mosaic Model of plasma membrane and active transport.', 'Prophase I crossing over (Pachytene) driving genetic variation.', 'Lock-and-key vs. induced-fit enzyme catalysis and Km factor.'] },
-      { title: 'Chapter 2: Plant & Human Physiology', summary: 'Photosynthesis (C3/C4), respiration, neural impulse, cardiac cycle, and nephron filtration.', keyPoints: ['Light reaction Z-scheme vs. Calvin cycle RuBisCO fixation.', 'Counter-current mechanism in Loop of Henle for urine concentration.', 'Hormonal feedback loops (Hypothalamus–Pituitary–Target glands).'] },
-      { title: 'Chapter 3: Genetics, Biotechnology & Ecology', summary: 'Mendelian inheritance, Lac Operon, PCR/recombinant DNA, and ecological pyramids.', keyPoints: ['Central Dogma: Replication, Transcription, and Translation.', 'Restriction endonucleases, pBR322 vector, and Bt-toxin biotechnology.', '10% energy transfer law and in-situ vs. ex-situ conservation.'] }
-    ]
-  };
-
-  const chosen = templates[sub] || [
-    { title: `Chapter 1: Core Foundations of Class ${cls} ${sub}`, summary: `NCERT syllabus overview, key definitions, and conceptual framework for Class ${cls} ${sub}.`, keyPoints: [`Complete conceptual mapping of ${bookTitle || `Class ${cls} ${sub}`}.`, 'High-yield NCERT definitions, highlighted boxes, and solved examples.', `Official NCERT Reference: ${officialUrl}`] },
-    { title: `Chapter 2: Analytical Applications & Problem Solving`, summary: `Step-by-step problem solving, diagrams, and NCERT exemplar derivations for Class ${cls} ${sub}.`, keyPoints: ['NCERT Back-Exercise solved logic and common exam traps.', 'Formula / timeline quick-revision table for last-week prep.', 'Cross-chapter connections for UPSC, JEE, NEET & Board exams.'] },
-    { title: `Chapter 3: Revision Capsule & Exam Takeaways`, summary: `Consolidated revision summary and practice takeaways for Class ${cls} ${sub}.`, keyPoints: ['Must-memorize NCERT facts, tables, and exceptions.', 'Recommended difficulty progression: Easy -> Medium -> Hard.', pdfUrl ? `Linked Official PDF: ${pdfUrl}` : `Official NCERT Portal: ${officialUrl}`] }
-  ];
-
-  return chosen.map((ch, idx) => ({
-    number: idx + 1,
-    title: ch.title,
-    pages: `${idx * 18 + 1} - ${(idx + 1) * 18}`,
-    summary: ch.summary,
-    content: ch.keyPoints
-  }));
-}
+// NCERT (Structured chapters & multi-level chapter tests live in ./ncertData.cjs)
 
 const OFFICIAL_NCERT_CATALOG = [
   { code: 'iesc1', classNum: 9, subject: 'Science', bookTitle: 'NCERT Class 9 Science (Official)', totalPages: 216, officialUrl: 'https://ncert.nic.in/textbook.php?iesc1=0-12', pdfUrl: 'https://ncert.nic.in/textbook/pdf/iesc1ps.pdf' },
@@ -1718,7 +1669,13 @@ app.get('/api/ncert/proxy-pdf', async (req, res) => {
     return res.status(400).send('Only official ncert.nic.in PDF URLs can be proxied.');
   }
   try {
-    const upstream = await fetch(targetUrl);
+    const upstream = await fetch(targetUrl, {
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+        'Referer': 'https://ncert.nic.in/textbook.php',
+        'Accept': 'application/pdf,*/*'
+      }
+    });
     if (!upstream.ok) return res.status(502).send('Could not fetch PDF from ncert.nic.in');
     const arrayBuf = await upstream.arrayBuffer();
     res.setHeader('Content-Type', 'application/pdf');
@@ -1734,72 +1691,7 @@ app.get('/api/ncert/chapter-test', (req, res) => {
   const subject = String(req.query.subject || 'Polity');
   const chapter = String(req.query.chapter || 'Chapter 1');
   const level = String(req.query.level || 'easy').toLowerCase();
-
-  const subjectBank = {
-    Polity: {
-      easy: [
-        { q: `Which part of the Indian Constitution is described as its "Identity Card" or "Philosophy" (Class ${classNum} NCERT)?`, opts: ['Fundamental Duties', 'The Preamble', 'Schedule VIII', 'Emergency Provisions'], ans: 1, exp: 'N.A. Palkhivala called the Preamble the Identity Card of the Constitution; it summarizes India as Sovereign, Socialist, Secular, Democratic Republic.' },
-        { q: 'Which Article guarantees the Right to Constitutional Remedies (Heart & Soul of the Constitution)?', opts: ['Article 14', 'Article 21', 'Article 32', 'Article 44'], ans: 2, exp: 'Dr. B.R. Ambedkar called Article 32 the Heart and Soul of the Constitution because citizens can move the Supreme Court directly for Fundamental Rights.' },
-        { q: 'How many lists are present in the Seventh Schedule dividing Union and State powers?', opts: ['Two Lists', 'Three Lists (Union, State, Concurrent)', 'Four Lists', 'Five Lists'], ans: 1, exp: 'The Seventh Schedule divides legislative subjects into Union List, State List, and Concurrent List.' }
-      ],
-      medium: [
-        { q: 'Which Constitutional Amendment Act added the 10 Fundamental Duties to Part IVA of the Constitution?', opts: ['24th Amendment Act', '42nd Amendment Act (1976)', '44th Amendment Act (1978)', '73rd Amendment Act (1992)'], ans: 1, exp: 'Based on the Swaran Singh Committee, the 42nd Amendment Act 1976 added Part IVA (Article 51A) with 10 Fundamental Duties.' },
-        { q: 'In case of a conflict between a Central Law and a State Law on a Concurrent List subject, which law generally prevails?', opts: ['State Law always', 'Central Law (unless State Law got Presidential assent)', 'High Court decides', 'Governor decides'], ans: 1, exp: 'Under Article 254, Parliamentary law prevails on Concurrent subjects unless the State law was reserved for and received Presidential assent.' },
-        { q: 'Who certifies whether a Bill introduced in Parliament is a Money Bill under Article 110?', opts: ['President of India', 'Finance Minister', 'Speaker of the Lok Sabha', 'Chairman of Rajya Sabha'], ans: 2, exp: 'The Speaker of the Lok Sabha has final authority to certify a Money Bill under Article 110(3).' }
-      ],
-      hard: [
-        { q: 'Consider statements on Basic Structure Doctrine: (1) It was propounded in Golaknath Case. (2) Judicial Review & Federalism are part of Basic Structure. Which is correct?', opts: ['1 only', '2 only', 'Both 1 and 2', 'Neither 1 nor 2'], ans: 1, exp: 'Basic Structure Doctrine was propounded in Kesavananda Bharati v. State of Kerala (1973), NOT Golaknath (1967). Judicial Review and Federalism are affirmed Basic Structure elements.' },
-        { q: 'Which judgment established the "Golden Triangle" linking Articles 14, 19, and 21 with "Procedure Established by Law" requiring fairness?', opts: ['A.K. Gopalan (1950)', 'Maneka Gandhi v. Union of India (1978)', 'S.R. Bommai (1994)', 'Indra Sawhney (1992)'], ans: 1, exp: 'Maneka Gandhi (1978) overruled A.K. Gopalan, holding that any law depriving liberty under Art 21 must also pass Art 14 & Art 19 reasonableness tests.' },
-        { q: 'Under the 73rd Amendment, which of the following is a MANDATORY provision rather than voluntary for States?', opts: ['Reservation for OBCs in Panchayats', 'One-third reservation for women & 5-year State Finance Commission', 'Giving MPs voting rights in Gram Sabha', 'Direct election of District Chairperson'], ans: 1, exp: 'One-third seats for women (Art 243D) and constitution of a State Finance Commission every 5 years (Art 243I) are compulsory provisions.' }
-      ]
-    },
-    Physics: {
-      easy: [
-        { q: 'What is the SI unit of Impulse?', opts: ['kg·m/s²', 'N·s (or kg·m/s)', 'Joule', 'Watt'], ans: 1, exp: 'Impulse = Force × time = change in momentum, so its SI unit is N·s or kg·m/s.' },
-        { q: 'In projectile motion (ignoring air resistance), which quantity remains constant throughout the flight?', opts: ['Vertical velocity', 'Horizontal component of velocity', 'Kinetic energy', 'Speed'], ans: 1, exp: 'Since gravitational acceleration acts strictly vertically downward (ax = 0), horizontal velocity u cosθ remains constant.' },
-        { q: 'Which law explains why passengers lurch forward when a moving bus stops suddenly?', opts: ['Newton First Law (Inertia)', 'Newton Third Law', 'Pascal Law', 'Hooke Law'], ans: 0, exp: 'Inertia of motion keeps the upper body moving forward while the feet stop with the bus floor.' }
-      ],
-      medium: [
-        { q: 'If the radius of Earth shrinks by 1% while mass stays constant, how does acceleration due to gravity g at the surface change?', opts: ['Decreases by 2%', 'Increases by 2%', 'Increases by 1%', 'Unchanged'], ans: 1, exp: 'g = GM/R². Taking fractional change: Δg/g = -2(ΔR/R) = -2(-1%) = +2% increase.' },
-        { q: 'A solid sphere and a hollow sphere of identical mass & radius roll down an incline without slipping. Which reaches the bottom first?', opts: ['Hollow sphere', 'Solid sphere', 'Both together', 'Depends on mass'], ans: 1, exp: 'Solid sphere has smaller moment of inertia I = (2/5)MR² vs (2/3)MR², giving higher linear acceleration a = g sinθ / (1 + I/MR²).' },
-        { q: 'In Young Double Slit Experiment, if slit separation d is halved and screen distance D is doubled, fringe width β becomes:', opts: ['2 times', '4 times', 'Half', 'Same'], ans: 1, exp: 'Fringe width β = λD/d. Doubling D and halving d multiplies β by 2 / (1/2) = 4.' }
-      ],
-      hard: [
-        { q: 'Two identical satellites orbit Earth at radii R and 4R. What is the ratio of their orbital speeds v1 : v2?', opts: ['1 : 2', '2 : 1', '4 : 1', '1 : 4'], ans: 1, exp: 'Orbital velocity v = √(GM/r). So v1/v2 = √(4R/R) = 2 : 1.' },
-        { q: 'In the photoelectric effect, doubling the frequency of incident light above threshold causes stopping potential Vs to:', opts: ['Exactly double', 'Increase by MORE than double', 'Stay same', 'Become half'], ans: 1, exp: 'eVs = hν - φ. Since Vs(2ν) = (2hν - φ)/e = 2(hν - φ)/e + φ/e > 2Vs(ν), stopping potential increases by more than double.' },
-        { q: 'A soap bubble of radius R is blown from a soap solution of surface tension T. The excess pressure inside is:', opts: ['2T/R', '4T/R', 'T/R', '8T/R'], ans: 1, exp: 'A soap bubble has TWO free surfaces (inner and outer), so excess pressure ΔP = 4T/R.' }
-      ]
-    }
-  };
-
-  const fallbackBank = {
-    easy: [
-      { q: `[Easy • Class ${classNum} ${subject}] ${chapter}: Which is the best first step when mastering this NCERT chapter?`, opts: ['Read NCERT definitions, highlighted boxes & examples carefully', 'Skip diagrams and tables', 'Memorize without understanding concepts', 'Ignore NCERT back exercises'], ans: 0, exp: 'NCERT definitions, highlighted boxes, and solved in-text examples form the direct base of Easy & Direct exam questions.' },
-      { q: `[Easy • ${subject}] NCERT textbooks are published officially by which national body?`, opts: ['CBSE Private Press', 'National Council of Educational Research and Training (NCERT)', 'AICTE', 'UGC'], ans: 1, exp: 'NCERT publishes official national curriculum textbooks at ncert.nic.in.' },
-      { q: `[Easy • ${chapter}] What role do NCERT in-text "Activity / Think" boxes play in competitive exams?`, opts: ['No role', 'Frequently tested in UPSC, NEET & JEE conceptual questions', 'Only for teachers', 'Optional appendix'], ans: 1, exp: 'In-text activities and boxed facts are directly converted into Prelims, NEET, and Board MCQs.' }
-    ],
-    medium: [
-      { q: `[Medium • Class ${classNum} ${subject}] While revising ${chapter}, how should two related NCERT concepts be compared?`, opts: ['Only by dates', 'Through cause-effect relationships, exceptions, and diagrams', 'By page number only', 'Avoid comparing chapters'], ans: 1, exp: 'Medium-difficulty questions test cause-and-effect, comparisons, and stated exceptions across concepts.' },
-      { q: `[Medium • ${subject}] When an assertion-reason question references an NCERT law/principle from ${chapter}, what validates it?`, opts: ['Exact boundary conditions and assumptions stated in NCERT', 'Guessing extreme words', 'Ignoring units/exceptions', 'Using unrelated topics'], ans: 0, exp: 'Checking boundary conditions and exceptions distinguishes true statements from traps.' },
-      { q: `[Medium • ${chapter}] Why are NCERT end-of-chapter Exemplar problems valuable?`, opts: ['They train multi-step application beyond rote recall', 'They are identical to titles', 'They have no answers', 'They skip syllabus'], ans: 0, exp: 'NCERT Exemplar bridges basic recall and competitive multi-step reasoning.' }
-    ],
-    hard: [
-      { q: `[Hard • Class ${classNum} ${subject}] In multi-statement elimination questions from ${chapter}, which error most commonly invalidates a statement?`, opts: ['Absolute/extreme qualifiers ("only", "always", "never") ignoring NCERT exceptions', 'Using SI units', 'Citing the correct scientist/article', 'Following chronological order'], ans: 0, exp: 'Competitive exams (UPSC/JEE/NEET) frequently swap specific NCERT conditions with absolute qualifiers to create subtle false statements.' },
-      { q: `[Hard • ${subject}] Integrating concepts across ${chapter} and later units primarily tests:`, opts: ['Higher-order analytical synthesis & cross-topic application', 'Handwriting speed', 'Page numbering', 'Dictionary spelling'], ans: 0, exp: 'Hard-level questions combine 2–3 concepts from different chapters into one analytical scenario.' },
-      { q: `[Hard • ${chapter}] If experimental or historical evidence contradicts a naive assumption in ${chapter}, what should guide the answer?`, opts: ['Primary NCERT mechanism & empirical boundary conditions', 'Assumed shortcut formula', 'Unverified rumor', 'Skipping verification'], ans: 0, exp: 'Always trace back to first principles and empirical NCERT mechanisms.' }
-    ]
-  };
-
-  const chosenBank = subjectBank[subject] || fallbackBank;
-  const rawList = chosenBank[level] || chosenBank.easy;
-  const questions = rawList.map((item, idx) => ({
-    id: `${classNum}-${subject}-${level}-${idx + 1}`,
-    question: item.q,
-    options: item.opts,
-    correctAnswerIndex: item.ans,
-    explanation: item.exp
-  }));
-
+  const questions = getChapterTestQuestions(classNum, subject, chapter, level);
   res.json({ classNum, subject, chapter, level, questions });
 });
 
@@ -1814,7 +1706,7 @@ app.get('/api/ncert', (req, res) => {
   const books = rows.map(r => {
     let parsedChapters = [];
     try { parsedChapters = r.chapters_json ? JSON.parse(r.chapters_json) : []; } catch (e) {}
-    if (!Array.isArray(parsedChapters) || parsedChapters.length < 2) {
+    if (!Array.isArray(parsedChapters) || parsedChapters.length < 2 || !parsedChapters[0]?.examFocus) {
       parsedChapters = buildStructuredNcertChapters(r.class_num, r.subject, r.book_title, r.official_url, r.pdf_url);
     }
     return {
@@ -1831,6 +1723,24 @@ app.get('/api/ncert', (req, res) => {
       chapters: parsedChapters
     };
   });
+  if (books.length === 0 && classNum && subject) {
+    const cls = Number(classNum) || 10;
+    const sub = String(subject);
+    const officialUrl = 'https://ncert.nic.in/textbook.php';
+    books.push({
+      id: `ncert-auto-${cls}-${sub.toLowerCase()}`,
+      class: cls,
+      subject: sub,
+      bookTitle: `NCERT Class ${cls} ${sub}`,
+      board: 'NCERT',
+      code: `NCERT-${cls}-${sub.slice(0, 3).toUpperCase()}`,
+      coverImage: '',
+      totalPages: 210,
+      officialUrl,
+      pdfUrl: '',
+      chapters: buildStructuredNcertChapters(cls, sub, `NCERT Class ${cls} ${sub}`, officialUrl, '')
+    });
+  }
   res.json({ books });
 });
 

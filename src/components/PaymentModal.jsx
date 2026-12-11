@@ -98,18 +98,16 @@ export default function PaymentModal() {
       setIsSuccess(false);
       setIsProcessing(false);
       setCompletedOrder(null);
+      setPaymentMethod('razorpay');
+      fetch('/api/config/payment')
+        .then(r => r.json())
+        .then(d => {
+          if (d.razorpayButtonId) setRazorpayButtonId(d.razorpayButtonId);
+          setIsLiveKeysConfigured(Boolean(d.isLiveKeysConfigured));
+        })
+        .catch(() => {});
     }
   }, [paymentModalOpen, paymentItem?.id, paymentItem?.amount, paymentItem?.type]);
-
-  useEffect(() => {
-    fetch('/api/config/payment')
-      .then(r => r.json())
-      .then(d => {
-        if (d.razorpayButtonId) setRazorpayButtonId(d.razorpayButtonId);
-        if (d.isLiveKeysConfigured) setIsLiveKeysConfigured(true);
-      })
-      .catch(() => {});
-  }, []);
 
   const loadRazorpaySdk = () => {
     return new Promise((resolve) => {
@@ -144,18 +142,20 @@ export default function PaymentModal() {
         return;
       }
     }
-    if (paymentMethod === 'upi' && paymentItem.amount > 0 && !upiId.trim()) {
-      showToast('Please enter your UPI ID (e.g. name@oksbi)', 'error');
-      return;
-    }
-    if (paymentMethod === 'card' && paymentItem.amount > 0 && (cardNumber.replace(/\s+/g, '').length < 12 || !cardExpiry.trim() || cardCvv.length < 3)) {
-      showToast('Please enter valid Card Number, Expiry (MM/YY), and CVV', 'error');
-      return;
+    if (paymentMethod === 'wallet' && paymentItem.amount > 0) {
+      if (!user) {
+        showToast('Please sign in to pay with StudySaathi Wallet', 'error');
+        return;
+      }
+      if ((user.walletBalance || 0) < paymentItem.amount) {
+        showToast(`Insufficient wallet balance (₹${user.walletBalance || 0}). Please pay via Razorpay or top up your wallet.`, 'error');
+        return;
+      }
     }
 
     setIsProcessing(true);
 
-    const completeBackendPurchase = async (methodLabel) => {
+    const completeBackendPurchase = async (methodLabel, gatewayTxId = '') => {
       try {
         // 1. Mentor Class Booking Payment
         if (paymentItem.type === 'mentor_booking' && paymentItem.bookingData) {
@@ -205,7 +205,7 @@ export default function PaymentModal() {
               amount: paymentItem.amount,
               action: 'topup',
               paymentMethod: methodLabel,
-              transactionId: 'PAY-' + Date.now().toString().slice(-6)
+              transactionId: gatewayTxId || ('PAY-' + Date.now().toString().slice(-6))
             })
           });
           const data = await res.json();
@@ -217,7 +217,7 @@ export default function PaymentModal() {
           setIsProcessing(false);
           setIsSuccess(true);
           setCompletedOrder({
-            id: 'WLT-' + Date.now().toString().slice(-6),
+            id: gatewayTxId || ('WLT-' + Date.now().toString().slice(-6)),
             userName: effectiveName || effectiveEmail.split('@')[0],
             userEmail: effectiveEmail,
             resourceTitle: `Wallet Top-Up (₹${paymentItem.amount})`,
@@ -280,8 +280,8 @@ export default function PaymentModal() {
       }
     };
 
-    // Real Razorpay Standard Checkout when API keys are configured in Admin Settings
-    if (paymentMethod === 'razorpay' && isLiveKeysConfigured && paymentItem.amount > 0) {
+    // Real Razorpay Standard Checkout for any online payment mode when API keys are configured
+    if (paymentMethod !== 'wallet' && isLiveKeysConfigured && paymentItem.amount > 0) {
       const sdkLoaded = await loadRazorpaySdk();
       if (!sdkLoaded) {
         setIsProcessing(false);
@@ -324,19 +324,28 @@ export default function PaymentModal() {
             }
           },
           handler: async (rzpResponse) => {
-            const verifyRes = await fetch('/api/payments/razorpay/verify', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify(rzpResponse)
-            });
-            const verifyData = await verifyRes.json();
-            if (verifyRes.ok && verifyData.verified) {
-              await completeBackendPurchase(`RAZORPAY (${rzpResponse.razorpay_payment_id})`);
-            } else {
+            try {
+              const verifyRes = await fetch('/api/payments/razorpay/verify', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(rzpResponse)
+              });
+              const verifyData = await verifyRes.json();
+              if (verifyRes.ok && verifyData.verified) {
+                await completeBackendPurchase(`RAZORPAY (${rzpResponse.razorpay_payment_id})`, rzpResponse.razorpay_payment_id);
+              } else {
+                setIsProcessing(false);
+                showToast(verifyData.error || 'Razorpay signature verification failed', 'error');
+              }
+            } catch {
               setIsProcessing(false);
-              showToast(verifyData.error || 'Razorpay signature verification failed', 'error');
+              showToast('Network error verifying Razorpay payment', 'error');
             }
           }
+        });
+        rzp.on('payment.failed', (resp) => {
+          setIsProcessing(false);
+          showToast(resp?.error?.description || 'Payment failed in Razorpay. Please try again.', 'error');
         });
         rzp.open();
         return;
@@ -544,6 +553,8 @@ export default function PaymentModal() {
                 />
               )}
 
+              {!isLiveKeysConfigured && (
+                <>
               {/* UPI Option */}
               <div 
                 onClick={() => setPaymentMethod('upi')}
@@ -694,6 +705,8 @@ export default function PaymentModal() {
                   className="w-4 h-4 accent-black"
                 />
               </div>
+                </>
+              )}
 
               {/* Wallets */}
               {/* Wallet Option (Hidden for Wallet Top-Up) */}
