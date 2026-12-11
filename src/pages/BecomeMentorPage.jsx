@@ -76,7 +76,7 @@ export default function BecomeMentorPage() {
           targetExams: selectedExams.join(', '),
           subjects: subjects.trim(),
           experienceYears: Number(experienceYears) || 2,
-          hourlyRate: Number(hourlyRate) || 499,
+          hourlyRate: hourlyRate === '' ? 0 : Math.max(0, Number(hourlyRate)),
           teachingBio: teachingBio.trim(),
           proofLink: proofLink.trim()
         })
@@ -374,13 +374,13 @@ export default function BecomeMentorPage() {
                     </div>
                     <div>
                       <label className="block text-xs font-bold text-zinc-700 uppercase tracking-wider mb-1.5">
-                        Proposed Hourly Rate (₹ / hr)
+                        Proposed Hourly Rate (₹ / hr — 0 for Free)
                       </label>
                       <input
                         type="number"
-                        min="199"
-                        max="2999"
-                        step="50"
+                        min="0"
+                        step="1"
+                        placeholder="0 for Free, or any amount"
                         value={hourlyRate}
                         onChange={(e) => setHourlyRate(e.target.value)}
                         className="w-full px-3.5 py-2.5 bg-zinc-50 border border-zinc-200 rounded-xl text-sm text-zinc-900 focus:bg-white focus:border-zinc-900 focus:outline-none font-medium"

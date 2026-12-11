@@ -2448,7 +2448,7 @@ app.post('/api/mentors/apply', (req, res) => {
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)
   `).run(
     appId, name.trim(), email.trim(), phone || '', city || 'Delhi NCR', qualifications || 'Master Degree / Ranker',
-    targetExams, subjects, Number(experienceYears) || 2, Number(hourlyRate) || 499, teachingBio || '', proofLink || '', dateStr
+    targetExams, subjects, Number(experienceYears) || 2, (hourlyRate === '' || hourlyRate === undefined || hourlyRate === null) ? 0 : Math.max(0, Number(hourlyRate)), teachingBio || '', proofLink || '', dateStr
   );
 
   // Log activity for Admin
@@ -2521,7 +2521,7 @@ app.put('/api/mentors/applications/:id/status', (req, res) => {
         appRecord.qualifications || 'Verified Mentor',
         appRecord.teaching_bio || `Dedicated educator for ${appRecord.target_exams}`,
         appRecord.target_exams, appRecord.subjects,
-        appRecord.experience_years || 2, appRecord.hourly_rate || 499
+        appRecord.experience_years || 2, (appRecord.hourly_rate !== undefined && appRecord.hourly_rate !== null) ? Math.max(0, Number(appRecord.hourly_rate)) : 0
       );
     }
 
@@ -2585,7 +2585,7 @@ app.post('/api/admin/mentors', (req, res) => {
     examsTaught || 'UPSC CSE, JEE Main & Adv, NEET UG',
     subjectsTaught || 'General Studies & Science',
     Number(experienceYears) || 5,
-    Number(hourlyRate) || 499
+    (hourlyRate === '' || hourlyRate === undefined || hourlyRate === null) ? 0 : Math.max(0, Number(hourlyRate))
   );
 
   db.prepare(`
@@ -2648,7 +2648,9 @@ app.post('/api/mentors/book', (req, res) => {
 
   const bookingId = 'MB-' + Date.now();
   const meetingLink = req.body.meetingLink || 'https://meet.google.com/new';
-  const cost = Number(amount) || mentor.hourly_rate || 499;
+  const cost = (mentor.hourly_rate !== undefined && mentor.hourly_rate !== null)
+    ? Math.max(0, Number(mentor.hourly_rate))
+    : ((amount !== undefined && amount !== null && amount !== '') ? Math.max(0, Number(amount)) : 0);
 
   db.prepare(`
     INSERT INTO mentor_bookings (id, mentor_id, mentor_name, student_id, student_name, student_email, exam, subject, date, time_slot, topic_doubt, amount, status, meeting_link, created_at)
@@ -2660,9 +2662,9 @@ app.post('/api/mentors/book', (req, res) => {
     date, timeSlot, topicDoubt || 'Conceptual doubt and strategic roadmap', cost, meetingLink
   );
 
-  // Record real payment order for Mentor Class booking
-  const paymentMethod = req.body.paymentMethod || 'razorpay';
-  if (String(paymentMethod).toUpperCase().startsWith('WALLET') && student.id && !String(student.id).startsWith('guest-')) {
+  // Record payment order (Free ₹0 sessions bypass wallet deduction)
+  const paymentMethod = cost === 0 ? 'FREE (₹0)' : (req.body.paymentMethod || 'razorpay');
+  if (cost > 0 && String(paymentMethod).toUpperCase().startsWith('WALLET') && student.id && !String(student.id).startsWith('guest-')) {
     const uRow = db.prepare('SELECT wallet_balance FROM users WHERE id = ?').get(student.id);
     if (!uRow || (uRow.wallet_balance || 0) < cost) {
       return res.status(400).json({ error: 'Insufficient wallet balance for this booking. Please use Razorpay, UPI, or Card.' });
@@ -2745,10 +2747,23 @@ app.get('/api/mentors/bookings', (req, res) => {
     const u = db.prepare('SELECT wallet_balance, total_sold FROM users WHERE LOWER(email) = LOWER(?)').get(email);
     const m = db.prepare('SELECT rating, sessions_taken, hourly_rate FROM mentors WHERE LOWER(email) = LOWER(?)').get(email);
     if (u) walletBalance = u.wallet_balance || 0;
-    if (m) mentorStats = { rating: m.rating || 4.9, sessionsTaken: m.sessions_taken || 0, hourlyRate: m.hourly_rate || 499 };
+    if (m) mentorStats = { rating: m.rating || 4.9, sessionsTaken: m.sessions_taken || 0, hourlyRate: (m.hourly_rate !== undefined && m.hourly_rate !== null) ? Number(m.hourly_rate) : 0 };
   }
 
   res.json({ bookings, walletBalance, mentorStats });
+});
+
+// Update Mentor Hourly Rate (0 = Free, or any amount)
+app.put('/api/mentors/rate', (req, res) => {
+  const { email, mentorId, hourlyRate } = req.body || {};
+  const cleanRate = Math.max(0, Math.round(Number(hourlyRate) || 0));
+  if (!email && !mentorId) return res.status(400).json({ error: 'Mentor email or ID is required' });
+  if (mentorId) {
+    db.prepare('UPDATE mentors SET hourly_rate = ? WHERE id = ?').run(cleanRate, mentorId);
+  } else {
+    db.prepare('UPDATE mentors SET hourly_rate = ? WHERE LOWER(email) = LOWER(?)').run(cleanRate, String(email).trim());
+  }
+  res.json({ success: true, hourlyRate: cleanRate, message: cleanRate === 0 ? 'Hourly rate set to FREE (₹0/hr)' : `Hourly rate updated to ₹${cleanRate}/hr` });
 });
 
 // Update booking status, meeting link (Google Meet), or reschedule date/time

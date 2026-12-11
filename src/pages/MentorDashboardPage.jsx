@@ -232,7 +232,9 @@ export default function MentorDashboardPage() {
   const [activeTab, setActiveTab] = useState('upcoming'); // 'upcoming' | 'completed'
   const [liveClassSession, setLiveClassSession] = useState(null); // active meeting modal
   const [liveWalletBalance, setLiveWalletBalance] = useState(user?.walletBalance || 0);
-  const [mentorStats, setMentorStats] = useState({ rating: 4.9, sessionsTaken: 0 });
+  const [mentorStats, setMentorStats] = useState({ rating: 4.9, sessionsTaken: 0, hourlyRate: 0 });
+  const [rateInput, setRateInput] = useState('');
+  const [savingRate, setSavingRate] = useState(false);
 
   // Whiteboard / Classroom persistent chat states
   const [chatMessages, setChatMessages] = useState([]);
@@ -416,6 +418,7 @@ export default function MentorDashboardPage() {
       }
       if (data.mentorStats) {
         setMentorStats(data.mentorStats);
+        setRateInput(String(data.mentorStats.hourlyRate ?? 0));
       }
     } catch (err) {
       console.error(err);
@@ -522,8 +525,48 @@ export default function MentorDashboardPage() {
                 <div className="text-[11px] text-zinc-400 flex items-center gap-3 pt-1">
                   <span>Account: {user?.email}</span>
                   <span>•</span>
-                  <span className="text-indigo-400 font-semibold">1-on-1 WebRTC Simulator Active</span>
+                  <span className="text-indigo-400 font-semibold">Live 1-on-1 Video Classroom Active</span>
                 </div>
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    setSavingRate(true);
+                    try {
+                      const res = await fetch('/api/mentors/rate', {
+                        method: 'PUT',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ email: user?.email, hourlyRate: rateInput === '' ? 0 : Math.max(0, Number(rateInput)) })
+                      });
+                      const data = await res.json();
+                      if (res.ok && data.success) {
+                        setMentorStats(prev => ({ ...prev, hourlyRate: data.hourlyRate }));
+                        showToast(data.message);
+                      }
+                    } catch {
+                      showToast('Could not update hourly rate', 'error');
+                    } finally {
+                      setSavingRate(false);
+                    }
+                  }}
+                  className="flex flex-wrap items-center gap-2 pt-2"
+                >
+                  <label className="text-[11px] text-zinc-400 font-semibold">Hourly Fee (₹0 = Free):</label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="1"
+                    value={rateInput}
+                    onChange={(e) => setRateInput(e.target.value)}
+                    className="w-24 px-2.5 py-1 rounded-lg bg-zinc-900 border border-zinc-700 text-xs text-white font-bold focus:outline-none focus:border-indigo-400"
+                  />
+                  <button
+                    type="submit"
+                    disabled={savingRate}
+                    className="px-3 py-1 rounded-lg bg-[#5A4BDA] hover:bg-[#4938C7] text-white text-[11px] font-bold transition"
+                  >
+                    {savingRate ? 'Saving...' : 'Update Fee'}
+                  </button>
+                </form>
               </div>
             </div>
 

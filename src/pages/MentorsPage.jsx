@@ -110,7 +110,7 @@ export default function MentorsPage() {
     setBookingModalOpen(true);
   };
 
-  const handleConfirmBooking = (e) => {
+  const handleConfirmBooking = async (e) => {
     e.preventDefault();
     if (!bookingDate || !bookingTime) {
       showToast('Please select date and time slot', 'error');
@@ -118,12 +118,47 @@ export default function MentorsPage() {
     }
 
     const examName = selectedExam !== 'All Exams' ? selectedExam : selectedMentor.exams_taught.split(',')[0].trim();
+    const rate = Math.max(0, Number(selectedMentor.hourly_rate ?? 0));
+
+    // Direct booking for Free (₹0) mentors without payment modal
+    if (rate === 0) {
+      try {
+        const res = await fetch('/api/mentors/book', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            mentorId: selectedMentor.id,
+            studentId: user?.id,
+            studentName: user?.name,
+            studentEmail: user?.email,
+            exam: examName,
+            subject: bookingSubject,
+            date: bookingDate,
+            timeSlot: bookingTime,
+            topicDoubt: topicDoubt.trim() || 'Conceptual revision and exam strategy roadmap',
+            amount: 0,
+            paymentMethod: 'FREE (₹0)'
+          })
+        });
+        const data = await res.json();
+        if (res.ok && data.success) {
+          setBookingModalOpen(false);
+          showToast('Free 1-on-1 session booked! Open Profile → Online Classes to join.', 'success');
+        } else {
+          showToast(data.error || 'Could not book free session', 'error');
+        }
+      } catch {
+        showToast('Network error booking session', 'error');
+      }
+      return;
+    }
+
     setBookingModalOpen(false);
     openCheckout({
       type: 'mentor_booking',
       id: selectedMentor.id,
       title: `1-on-1 Class with ${selectedMentor.name} (${bookingSubject})`,
-      amount: selectedMentor.hourly_rate,
+      amount: rate,
       bookingData: {
         mentorId: selectedMentor.id,
         studentId: user.id,
@@ -132,7 +167,7 @@ export default function MentorsPage() {
         date: bookingDate,
         timeSlot: bookingTime,
         topicDoubt: topicDoubt.trim() || 'Conceptual revision and exam strategy roadmap',
-        amount: selectedMentor.hourly_rate
+        amount: rate
       }
     });
   };
@@ -372,11 +407,17 @@ export default function MentorsPage() {
                   {/* Footer: Price & Book Button */}
                   <div className="pt-5 mt-5 border-t border-zinc-100 flex items-center justify-between">
                     <div>
-                      <div className="text-[10px] text-zinc-400 uppercase font-bold">Session Investment</div>
-                      <div className="text-lg font-black text-zinc-950">
-                        ₹{mentor.hourly_rate}
-                        <span className="text-xs font-normal text-zinc-500"> / hour</span>
-                      </div>
+                      <div className="text-[10px] text-zinc-400 uppercase font-bold">Session Fee</div>
+                      {Number(mentor.hourly_rate) === 0 ? (
+                        <div className="inline-flex items-center gap-1 text-sm font-black text-[#0F766E] bg-teal-50 border border-teal-200 px-2.5 py-0.5 rounded-lg mt-0.5">
+                          FREE (₹0 / hr)
+                        </div>
+                      ) : (
+                        <div className="text-lg font-black text-zinc-950">
+                          ₹{mentor.hourly_rate}
+                          <span className="text-xs font-normal text-zinc-500"> / hour</span>
+                        </div>
+                      )}
                     </div>
 
                     <button
@@ -564,8 +605,10 @@ export default function MentorsPage() {
                       <span className="font-bold text-zinc-900">60 Minutes 1-on-1 Live</span>
                     </div>
                     <div className="text-right">
-                      <span className="text-zinc-500 block">Total Investment</span>
-                      <span className="text-base font-black text-zinc-950">₹{selectedMentor.hourly_rate}</span>
+                      <span className="text-zinc-500 block">Total Fee</span>
+                      <span className="text-base font-black text-zinc-950">
+                        {Number(selectedMentor.hourly_rate) === 0 ? 'FREE (₹0)' : `₹${selectedMentor.hourly_rate}`}
+                      </span>
                     </div>
                   </div>
 

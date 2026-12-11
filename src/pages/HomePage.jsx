@@ -545,7 +545,13 @@ export default function HomePage() {
               <div className="pt-4 mt-4 border-t border-zinc-100 flex items-center justify-between">
                 <div>
                   <div className="text-[10px] text-zinc-400 font-semibold uppercase">1-on-1 Class</div>
-                  <div className="text-base font-black text-zinc-950">₹{m.hourly_rate} <span className="text-[10px] text-zinc-500 font-normal">/ hour</span></div>
+                  <div className="text-base font-black text-zinc-950">
+                    {Number(m.hourly_rate) === 0 ? (
+                      <span className="text-[#0F766E]">FREE <span className="text-[10px] font-semibold">(₹0 / hour)</span></span>
+                    ) : (
+                      <>₹{m.hourly_rate} <span className="text-[10px] text-zinc-500 font-normal">/ hour</span></>
+                    )}
+                  </div>
                 </div>
 
                 <button

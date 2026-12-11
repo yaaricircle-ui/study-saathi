@@ -2232,7 +2232,7 @@ export default function AdminDashboardPage({ standalone = false }) {
                             <div><strong>Exams: </strong>{m.exams_taught}</div>
                             <div><strong>Subjects: </strong>{m.subjects_taught}</div>
                             <div className="flex items-center justify-between text-[11px] pt-1 border-t border-slate-100">
-                              <span><strong>Rate: </strong>₹{m.hourly_rate}/hr</span>
+                              <span><strong>Rate: </strong>{Number(m.hourly_rate) === 0 ? 'FREE (₹0/hr)' : `₹${m.hourly_rate}/hr`}</span>
                               <span><strong>Rating: </strong>{m.rating || 5.0} ★ ({m.reviews_count || 12} reviews)</span>
                               <span><strong>Sessions: </strong>{m.sessions_taken || 40}+</span>
                             </div>
