@@ -3,6 +3,7 @@ const cors = require('cors');
 const path = require('path');
 const fs = require('fs');
 const multer = require('multer');
+const crypto = require('crypto');
 const db = require('./database.cjs');
 
 const app = express();
@@ -494,6 +495,30 @@ app.put('/api/auth/profile', (req, res) => {
 });
 
 // Wallet Operations (Gateway Top-Up or Payout Withdrawal Request)
+app.get('/api/auth/me', (req, res) => {
+  const { id, email } = req.query;
+  const user = id
+    ? db.prepare('SELECT id, name, email, role, title, avatar, wallet_balance, total_sold, total_purchases, bio FROM users WHERE id = ?').get(id)
+    : email
+      ? db.prepare('SELECT id, name, email, role, title, avatar, wallet_balance, total_sold, total_purchases, bio FROM users WHERE LOWER(email) = LOWER(?)').get(String(email).trim())
+      : null;
+  if (!user) return res.status(404).json({ error: 'User not found' });
+  res.json({
+    user: {
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      role: user.role,
+      title: user.title,
+      avatar: user.avatar,
+      walletBalance: user.wallet_balance || 0,
+      totalSold: user.total_sold || 0,
+      totalPurchases: user.total_purchases || 0,
+      bio: user.bio
+    }
+  });
+});
+
 app.post('/api/auth/wallet', (req, res) => {
   const { userId, amount, action, bankUpi, transactionId, paymentMethod } = req.body;
   const num = Number(amount);
@@ -1819,12 +1844,84 @@ app.get('/api/pyqs/:id/download', (req, res) => {
   res.send(fallbackText);
 });
 
+const getSetting = (key, fallback = '') => {
+  const row = db.prepare('SELECT setting_value FROM system_settings WHERE setting_key = ?').get(key);
+  return (row && row.setting_value) ? row.setting_value : (process.env[key.toUpperCase()] || fallback);
+};
+
 app.get('/api/config/payment', (req, res) => {
-  const row = db.prepare("SELECT setting_value FROM system_settings WHERE setting_key = 'razorpay_button_id'").get();
+  const razorpayButtonId = getSetting('razorpay_button_id', 'pl_P7Hy5PfOlQ2Uf2');
+  const razorpayKeyId = getSetting('razorpay_key_id', '');
+  const razorpayKeySecret = getSetting('razorpay_key_secret', '');
   res.json({
     provider: 'razorpay',
-    razorpayButtonId: (row && row.setting_value) ? row.setting_value : 'pl_P7Hy5PfOlQ2Uf2'
+    razorpayButtonId,
+    razorpayKeyId,
+    isLiveKeysConfigured: Boolean(razorpayKeyId && razorpayKeySecret)
   });
+});
+
+app.post('/api/payments/razorpay/create-order', async (req, res) => {
+  const { amount, receipt, notes } = req.body;
+  const numAmount = Math.round(Number(amount) || 0);
+  if (numAmount <= 0) return res.status(400).json({ error: 'Invalid payment amount' });
+
+  const keyId = getSetting('razorpay_key_id', '');
+  const keySecret = getSetting('razorpay_key_secret', '');
+  if (!keyId || !keySecret) {
+    return res.status(400).json({
+      error: 'Razorpay API Key ID & Key Secret are not configured in Admin Settings yet.',
+      missingKeys: true
+    });
+  }
+
+  try {
+    const authHeader = 'Basic ' + Buffer.from(`${keyId}:${keySecret}`).toString('base64');
+    const rzpRes = await fetch('https://api.razorpay.com/v1/orders', {
+      method: 'POST',
+      headers: {
+        'Authorization': authHeader,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        amount: numAmount * 100, // paise
+        currency: 'INR',
+        receipt: receipt || `rcpt_${Date.now()}`,
+        notes: notes || {}
+      })
+    });
+    const rzpData = await rzpRes.json();
+    if (!rzpRes.ok || !rzpData.id) {
+      return res.status(400).json({ error: rzpData.error?.description || 'Razorpay order creation failed' });
+    }
+    res.json({
+      success: true,
+      orderId: rzpData.id,
+      amount: rzpData.amount,
+      currency: rzpData.currency,
+      keyId
+    });
+  } catch (err) {
+    console.error('Razorpay create-order error:', err);
+    res.status(500).json({ error: 'Could not reach Razorpay API' });
+  }
+});
+
+app.post('/api/payments/razorpay/verify', (req, res) => {
+  const { razorpay_order_id, razorpay_payment_id, razorpay_signature } = req.body;
+  const keySecret = getSetting('razorpay_key_secret', '');
+  if (!keySecret || !razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
+    return res.status(400).json({ verified: false, error: 'Missing Razorpay verification fields' });
+  }
+  const expected = crypto
+    .createHmac('sha256', keySecret)
+    .update(`${razorpay_order_id}|${razorpay_payment_id}`)
+    .digest('hex');
+
+  if (expected === razorpay_signature) {
+    return res.json({ verified: true, paymentId: razorpay_payment_id });
+  }
+  return res.status(400).json({ verified: false, error: 'Invalid Razorpay payment signature' });
 });
 
 app.delete('/api/pyqs/:id', (req, res) => {
@@ -2277,7 +2374,7 @@ app.post('/api/mentors/book', (req, res) => {
 
   // Record real payment order for Mentor Class booking
   const paymentMethod = req.body.paymentMethod || 'razorpay';
-  if (paymentMethod === 'wallet' && student.id && !String(student.id).startsWith('guest-')) {
+  if (String(paymentMethod).toUpperCase().startsWith('WALLET') && student.id && !String(student.id).startsWith('guest-')) {
     const uRow = db.prepare('SELECT wallet_balance FROM users WHERE id = ?').get(student.id);
     if (!uRow || (uRow.wallet_balance || 0) < cost) {
       return res.status(400).json({ error: 'Insufficient wallet balance for this booking. Please use Razorpay, UPI, or Card.' });
@@ -2291,13 +2388,15 @@ app.post('/api/mentors/book', (req, res) => {
     VALUES (?, ?, ?, ?, ?, ?, ?, 'Completed', ?, date('now'))
   `).run(classOrderId, student.id, student.name, student.email, mentor.id, `1-on-1 Class: ${mentor.name} (${subject || 'Mentorship'})`, cost, paymentMethod);
 
-  // Update mentor session stats, wallet earnings (based on platform commission), and student purchases
+  // Update mentor session stats, live wallet earnings (based on platform commission), and student purchases
   db.prepare('UPDATE mentors SET sessions_taken = sessions_taken + 1 WHERE id = ?').run(mentor.id);
   const commissionRate = getCommissionRate();
   const mentorShare = Math.round(cost * ((100 - commissionRate) / 100));
-  if (mentor.user_id) {
-    db.prepare('UPDATE users SET wallet_balance = wallet_balance + ?, total_sold = total_sold + 1 WHERE id = ?').run(mentorShare, mentor.user_id);
-  }
+  db.prepare(`
+    UPDATE users
+    SET wallet_balance = wallet_balance + ?, total_sold = total_sold + 1
+    WHERE id = ? OR LOWER(email) = LOWER(?)
+  `).run(mentorShare, mentor.user_id || '', mentor.email || '');
   db.prepare('UPDATE users SET total_purchases = total_purchases + 1 WHERE id = ?').run(student.id);
 
   // Activity log & notifications
@@ -2351,7 +2450,17 @@ app.get('/api/mentors/bookings', (req, res) => {
 
   query += ' ORDER BY date ASC, time_slot ASC';
   const bookings = db.prepare(query).all(...params);
-  res.json({ bookings });
+
+  let walletBalance = null;
+  let mentorStats = null;
+  if (email) {
+    const u = db.prepare('SELECT wallet_balance, total_sold FROM users WHERE LOWER(email) = LOWER(?)').get(email);
+    const m = db.prepare('SELECT rating, sessions_taken, hourly_rate FROM mentors WHERE LOWER(email) = LOWER(?)').get(email);
+    if (u) walletBalance = u.wallet_balance || 0;
+    if (m) mentorStats = { rating: m.rating || 4.9, sessionsTaken: m.sessions_taken || 0, hourlyRate: m.hourly_rate || 499 };
+  }
+
+  res.json({ bookings, walletBalance, mentorStats });
 });
 
 // Update booking status, meeting link (Google Meet), or reschedule date/time

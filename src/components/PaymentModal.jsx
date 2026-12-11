@@ -60,6 +60,7 @@ export default function PaymentModal() {
 
   const [paymentMethod, setPaymentMethod] = useState('razorpay'); // 'razorpay' | 'upi' | 'card' | 'netbanking' | 'wallet'
   const [razorpayButtonId, setRazorpayButtonId] = useState('pl_P7Hy5PfOlQ2Uf2');
+  const [isLiveKeysConfigured, setIsLiveKeysConfigured] = useState(false);
   const [upiId, setUpiId] = useState('');
   const [buyerName, setBuyerName] = useState(user?.name || '');
   const [buyerEmail, setBuyerEmail] = useState(user?.email || '');
@@ -68,9 +69,23 @@ export default function PaymentModal() {
   useEffect(() => {
     fetch('/api/config/payment')
       .then(r => r.json())
-      .then(d => { if (d.razorpayButtonId) setRazorpayButtonId(d.razorpayButtonId); })
+      .then(d => {
+        if (d.razorpayButtonId) setRazorpayButtonId(d.razorpayButtonId);
+        if (d.isLiveKeysConfigured) setIsLiveKeysConfigured(true);
+      })
       .catch(() => {});
   }, []);
+
+  const loadRazorpaySdk = () => {
+    return new Promise((resolve) => {
+      if (window.Razorpay) return resolve(true);
+      const script = document.createElement('script');
+      script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+      script.onload = () => resolve(true);
+      script.onerror = () => resolve(false);
+      document.body.appendChild(script);
+    });
+  };
   const [cardExpiry, setCardExpiry] = useState('');
   const [cardCvv, setCardCvv] = useState('');
   const [selectedBank, setSelectedBank] = useState('HDFC Bank');
@@ -95,128 +110,202 @@ export default function PaymentModal() {
 
     setIsProcessing(true);
 
-    try {
-      // 1. Mentor Class Booking Payment
-      if (paymentItem.type === 'mentor_booking' && paymentItem.bookingData) {
-        const res = await fetch('/api/mentors/book', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            ...paymentItem.bookingData,
-            studentName: effectiveName || effectiveEmail.split('@')[0],
-            studentEmail: effectiveEmail,
-            paymentMethod: paymentMethod.toUpperCase() + (paymentMethod === 'upi' && upiId ? ` (${upiId.trim()})` : '')
-          })
-        });
-        const data = await res.json();
-        if (!res.ok || !data.success) {
+    const completeBackendPurchase = async (methodLabel) => {
+      try {
+        // 1. Mentor Class Booking Payment
+        if (paymentItem.type === 'mentor_booking' && paymentItem.bookingData) {
+          const res = await fetch('/api/mentors/book', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              ...paymentItem.bookingData,
+              studentName: effectiveName || effectiveEmail.split('@')[0],
+              studentEmail: effectiveEmail,
+              paymentMethod: methodLabel
+            })
+          });
+          const data = await res.json();
+          if (!res.ok || !data.success) {
+            setIsProcessing(false);
+            showToast(data.error || 'Class payment failed', 'error');
+            return;
+          }
           setIsProcessing(false);
-          showToast(data.error || 'Class payment failed', 'error');
-          return;
-        }
-        setIsProcessing(false);
-        setIsSuccess(true);
-        setCompletedOrder({
-          id: data.booking?.id || ('MB-' + Date.now()),
-          userName: effectiveName || effectiveEmail.split('@')[0],
-          userEmail: effectiveEmail,
-          resourceTitle: paymentItem.title,
-          amount: paymentItem.amount,
-          status: 'Confirmed',
-          date: paymentItem.bookingData.date,
-          type: 'mentor_booking'
-        });
-        triggerConfetti();
-        if (user) {
-          setUser(prev => ({ ...prev, totalPurchases: (prev.totalPurchases || 0) + 1 }));
-        }
-        if (refreshNotifications) refreshNotifications();
-        return;
-      }
-
-      // 2. Wallet Top-Up Payment
-      if (paymentItem.type === 'wallet_topup') {
-        const res = await fetch('/api/auth/wallet', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            userId: user?.id,
+          setIsSuccess(true);
+          setCompletedOrder({
+            id: data.booking?.id || ('MB-' + Date.now()),
+            userName: effectiveName || effectiveEmail.split('@')[0],
+            userEmail: effectiveEmail,
+            resourceTitle: paymentItem.title,
             amount: paymentItem.amount,
-            action: 'topup',
-            paymentMethod: paymentMethod.toUpperCase(),
-            transactionId: 'PAY-' + Date.now().toString().slice(-6)
-          })
-        });
-        const data = await res.json();
-        if (!res.ok || !data.success) {
-          setIsProcessing(false);
-          showToast(data.error || 'Wallet top-up failed', 'error');
+            status: 'Confirmed',
+            date: paymentItem.bookingData.date,
+            type: 'mentor_booking'
+          });
+          triggerConfetti();
+          if (user) {
+            setUser(prev => ({ ...prev, totalPurchases: (prev.totalPurchases || 0) + 1 }));
+          }
+          if (refreshNotifications) refreshNotifications();
           return;
         }
+
+        // 2. Wallet Top-Up Payment
+        if (paymentItem.type === 'wallet_topup') {
+          const res = await fetch('/api/auth/wallet', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              userId: user?.id,
+              amount: paymentItem.amount,
+              action: 'topup',
+              paymentMethod: methodLabel,
+              transactionId: 'PAY-' + Date.now().toString().slice(-6)
+            })
+          });
+          const data = await res.json();
+          if (!res.ok || !data.success) {
+            setIsProcessing(false);
+            showToast(data.error || 'Wallet top-up failed', 'error');
+            return;
+          }
+          setIsProcessing(false);
+          setIsSuccess(true);
+          setCompletedOrder({
+            id: 'WLT-' + Date.now().toString().slice(-6),
+            userName: effectiveName || effectiveEmail.split('@')[0],
+            userEmail: effectiveEmail,
+            resourceTitle: `Wallet Top-Up (₹${paymentItem.amount})`,
+            amount: paymentItem.amount,
+            status: 'Completed',
+            date: new Date().toISOString().split('T')[0],
+            type: 'wallet_topup'
+          });
+          triggerConfetti();
+          if (user) {
+            setUser(prev => ({ ...prev, walletBalance: data.walletBalance }));
+          }
+          if (refreshNotifications) refreshNotifications();
+          return;
+        }
+
+        // 3. Notes / Cart Purchase Order
+        const response = await fetch('/api/orders', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            userId: user?.id || '',
+            userName: effectiveName || effectiveEmail.split('@')[0],
+            userEmail: effectiveEmail,
+            resourceTitle: paymentItem.title,
+            resourceId: paymentItem.id || '',
+            amount: paymentItem.amount,
+            paymentMethod: methodLabel
+          })
+        });
+
+        const data = await response.json();
+        if (!response.ok || !data.success) {
+          setIsProcessing(false);
+          showToast(data.error || 'Checkout failed', 'error');
+          return;
+        }
+
         setIsProcessing(false);
         setIsSuccess(true);
-        setCompletedOrder({
-          id: 'WLT-' + Date.now().toString().slice(-6),
-          userName: effectiveName || effectiveEmail.split('@')[0],
-          userEmail: effectiveEmail,
-          resourceTitle: `Wallet Top-Up (₹${paymentItem.amount})`,
-          amount: paymentItem.amount,
-          status: 'Completed',
-          date: new Date().toISOString().split('T')[0],
-          type: 'wallet_topup'
-        });
+        setCompletedOrder(data.order);
         triggerConfetti();
+
         if (user) {
-          setUser(prev => ({ ...prev, walletBalance: data.walletBalance }));
+          setUser(prev => ({
+            ...prev,
+            walletBalance: data.updatedWalletBalance !== undefined ? data.updatedWalletBalance : prev.walletBalance,
+            totalPurchases: (prev.totalPurchases || 0) + 1
+          }));
+        }
+
+        if (paymentItem.isCart) {
+          clearCart();
         }
         if (refreshNotifications) refreshNotifications();
-        return;
-      }
-
-      // 3. Notes / Cart Purchase Order
-      const response = await fetch('/api/orders', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          userId: user?.id || '',
-          userName: effectiveName || effectiveEmail.split('@')[0],
-          userEmail: effectiveEmail,
-          resourceTitle: paymentItem.title,
-          resourceId: paymentItem.id || '',
-          amount: paymentItem.amount,
-          paymentMethod: paymentMethod.toUpperCase() + (paymentMethod === 'upi' && upiId ? ` (${upiId.trim()})` : '')
-        })
-      });
-
-      const data = await response.json();
-      if (!response.ok || !data.success) {
+      } catch (err) {
+        console.error(err);
         setIsProcessing(false);
-        showToast(data.error || 'Checkout failed', 'error');
+        showToast('Network error while completing payment', 'error');
+      }
+    };
+
+    // Real Razorpay Standard Checkout when API keys are configured in Admin Settings
+    if (paymentMethod === 'razorpay' && isLiveKeysConfigured && paymentItem.amount > 0) {
+      const sdkLoaded = await loadRazorpaySdk();
+      if (!sdkLoaded) {
+        setIsProcessing(false);
+        showToast('Could not load Razorpay Checkout SDK. Check internet connection.', 'error');
         return;
       }
+      try {
+        const orderRes = await fetch('/api/payments/razorpay/create-order', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            amount: paymentItem.amount,
+            receipt: `ss_${Date.now()}`,
+            notes: { title: paymentItem.title, email: effectiveEmail }
+          })
+        });
+        const orderData = await orderRes.json();
+        if (!orderRes.ok || !orderData.success) {
+          setIsProcessing(false);
+          showToast(orderData.error || 'Razorpay order creation failed', 'error');
+          return;
+        }
 
-      setIsProcessing(false);
-      setIsSuccess(true);
-      setCompletedOrder(data.order);
-      triggerConfetti();
-
-      if (user) {
-        setUser(prev => ({
-          ...prev,
-          walletBalance: data.updatedWalletBalance !== undefined ? data.updatedWalletBalance : prev.walletBalance,
-          totalPurchases: (prev.totalPurchases || 0) + 1
-        }));
+        const rzp = new window.Razorpay({
+          key: orderData.keyId,
+          amount: orderData.amount,
+          currency: orderData.currency || 'INR',
+          name: 'StudySaathi',
+          description: paymentItem.title,
+          order_id: orderData.orderId,
+          prefill: {
+            name: effectiveName || '',
+            email: effectiveEmail || ''
+          },
+          theme: { color: '#5A4BDA' },
+          modal: {
+            ondismiss: () => {
+              setIsProcessing(false);
+              showToast('Razorpay checkout cancelled', 'info');
+            }
+          },
+          handler: async (rzpResponse) => {
+            const verifyRes = await fetch('/api/payments/razorpay/verify', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(rzpResponse)
+            });
+            const verifyData = await verifyRes.json();
+            if (verifyRes.ok && verifyData.verified) {
+              await completeBackendPurchase(`RAZORPAY (${rzpResponse.razorpay_payment_id})`);
+            } else {
+              setIsProcessing(false);
+              showToast(verifyData.error || 'Razorpay signature verification failed', 'error');
+            }
+          }
+        });
+        rzp.open();
+        return;
+      } catch (err) {
+        setIsProcessing(false);
+        showToast('Could not initialize Razorpay checkout', 'error');
+        return;
       }
-
-      if (paymentItem.isCart) {
-        clearCart();
-      }
-      if (refreshNotifications) refreshNotifications();
-    } catch (err) {
-      console.error(err);
-      setIsProcessing(false);
-      showToast('Network error while completing payment', 'error');
     }
+
+    const methodLabel = paymentMethod === 'razorpay'
+      ? `RAZORPAY (${razorpayButtonId})`
+      : paymentMethod.toUpperCase() + (paymentMethod === 'upi' && upiId ? ` (${upiId.trim()})` : '');
+    await completeBackendPurchase(methodLabel);
   };
 
   const handleDownloadReceipt = () => {

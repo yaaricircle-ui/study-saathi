@@ -3334,6 +3334,65 @@ export default function AdminDashboardPage({ standalone = false }) {
                 </form>
               </div>
 
+              {/* Razorpay Payment Gateway Credentials */}
+              <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-4">
+                <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+                  <div>
+                    <h2 className="text-xl font-bold text-slate-900">Razorpay Payment Gateway</h2>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      Add your Razorpay API Key ID &amp; Key Secret for dynamic live checkout, or use your Razorpay Payment Button ID.
+                    </p>
+                  </div>
+                  <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border ${
+                    (systemSettings.razorpay_key_id && systemSettings.razorpay_key_secret)
+                      ? 'bg-teal-50 text-[#0F766E] border-teal-200'
+                      : 'bg-indigo-50 text-[#4938C7] border-indigo-200'
+                  }`}>
+                    {(systemSettings.razorpay_key_id && systemSettings.razorpay_key_secret) ? 'Live API Keys Active' : 'Payment Button Active'}
+                  </span>
+                </div>
+
+                <form onSubmit={handleSaveSettings} className="space-y-4 text-xs">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                      <label className="font-semibold text-slate-700 block mb-1">Razorpay Key ID</label>
+                      <input
+                        type="text"
+                        placeholder="rzp_live_... or rzp_test_..."
+                        value={systemSettings.razorpay_key_id ?? ''}
+                        onChange={(e) => setSystemSettings({ ...systemSettings, razorpay_key_id: e.target.value })}
+                        className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-mono"
+                      />
+                    </div>
+                    <div>
+                      <label className="font-semibold text-slate-700 block mb-1">Razorpay Key Secret</label>
+                      <input
+                        type="password"
+                        placeholder="Key Secret"
+                        value={systemSettings.razorpay_key_secret ?? ''}
+                        onChange={(e) => setSystemSettings({ ...systemSettings, razorpay_key_secret: e.target.value })}
+                        className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-mono"
+                      />
+                    </div>
+                    <div>
+                      <label className="font-semibold text-slate-700 block mb-1">Payment Button ID</label>
+                      <input
+                        type="text"
+                        value={systemSettings.razorpay_button_id ?? 'pl_P7Hy5PfOlQ2Uf2'}
+                        onChange={(e) => setSystemSettings({ ...systemSettings, razorpay_button_id: e.target.value })}
+                        className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-mono"
+                      />
+                    </div>
+                  </div>
+                  <button
+                    type="submit"
+                    className="bg-[#5A4BDA] hover:bg-[#4938C7] text-white font-bold py-2.5 px-6 rounded-xl transition shadow-xs"
+                  >
+                    Save Razorpay Gateway Config
+                  </button>
+                </form>
+              </div>
+
               {/* Change Super Admin Password */}
               <form onSubmit={handleChangeAdminPassword} className="bg-white rounded-3xl border border-zinc-200 p-6 shadow-2xs space-y-4 text-xs">
                 <div>

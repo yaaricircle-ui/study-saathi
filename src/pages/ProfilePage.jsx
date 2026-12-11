@@ -92,14 +92,21 @@ export default function ProfilePage() {
     if (!user) return;
     setLoadingData(true);
     try {
-      const [notesRes, ordersRes, bookingsRes] = await Promise.all([
+      const [notesRes, ordersRes, bookingsRes, meRes] = await Promise.all([
         fetch('/api/notes'),
         fetch(`/api/orders?email=${encodeURIComponent(user.email)}`),
-        fetch(`/api/mentors/bookings?email=${encodeURIComponent(user.email)}`)
+        fetch(`/api/mentors/bookings?email=${encodeURIComponent(user.email)}`),
+        fetch(`/api/auth/me?email=${encodeURIComponent(user.email)}`)
       ]);
       const notesData = await notesRes.json();
       const ordersData = await ordersRes.json();
       const bookingsData = await bookingsRes.json();
+      if (meRes.ok) {
+        const meData = await meRes.json();
+        if (meData.user) {
+          setUser(prev => ({ ...prev, walletBalance: meData.user.walletBalance, totalSold: meData.user.totalSold, totalPurchases: meData.user.totalPurchases }));
+        }
+      }
       setMyNotes(notesData.notes || []);
       setOrders(ordersData.orders || []);
       setMyBookings(bookingsData.bookings || []);

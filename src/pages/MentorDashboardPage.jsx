@@ -226,11 +226,13 @@ function InteractiveWhiteboard({ topic, roomId }) {
 }
 
 export default function MentorDashboardPage() {
-  const { navigate, goBack, user, showToast, triggerConfetti } = useApp();
+  const { navigate, goBack, user, setUser, showToast, triggerConfetti } = useApp();
   const [bookings, setBookings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('upcoming'); // 'upcoming' | 'completed'
   const [liveClassSession, setLiveClassSession] = useState(null); // active meeting modal
+  const [liveWalletBalance, setLiveWalletBalance] = useState(user?.walletBalance || 0);
+  const [mentorStats, setMentorStats] = useState({ rating: 4.9, sessionsTaken: 0 });
 
   // Whiteboard / Classroom persistent chat states
   const [chatMessages, setChatMessages] = useState([]);
@@ -341,8 +343,13 @@ export default function MentorDashboardPage() {
   };
 
   useEffect(() => {
-    if (user?.email) fetchMentorBookings();
-    else setLoading(false);
+    if (user?.email) {
+      fetchMentorBookings();
+      const poll = setInterval(() => fetchMentorBookings(true), 8000);
+      return () => clearInterval(poll);
+    } else {
+      setLoading(false);
+    }
   }, [user?.email]);
 
   useEffect(() => {
@@ -397,17 +404,24 @@ export default function MentorDashboardPage() {
     }
   }, [liveClassSession?.id]);
 
-  const fetchMentorBookings = async () => {
-    setLoading(true);
+  const fetchMentorBookings = async (quiet = false) => {
+    if (!quiet) setLoading(true);
     try {
       const res = await fetch(`/api/mentors/bookings?email=${encodeURIComponent(user.email)}`);
       const data = await res.json();
       setBookings(data.bookings || []);
+      if (data.walletBalance !== null && data.walletBalance !== undefined) {
+        setLiveWalletBalance(data.walletBalance);
+        setUser(prev => (prev ? { ...prev, walletBalance: data.walletBalance } : prev));
+      }
+      if (data.mentorStats) {
+        setMentorStats(data.mentorStats);
+      }
     } catch (err) {
       console.error(err);
-      showToast('Could not load mentor bookings', 'error');
+      if (!quiet) showToast('Could not load mentor bookings', 'error');
     } finally {
-      setLoading(false);
+      if (!quiet) setLoading(false);
     }
   };
 
@@ -513,22 +527,28 @@ export default function MentorDashboardPage() {
               </div>
             </div>
 
-            {/* Metrics Counter */}
+            {/* Live Metrics Counter from SQLite */}
             <div className="grid grid-cols-3 gap-3 w-full md:w-auto">
               <div className="bg-zinc-900 border border-zinc-800 px-4 py-3 rounded-2xl text-center">
                 <div className="text-[10px] text-zinc-400 uppercase font-bold tracking-wider">Total Sessions</div>
-                <div className="text-xl font-black text-white">142</div>
+                <div className="text-xl font-black text-white">{mentorStats.sessionsTaken || bookings.length}</div>
               </div>
               <div className="bg-zinc-900 border border-zinc-800 px-4 py-3 rounded-2xl text-center">
                 <div className="text-[10px] text-zinc-400 uppercase font-bold tracking-wider">Rating</div>
                 <div className="text-xl font-black text-white flex items-center justify-center gap-1">
-                  <Star className="w-4 h-4 fill-indigo-400 text-indigo-400" />
-                  <span>4.9</span>
+                  <Star className="w-4 h-4 fill-amber-400 text-amber-400" />
+                  <span>{Number(mentorStats.rating || 4.9).toFixed(1)}</span>
                 </div>
               </div>
               <div className="bg-zinc-900 border border-zinc-800 px-4 py-3 rounded-2xl text-center">
-                <div className="text-[10px] text-zinc-400 uppercase font-bold tracking-wider">Total Earnings</div>
-                <div className="text-xl font-black text-white">₹{(user?.walletBalance || 4990).toLocaleString()}</div>
+                <div className="text-[10px] text-zinc-400 uppercase font-bold tracking-wider">Live Earnings</div>
+                <div className="text-xl font-black text-teal-400">₹{Number(liveWalletBalance || 0).toLocaleString('en-IN')}</div>
+                <button
+                  onClick={() => navigate('profile')}
+                  className="text-[10px] text-indigo-400 hover:underline font-bold mt-0.5"
+                >
+                  Withdraw →
+                </button>
               </div>
             </div>
 
