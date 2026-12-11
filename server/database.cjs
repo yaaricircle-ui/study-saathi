@@ -387,6 +387,37 @@ function initDatabase() {
       message TEXT NOT NULL,
       created_at TEXT
     );
+
+    CREATE TABLE IF NOT EXISTS hero_banners (
+      id TEXT PRIMARY KEY,
+      title TEXT NOT NULL,
+      subtitle TEXT,
+      badge TEXT,
+      cta_text TEXT DEFAULT 'Explore Now',
+      cta_page TEXT DEFAULT 'mentors',
+      image_url TEXT,
+      bg_style TEXT DEFAULT 'from-[#1B2124] via-zinc-900 to-[#5A4BDA]',
+      is_active INTEGER DEFAULT 1,
+      sort_order INTEGER DEFAULT 0,
+      created_at TEXT
+    );
+
+    CREATE TABLE IF NOT EXISTS store_items (
+      id TEXT PRIMARY KEY,
+      title TEXT NOT NULL,
+      category TEXT NOT NULL,
+      condition TEXT NOT NULL DEFAULT 'NEW',
+      price INTEGER NOT NULL,
+      original_price INTEGER,
+      description TEXT,
+      image_url TEXT,
+      seller_name TEXT NOT NULL,
+      seller_email TEXT DEFAULT '',
+      seller_role TEXT DEFAULT 'Student',
+      stock INTEGER DEFAULT 10,
+      status TEXT DEFAULT 'active',
+      created_at TEXT
+    );
   `);
 
   // Safe schema migrations for existing SQLite databases

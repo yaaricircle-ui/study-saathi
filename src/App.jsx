@@ -24,6 +24,7 @@ import MentorDashboardPage from './pages/MentorDashboardPage';
 import StudyMaterialsPage from './pages/StudyMaterialsPage';
 import SupportPage from './pages/SupportPage';
 import ClassesPage from './pages/ClassesPage';
+import SaathiStorePage from './pages/SaathiStorePage';
 import { getAdminPortalUrl } from './config/portals';
 
 export default function App() {
@@ -69,6 +70,8 @@ export default function App() {
         return <SupportPage />;
       case 'classes':
         return <ClassesPage />;
+      case 'store':
+        return <SaathiStorePage />;
       case 'admin':
         return (
           <div className="min-h-[60vh] flex items-center justify-center p-6">

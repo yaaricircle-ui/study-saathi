@@ -92,6 +92,19 @@ export default function AdminDashboardPage({ standalone = false }) {
   const [studyGroupsList, setStudyGroupsList] = useState([]);
   const [newsletterSubscribers, setNewsletterSubscribers] = useState([]);
   const [ncertAttemptsList, setNcertAttemptsList] = useState([]);
+  const [heroBannersList, setHeroBannersList] = useState([]);
+  const [storeItemsList, setStoreItemsList] = useState([]);
+  const [bnrTitle, setBnrTitle] = useState('');
+  const [bnrSubtitle, setBnrSubtitle] = useState('');
+  const [bnrBadge, setBnrBadge] = useState('FEATURED');
+  const [bnrCtaText, setBnrCtaText] = useState('Explore Now');
+  const [bnrCtaPage, setBnrCtaPage] = useState('mentors');
+  const [bnrImageUrl, setBnrImageUrl] = useState('');
+  const [stTitle, setStTitle] = useState('');
+  const [stCategory, setStCategory] = useState('Paper Stationery');
+  const [stCondition, setStCondition] = useState('NEW');
+  const [stPrice, setStPrice] = useState('');
+  const [stImageUrl, setStImageUrl] = useState('');
 
   // Direct Add Mentor form states
   const [mName, setMName] = useState('');
@@ -268,6 +281,15 @@ export default function AdminDashboardPage({ standalone = false }) {
         setSystemSettings(sData.settings || {});
         setNcertAttemptsList(naData.attempts || []);
         setNewsletterSubscribers(subData.subscribers || []);
+      } else if (activeMenu === 'Hero & Store') {
+        const [hbRes, stRes] = await Promise.all([
+          fetch('/api/hero-banners?all=1'),
+          fetch('/api/store/items')
+        ]);
+        const hbData = await hbRes.json();
+        const stData = await stRes.json();
+        setHeroBannersList(hbData.banners || []);
+        setStoreItemsList(stData.items || []);
       } else if (activeMenu === 'PYQs') {
         const pRes = await fetch('/api/pyqs');
         const pData = await pRes.json();
@@ -1087,6 +1109,7 @@ export default function AdminDashboardPage({ standalone = false }) {
     { title: 'NCERT Books', icon: BookOpen },
     { title: 'Current Affairs', icon: Calendar },
     { title: 'Community & Rules', icon: Users },
+    { title: 'Hero & Store', icon: ShoppingCart },
     { title: 'PYQs', icon: HelpCircle },
     { title: 'Study Materials', icon: FolderOpen },
     { title: 'Orders & Sales', icon: ShoppingCart },
@@ -2140,6 +2163,258 @@ export default function AdminDashboardPage({ standalone = false }) {
             </div>
           )}
 
+          {/* SECTION 8C: MOVING HERO BANNERS & SAATHI STORE */}
+          {activeMenu === 'Hero & Store' && (
+            <div className="space-y-6 animate-in fade-in">
+              {/* Hero Banners Control */}
+              <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-5">
+                <div>
+                  <h2 className="text-xl font-bold text-slate-900">Homepage Moving Hero Banners</h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Add, pause, or remove moving carousel slides shown at the top of the Student Website.
+                  </p>
+                </div>
+
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    if (!bnrTitle.trim()) return;
+                    const res = await fetch('/api/hero-banners', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({
+                        title: bnrTitle,
+                        subtitle: bnrSubtitle,
+                        badge: bnrBadge,
+                        ctaText: bnrCtaText,
+                        ctaPage: bnrCtaPage,
+                        imageUrl: bnrImageUrl
+                      })
+                    });
+                    const data = await res.json();
+                    if (res.ok && data.banner) {
+                      setHeroBannersList(prev => [data.banner, ...prev]);
+                      setBnrTitle('');
+                      setBnrSubtitle('');
+                      setBnrImageUrl('');
+                      showToast('Hero banner published to Student Homepage!');
+                    }
+                  }}
+                  className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs"
+                >
+                  <input
+                    type="text"
+                    required
+                    placeholder="Banner Headline *"
+                    value={bnrTitle}
+                    onChange={(e) => setBnrTitle(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Subtitle / Offer details"
+                    value={bnrSubtitle}
+                    onChange={(e) => setBnrSubtitle(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Badge (e.g. NEET 2026)"
+                    value={bnrBadge}
+                    onChange={(e) => setBnrBadge(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Button Text (e.g. Explore Now)"
+                    value={bnrCtaText}
+                    onChange={(e) => setBnrCtaText(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                  />
+                  <select
+                    value={bnrCtaPage}
+                    onChange={(e) => setBnrCtaPage(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl font-semibold"
+                  >
+                    <option value="mentors">Link to: 1-on-1 Mentors</option>
+                    <option value="store">Link to: Saathi Store</option>
+                    <option value="ncert">Link to: NCERT Hub</option>
+                    <option value="notes">Link to: Notes Marketplace</option>
+                    <option value="pyqs">Link to: PYQs</option>
+                    <option value="current-affairs">Link to: News &amp; Media</option>
+                  </select>
+                  <div className="flex gap-2">
+                    <input
+                      type="url"
+                      placeholder="Image URL (optional)"
+                      value={bnrImageUrl}
+                      onChange={(e) => setBnrImageUrl(e.target.value)}
+                      className="flex-1 px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                    />
+                    <button type="submit" className="px-4 py-2 bg-[#5A4BDA] text-white font-bold rounded-xl shrink-0">
+                      + Add Slide
+                    </button>
+                  </div>
+                </form>
+
+                {heroBannersList.length === 0 ? (
+                  <div className="py-6 text-center text-xs text-slate-400">
+                    Using built-in default slides until you add custom Hero Banners above.
+                  </div>
+                ) : (
+                  <div className="divide-y divide-slate-100 text-xs">
+                    {heroBannersList.map(b => (
+                      <div key={b.id} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="text-[10px] font-bold bg-zinc-900 text-white px-2 py-0.5 rounded">{b.badge}</span>
+                            <span className="font-bold text-slate-900">{b.title}</span>
+                          </div>
+                          <div className="text-[11px] text-slate-500 mt-0.5">{b.subtitle} • CTA: {b.cta_text} → {b.cta_page}</div>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            onClick={async () => {
+                              const next = b.is_active ? 0 : 1;
+                              await fetch(`/api/hero-banners/${b.id}`, {
+                                method: 'PUT',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ is_active: next })
+                              });
+                              setHeroBannersList(prev => prev.map(x => x.id === b.id ? { ...x, is_active: next } : x));
+                            }}
+                            className={`px-3 py-1 rounded-lg font-bold ${b.is_active ? 'bg-teal-50 text-[#0F766E]' : 'bg-slate-100 text-slate-500'}`}
+                          >
+                            {b.is_active ? 'Active' : 'Paused'}
+                          </button>
+                          <button
+                            onClick={async () => {
+                              await fetch(`/api/hero-banners/${b.id}`, { method: 'DELETE' });
+                              setHeroBannersList(prev => prev.filter(x => x.id !== b.id));
+                              showToast('Banner removed');
+                            }}
+                            className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Saathi Store Management */}
+              <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-5">
+                <div>
+                  <h2 className="text-xl font-bold text-slate-900">Saathi Store Inventory (NEW &amp; USED Stationery)</h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Add official stationery items or moderate student-listed NEW and USED items.
+                  </p>
+                </div>
+
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    if (!stTitle.trim() || stPrice === '') return;
+                    const res = await fetch('/api/store/items', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({
+                        title: stTitle,
+                        category: stCategory,
+                        condition: stCondition,
+                        price: stPrice,
+                        imageUrl: stImageUrl,
+                        sellerName: 'StudySaathi Official Store',
+                        sellerRole: 'Admin'
+                      })
+                    });
+                    const data = await res.json();
+                    if (res.ok && data.item) {
+                      setStoreItemsList(prev => [data.item, ...prev]);
+                      setStTitle('');
+                      setStPrice('');
+                      setStImageUrl('');
+                      showToast(data.message);
+                    }
+                  }}
+                  className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs"
+                >
+                  <input
+                    type="text"
+                    required
+                    placeholder="Stationery Name *"
+                    value={stTitle}
+                    onChange={(e) => setStTitle(e.target.value)}
+                    className="lg:col-span-2 px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                  />
+                  <select
+                    value={stCategory}
+                    onChange={(e) => setStCategory(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl font-semibold"
+                  >
+                    <option value="Paper Stationery">Paper Stationery</option>
+                    <option value="Writing Essentials">Writing Essentials</option>
+                    <option value="Gadgets & Accessories">Gadgets &amp; Accessories</option>
+                    <option value="Answer Sheets">Answer Sheets</option>
+                    <option value="Best Deal Combos">Best Deal Combos</option>
+                  </select>
+                  <select
+                    value={stCondition}
+                    onChange={(e) => setStCondition(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl font-bold"
+                  >
+                    <option value="NEW">NEW ITEM</option>
+                    <option value="USED">USED ITEM</option>
+                  </select>
+                  <input
+                    type="number"
+                    min="0"
+                    required
+                    placeholder="Price (₹) *"
+                    value={stPrice}
+                    onChange={(e) => setStPrice(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                  />
+                  <button type="submit" className="px-4 py-2 bg-[#5A4BDA] text-white font-bold rounded-xl">
+                    + Add Item
+                  </button>
+                </form>
+
+                {storeItemsList.length === 0 ? (
+                  <div className="py-8 text-center text-xs text-slate-400">No stationery items in Saathi Store yet.</div>
+                ) : (
+                  <div className="divide-y divide-slate-100 text-xs max-h-96 overflow-y-auto">
+                    {storeItemsList.map(it => (
+                      <div key={it.id} className="py-3 flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <span className={`text-[10px] font-black px-2 py-0.5 rounded ${it.condition === 'USED' ? 'bg-[#0F766E] text-white' : 'bg-[#5A4BDA] text-white'}`}>
+                            {it.condition}
+                          </span>
+                          <div className="min-w-0">
+                            <div className="font-bold text-slate-900 truncate">{it.title}</div>
+                            <div className="text-[11px] text-slate-500">{it.category} • ₹{it.price} • By {it.seller_name}</div>
+                          </div>
+                        </div>
+                        <button
+                          onClick={async () => {
+                            await fetch(`/api/store/items/${it.id}`, { method: 'DELETE' });
+                            setStoreItemsList(prev => prev.filter(x => x.id !== it.id));
+                            showToast('Store item deleted');
+                          }}
+                          className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg shrink-0"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
           {/* SECTION: MENTORS & FACULTY MANAGEMENT */}
           {(activeMenu === 'Mentors & Faculty' || activeMenu === 'Mentor Applications') && (
             <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-6 animate-in fade-in">
@@ -2492,6 +2767,258 @@ export default function AdminDashboardPage({ standalone = false }) {
             </div>
           )}
 
+          {/* SECTION 8C: MOVING HERO BANNERS & SAATHI STORE */}
+          {activeMenu === 'Hero & Store' && (
+            <div className="space-y-6 animate-in fade-in">
+              {/* Hero Banners Control */}
+              <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-5">
+                <div>
+                  <h2 className="text-xl font-bold text-slate-900">Homepage Moving Hero Banners</h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Add, pause, or remove moving carousel slides shown at the top of the Student Website.
+                  </p>
+                </div>
+
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    if (!bnrTitle.trim()) return;
+                    const res = await fetch('/api/hero-banners', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({
+                        title: bnrTitle,
+                        subtitle: bnrSubtitle,
+                        badge: bnrBadge,
+                        ctaText: bnrCtaText,
+                        ctaPage: bnrCtaPage,
+                        imageUrl: bnrImageUrl
+                      })
+                    });
+                    const data = await res.json();
+                    if (res.ok && data.banner) {
+                      setHeroBannersList(prev => [data.banner, ...prev]);
+                      setBnrTitle('');
+                      setBnrSubtitle('');
+                      setBnrImageUrl('');
+                      showToast('Hero banner published to Student Homepage!');
+                    }
+                  }}
+                  className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs"
+                >
+                  <input
+                    type="text"
+                    required
+                    placeholder="Banner Headline *"
+                    value={bnrTitle}
+                    onChange={(e) => setBnrTitle(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Subtitle / Offer details"
+                    value={bnrSubtitle}
+                    onChange={(e) => setBnrSubtitle(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Badge (e.g. NEET 2026)"
+                    value={bnrBadge}
+                    onChange={(e) => setBnrBadge(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Button Text (e.g. Explore Now)"
+                    value={bnrCtaText}
+                    onChange={(e) => setBnrCtaText(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                  />
+                  <select
+                    value={bnrCtaPage}
+                    onChange={(e) => setBnrCtaPage(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl font-semibold"
+                  >
+                    <option value="mentors">Link to: 1-on-1 Mentors</option>
+                    <option value="store">Link to: Saathi Store</option>
+                    <option value="ncert">Link to: NCERT Hub</option>
+                    <option value="notes">Link to: Notes Marketplace</option>
+                    <option value="pyqs">Link to: PYQs</option>
+                    <option value="current-affairs">Link to: News &amp; Media</option>
+                  </select>
+                  <div className="flex gap-2">
+                    <input
+                      type="url"
+                      placeholder="Image URL (optional)"
+                      value={bnrImageUrl}
+                      onChange={(e) => setBnrImageUrl(e.target.value)}
+                      className="flex-1 px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                    />
+                    <button type="submit" className="px-4 py-2 bg-[#5A4BDA] text-white font-bold rounded-xl shrink-0">
+                      + Add Slide
+                    </button>
+                  </div>
+                </form>
+
+                {heroBannersList.length === 0 ? (
+                  <div className="py-6 text-center text-xs text-slate-400">
+                    Using built-in default slides until you add custom Hero Banners above.
+                  </div>
+                ) : (
+                  <div className="divide-y divide-slate-100 text-xs">
+                    {heroBannersList.map(b => (
+                      <div key={b.id} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="text-[10px] font-bold bg-zinc-900 text-white px-2 py-0.5 rounded">{b.badge}</span>
+                            <span className="font-bold text-slate-900">{b.title}</span>
+                          </div>
+                          <div className="text-[11px] text-slate-500 mt-0.5">{b.subtitle} • CTA: {b.cta_text} → {b.cta_page}</div>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            onClick={async () => {
+                              const next = b.is_active ? 0 : 1;
+                              await fetch(`/api/hero-banners/${b.id}`, {
+                                method: 'PUT',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ is_active: next })
+                              });
+                              setHeroBannersList(prev => prev.map(x => x.id === b.id ? { ...x, is_active: next } : x));
+                            }}
+                            className={`px-3 py-1 rounded-lg font-bold ${b.is_active ? 'bg-teal-50 text-[#0F766E]' : 'bg-slate-100 text-slate-500'}`}
+                          >
+                            {b.is_active ? 'Active' : 'Paused'}
+                          </button>
+                          <button
+                            onClick={async () => {
+                              await fetch(`/api/hero-banners/${b.id}`, { method: 'DELETE' });
+                              setHeroBannersList(prev => prev.filter(x => x.id !== b.id));
+                              showToast('Banner removed');
+                            }}
+                            className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Saathi Store Management */}
+              <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-5">
+                <div>
+                  <h2 className="text-xl font-bold text-slate-900">Saathi Store Inventory (NEW &amp; USED Stationery)</h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Add official stationery items or moderate student-listed NEW and USED items.
+                  </p>
+                </div>
+
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    if (!stTitle.trim() || stPrice === '') return;
+                    const res = await fetch('/api/store/items', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({
+                        title: stTitle,
+                        category: stCategory,
+                        condition: stCondition,
+                        price: stPrice,
+                        imageUrl: stImageUrl,
+                        sellerName: 'StudySaathi Official Store',
+                        sellerRole: 'Admin'
+                      })
+                    });
+                    const data = await res.json();
+                    if (res.ok && data.item) {
+                      setStoreItemsList(prev => [data.item, ...prev]);
+                      setStTitle('');
+                      setStPrice('');
+                      setStImageUrl('');
+                      showToast(data.message);
+                    }
+                  }}
+                  className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs"
+                >
+                  <input
+                    type="text"
+                    required
+                    placeholder="Stationery Name *"
+                    value={stTitle}
+                    onChange={(e) => setStTitle(e.target.value)}
+                    className="lg:col-span-2 px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                  />
+                  <select
+                    value={stCategory}
+                    onChange={(e) => setStCategory(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl font-semibold"
+                  >
+                    <option value="Paper Stationery">Paper Stationery</option>
+                    <option value="Writing Essentials">Writing Essentials</option>
+                    <option value="Gadgets & Accessories">Gadgets &amp; Accessories</option>
+                    <option value="Answer Sheets">Answer Sheets</option>
+                    <option value="Best Deal Combos">Best Deal Combos</option>
+                  </select>
+                  <select
+                    value={stCondition}
+                    onChange={(e) => setStCondition(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl font-bold"
+                  >
+                    <option value="NEW">NEW ITEM</option>
+                    <option value="USED">USED ITEM</option>
+                  </select>
+                  <input
+                    type="number"
+                    min="0"
+                    required
+                    placeholder="Price (₹) *"
+                    value={stPrice}
+                    onChange={(e) => setStPrice(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                  />
+                  <button type="submit" className="px-4 py-2 bg-[#5A4BDA] text-white font-bold rounded-xl">
+                    + Add Item
+                  </button>
+                </form>
+
+                {storeItemsList.length === 0 ? (
+                  <div className="py-8 text-center text-xs text-slate-400">No stationery items in Saathi Store yet.</div>
+                ) : (
+                  <div className="divide-y divide-slate-100 text-xs max-h-96 overflow-y-auto">
+                    {storeItemsList.map(it => (
+                      <div key={it.id} className="py-3 flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <span className={`text-[10px] font-black px-2 py-0.5 rounded ${it.condition === 'USED' ? 'bg-[#0F766E] text-white' : 'bg-[#5A4BDA] text-white'}`}>
+                            {it.condition}
+                          </span>
+                          <div className="min-w-0">
+                            <div className="font-bold text-slate-900 truncate">{it.title}</div>
+                            <div className="text-[11px] text-slate-500">{it.category} • ₹{it.price} • By {it.seller_name}</div>
+                          </div>
+                        </div>
+                        <button
+                          onClick={async () => {
+                            await fetch(`/api/store/items/${it.id}`, { method: 'DELETE' });
+                            setStoreItemsList(prev => prev.filter(x => x.id !== it.id));
+                            showToast('Store item deleted');
+                          }}
+                          className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg shrink-0"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
           {/* SECTION 4: ORDERS & SALES (WITH CSV EXPORT & INVOICE VIEWER) */}
           {activeMenu === 'Orders & Sales' && (
             <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-6 animate-in fade-in">
@@ -2588,6 +3115,258 @@ export default function AdminDashboardPage({ standalone = false }) {
                     ))}
                   </tbody>
                 </table>
+              </div>
+            </div>
+          )}
+
+          {/* SECTION 8C: MOVING HERO BANNERS & SAATHI STORE */}
+          {activeMenu === 'Hero & Store' && (
+            <div className="space-y-6 animate-in fade-in">
+              {/* Hero Banners Control */}
+              <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-5">
+                <div>
+                  <h2 className="text-xl font-bold text-slate-900">Homepage Moving Hero Banners</h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Add, pause, or remove moving carousel slides shown at the top of the Student Website.
+                  </p>
+                </div>
+
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    if (!bnrTitle.trim()) return;
+                    const res = await fetch('/api/hero-banners', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({
+                        title: bnrTitle,
+                        subtitle: bnrSubtitle,
+                        badge: bnrBadge,
+                        ctaText: bnrCtaText,
+                        ctaPage: bnrCtaPage,
+                        imageUrl: bnrImageUrl
+                      })
+                    });
+                    const data = await res.json();
+                    if (res.ok && data.banner) {
+                      setHeroBannersList(prev => [data.banner, ...prev]);
+                      setBnrTitle('');
+                      setBnrSubtitle('');
+                      setBnrImageUrl('');
+                      showToast('Hero banner published to Student Homepage!');
+                    }
+                  }}
+                  className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs"
+                >
+                  <input
+                    type="text"
+                    required
+                    placeholder="Banner Headline *"
+                    value={bnrTitle}
+                    onChange={(e) => setBnrTitle(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Subtitle / Offer details"
+                    value={bnrSubtitle}
+                    onChange={(e) => setBnrSubtitle(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Badge (e.g. NEET 2026)"
+                    value={bnrBadge}
+                    onChange={(e) => setBnrBadge(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Button Text (e.g. Explore Now)"
+                    value={bnrCtaText}
+                    onChange={(e) => setBnrCtaText(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                  />
+                  <select
+                    value={bnrCtaPage}
+                    onChange={(e) => setBnrCtaPage(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl font-semibold"
+                  >
+                    <option value="mentors">Link to: 1-on-1 Mentors</option>
+                    <option value="store">Link to: Saathi Store</option>
+                    <option value="ncert">Link to: NCERT Hub</option>
+                    <option value="notes">Link to: Notes Marketplace</option>
+                    <option value="pyqs">Link to: PYQs</option>
+                    <option value="current-affairs">Link to: News &amp; Media</option>
+                  </select>
+                  <div className="flex gap-2">
+                    <input
+                      type="url"
+                      placeholder="Image URL (optional)"
+                      value={bnrImageUrl}
+                      onChange={(e) => setBnrImageUrl(e.target.value)}
+                      className="flex-1 px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                    />
+                    <button type="submit" className="px-4 py-2 bg-[#5A4BDA] text-white font-bold rounded-xl shrink-0">
+                      + Add Slide
+                    </button>
+                  </div>
+                </form>
+
+                {heroBannersList.length === 0 ? (
+                  <div className="py-6 text-center text-xs text-slate-400">
+                    Using built-in default slides until you add custom Hero Banners above.
+                  </div>
+                ) : (
+                  <div className="divide-y divide-slate-100 text-xs">
+                    {heroBannersList.map(b => (
+                      <div key={b.id} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="text-[10px] font-bold bg-zinc-900 text-white px-2 py-0.5 rounded">{b.badge}</span>
+                            <span className="font-bold text-slate-900">{b.title}</span>
+                          </div>
+                          <div className="text-[11px] text-slate-500 mt-0.5">{b.subtitle} • CTA: {b.cta_text} → {b.cta_page}</div>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            onClick={async () => {
+                              const next = b.is_active ? 0 : 1;
+                              await fetch(`/api/hero-banners/${b.id}`, {
+                                method: 'PUT',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ is_active: next })
+                              });
+                              setHeroBannersList(prev => prev.map(x => x.id === b.id ? { ...x, is_active: next } : x));
+                            }}
+                            className={`px-3 py-1 rounded-lg font-bold ${b.is_active ? 'bg-teal-50 text-[#0F766E]' : 'bg-slate-100 text-slate-500'}`}
+                          >
+                            {b.is_active ? 'Active' : 'Paused'}
+                          </button>
+                          <button
+                            onClick={async () => {
+                              await fetch(`/api/hero-banners/${b.id}`, { method: 'DELETE' });
+                              setHeroBannersList(prev => prev.filter(x => x.id !== b.id));
+                              showToast('Banner removed');
+                            }}
+                            className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Saathi Store Management */}
+              <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-5">
+                <div>
+                  <h2 className="text-xl font-bold text-slate-900">Saathi Store Inventory (NEW &amp; USED Stationery)</h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Add official stationery items or moderate student-listed NEW and USED items.
+                  </p>
+                </div>
+
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    if (!stTitle.trim() || stPrice === '') return;
+                    const res = await fetch('/api/store/items', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({
+                        title: stTitle,
+                        category: stCategory,
+                        condition: stCondition,
+                        price: stPrice,
+                        imageUrl: stImageUrl,
+                        sellerName: 'StudySaathi Official Store',
+                        sellerRole: 'Admin'
+                      })
+                    });
+                    const data = await res.json();
+                    if (res.ok && data.item) {
+                      setStoreItemsList(prev => [data.item, ...prev]);
+                      setStTitle('');
+                      setStPrice('');
+                      setStImageUrl('');
+                      showToast(data.message);
+                    }
+                  }}
+                  className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs"
+                >
+                  <input
+                    type="text"
+                    required
+                    placeholder="Stationery Name *"
+                    value={stTitle}
+                    onChange={(e) => setStTitle(e.target.value)}
+                    className="lg:col-span-2 px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                  />
+                  <select
+                    value={stCategory}
+                    onChange={(e) => setStCategory(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl font-semibold"
+                  >
+                    <option value="Paper Stationery">Paper Stationery</option>
+                    <option value="Writing Essentials">Writing Essentials</option>
+                    <option value="Gadgets & Accessories">Gadgets &amp; Accessories</option>
+                    <option value="Answer Sheets">Answer Sheets</option>
+                    <option value="Best Deal Combos">Best Deal Combos</option>
+                  </select>
+                  <select
+                    value={stCondition}
+                    onChange={(e) => setStCondition(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl font-bold"
+                  >
+                    <option value="NEW">NEW ITEM</option>
+                    <option value="USED">USED ITEM</option>
+                  </select>
+                  <input
+                    type="number"
+                    min="0"
+                    required
+                    placeholder="Price (₹) *"
+                    value={stPrice}
+                    onChange={(e) => setStPrice(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                  />
+                  <button type="submit" className="px-4 py-2 bg-[#5A4BDA] text-white font-bold rounded-xl">
+                    + Add Item
+                  </button>
+                </form>
+
+                {storeItemsList.length === 0 ? (
+                  <div className="py-8 text-center text-xs text-slate-400">No stationery items in Saathi Store yet.</div>
+                ) : (
+                  <div className="divide-y divide-slate-100 text-xs max-h-96 overflow-y-auto">
+                    {storeItemsList.map(it => (
+                      <div key={it.id} className="py-3 flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <span className={`text-[10px] font-black px-2 py-0.5 rounded ${it.condition === 'USED' ? 'bg-[#0F766E] text-white' : 'bg-[#5A4BDA] text-white'}`}>
+                            {it.condition}
+                          </span>
+                          <div className="min-w-0">
+                            <div className="font-bold text-slate-900 truncate">{it.title}</div>
+                            <div className="text-[11px] text-slate-500">{it.category} • ₹{it.price} • By {it.seller_name}</div>
+                          </div>
+                        </div>
+                        <button
+                          onClick={async () => {
+                            await fetch(`/api/store/items/${it.id}`, { method: 'DELETE' });
+                            setStoreItemsList(prev => prev.filter(x => x.id !== it.id));
+                            showToast('Store item deleted');
+                          }}
+                          className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg shrink-0"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
           )}
@@ -2921,6 +3700,258 @@ export default function AdminDashboardPage({ standalone = false }) {
             </div>
           )}
 
+          {/* SECTION 8C: MOVING HERO BANNERS & SAATHI STORE */}
+          {activeMenu === 'Hero & Store' && (
+            <div className="space-y-6 animate-in fade-in">
+              {/* Hero Banners Control */}
+              <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-5">
+                <div>
+                  <h2 className="text-xl font-bold text-slate-900">Homepage Moving Hero Banners</h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Add, pause, or remove moving carousel slides shown at the top of the Student Website.
+                  </p>
+                </div>
+
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    if (!bnrTitle.trim()) return;
+                    const res = await fetch('/api/hero-banners', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({
+                        title: bnrTitle,
+                        subtitle: bnrSubtitle,
+                        badge: bnrBadge,
+                        ctaText: bnrCtaText,
+                        ctaPage: bnrCtaPage,
+                        imageUrl: bnrImageUrl
+                      })
+                    });
+                    const data = await res.json();
+                    if (res.ok && data.banner) {
+                      setHeroBannersList(prev => [data.banner, ...prev]);
+                      setBnrTitle('');
+                      setBnrSubtitle('');
+                      setBnrImageUrl('');
+                      showToast('Hero banner published to Student Homepage!');
+                    }
+                  }}
+                  className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs"
+                >
+                  <input
+                    type="text"
+                    required
+                    placeholder="Banner Headline *"
+                    value={bnrTitle}
+                    onChange={(e) => setBnrTitle(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Subtitle / Offer details"
+                    value={bnrSubtitle}
+                    onChange={(e) => setBnrSubtitle(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Badge (e.g. NEET 2026)"
+                    value={bnrBadge}
+                    onChange={(e) => setBnrBadge(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Button Text (e.g. Explore Now)"
+                    value={bnrCtaText}
+                    onChange={(e) => setBnrCtaText(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                  />
+                  <select
+                    value={bnrCtaPage}
+                    onChange={(e) => setBnrCtaPage(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl font-semibold"
+                  >
+                    <option value="mentors">Link to: 1-on-1 Mentors</option>
+                    <option value="store">Link to: Saathi Store</option>
+                    <option value="ncert">Link to: NCERT Hub</option>
+                    <option value="notes">Link to: Notes Marketplace</option>
+                    <option value="pyqs">Link to: PYQs</option>
+                    <option value="current-affairs">Link to: News &amp; Media</option>
+                  </select>
+                  <div className="flex gap-2">
+                    <input
+                      type="url"
+                      placeholder="Image URL (optional)"
+                      value={bnrImageUrl}
+                      onChange={(e) => setBnrImageUrl(e.target.value)}
+                      className="flex-1 px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                    />
+                    <button type="submit" className="px-4 py-2 bg-[#5A4BDA] text-white font-bold rounded-xl shrink-0">
+                      + Add Slide
+                    </button>
+                  </div>
+                </form>
+
+                {heroBannersList.length === 0 ? (
+                  <div className="py-6 text-center text-xs text-slate-400">
+                    Using built-in default slides until you add custom Hero Banners above.
+                  </div>
+                ) : (
+                  <div className="divide-y divide-slate-100 text-xs">
+                    {heroBannersList.map(b => (
+                      <div key={b.id} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="text-[10px] font-bold bg-zinc-900 text-white px-2 py-0.5 rounded">{b.badge}</span>
+                            <span className="font-bold text-slate-900">{b.title}</span>
+                          </div>
+                          <div className="text-[11px] text-slate-500 mt-0.5">{b.subtitle} • CTA: {b.cta_text} → {b.cta_page}</div>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            onClick={async () => {
+                              const next = b.is_active ? 0 : 1;
+                              await fetch(`/api/hero-banners/${b.id}`, {
+                                method: 'PUT',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ is_active: next })
+                              });
+                              setHeroBannersList(prev => prev.map(x => x.id === b.id ? { ...x, is_active: next } : x));
+                            }}
+                            className={`px-3 py-1 rounded-lg font-bold ${b.is_active ? 'bg-teal-50 text-[#0F766E]' : 'bg-slate-100 text-slate-500'}`}
+                          >
+                            {b.is_active ? 'Active' : 'Paused'}
+                          </button>
+                          <button
+                            onClick={async () => {
+                              await fetch(`/api/hero-banners/${b.id}`, { method: 'DELETE' });
+                              setHeroBannersList(prev => prev.filter(x => x.id !== b.id));
+                              showToast('Banner removed');
+                            }}
+                            className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Saathi Store Management */}
+              <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-5">
+                <div>
+                  <h2 className="text-xl font-bold text-slate-900">Saathi Store Inventory (NEW &amp; USED Stationery)</h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Add official stationery items or moderate student-listed NEW and USED items.
+                  </p>
+                </div>
+
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    if (!stTitle.trim() || stPrice === '') return;
+                    const res = await fetch('/api/store/items', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({
+                        title: stTitle,
+                        category: stCategory,
+                        condition: stCondition,
+                        price: stPrice,
+                        imageUrl: stImageUrl,
+                        sellerName: 'StudySaathi Official Store',
+                        sellerRole: 'Admin'
+                      })
+                    });
+                    const data = await res.json();
+                    if (res.ok && data.item) {
+                      setStoreItemsList(prev => [data.item, ...prev]);
+                      setStTitle('');
+                      setStPrice('');
+                      setStImageUrl('');
+                      showToast(data.message);
+                    }
+                  }}
+                  className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs"
+                >
+                  <input
+                    type="text"
+                    required
+                    placeholder="Stationery Name *"
+                    value={stTitle}
+                    onChange={(e) => setStTitle(e.target.value)}
+                    className="lg:col-span-2 px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                  />
+                  <select
+                    value={stCategory}
+                    onChange={(e) => setStCategory(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl font-semibold"
+                  >
+                    <option value="Paper Stationery">Paper Stationery</option>
+                    <option value="Writing Essentials">Writing Essentials</option>
+                    <option value="Gadgets & Accessories">Gadgets &amp; Accessories</option>
+                    <option value="Answer Sheets">Answer Sheets</option>
+                    <option value="Best Deal Combos">Best Deal Combos</option>
+                  </select>
+                  <select
+                    value={stCondition}
+                    onChange={(e) => setStCondition(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl font-bold"
+                  >
+                    <option value="NEW">NEW ITEM</option>
+                    <option value="USED">USED ITEM</option>
+                  </select>
+                  <input
+                    type="number"
+                    min="0"
+                    required
+                    placeholder="Price (₹) *"
+                    value={stPrice}
+                    onChange={(e) => setStPrice(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                  />
+                  <button type="submit" className="px-4 py-2 bg-[#5A4BDA] text-white font-bold rounded-xl">
+                    + Add Item
+                  </button>
+                </form>
+
+                {storeItemsList.length === 0 ? (
+                  <div className="py-8 text-center text-xs text-slate-400">No stationery items in Saathi Store yet.</div>
+                ) : (
+                  <div className="divide-y divide-slate-100 text-xs max-h-96 overflow-y-auto">
+                    {storeItemsList.map(it => (
+                      <div key={it.id} className="py-3 flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <span className={`text-[10px] font-black px-2 py-0.5 rounded ${it.condition === 'USED' ? 'bg-[#0F766E] text-white' : 'bg-[#5A4BDA] text-white'}`}>
+                            {it.condition}
+                          </span>
+                          <div className="min-w-0">
+                            <div className="font-bold text-slate-900 truncate">{it.title}</div>
+                            <div className="text-[11px] text-slate-500">{it.category} • ₹{it.price} • By {it.seller_name}</div>
+                          </div>
+                        </div>
+                        <button
+                          onClick={async () => {
+                            await fetch(`/api/store/items/${it.id}`, { method: 'DELETE' });
+                            setStoreItemsList(prev => prev.filter(x => x.id !== it.id));
+                            showToast('Store item deleted');
+                          }}
+                          className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg shrink-0"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
           {/* SECTION 7: NCERT BOOKS */}
           {activeMenu === 'NCERT Books' && (
             <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-6 animate-in fade-in">
@@ -3149,6 +4180,258 @@ export default function AdminDashboardPage({ standalone = false }) {
             </div>
           )}
 
+          {/* SECTION 8C: MOVING HERO BANNERS & SAATHI STORE */}
+          {activeMenu === 'Hero & Store' && (
+            <div className="space-y-6 animate-in fade-in">
+              {/* Hero Banners Control */}
+              <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-5">
+                <div>
+                  <h2 className="text-xl font-bold text-slate-900">Homepage Moving Hero Banners</h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Add, pause, or remove moving carousel slides shown at the top of the Student Website.
+                  </p>
+                </div>
+
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    if (!bnrTitle.trim()) return;
+                    const res = await fetch('/api/hero-banners', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({
+                        title: bnrTitle,
+                        subtitle: bnrSubtitle,
+                        badge: bnrBadge,
+                        ctaText: bnrCtaText,
+                        ctaPage: bnrCtaPage,
+                        imageUrl: bnrImageUrl
+                      })
+                    });
+                    const data = await res.json();
+                    if (res.ok && data.banner) {
+                      setHeroBannersList(prev => [data.banner, ...prev]);
+                      setBnrTitle('');
+                      setBnrSubtitle('');
+                      setBnrImageUrl('');
+                      showToast('Hero banner published to Student Homepage!');
+                    }
+                  }}
+                  className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs"
+                >
+                  <input
+                    type="text"
+                    required
+                    placeholder="Banner Headline *"
+                    value={bnrTitle}
+                    onChange={(e) => setBnrTitle(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Subtitle / Offer details"
+                    value={bnrSubtitle}
+                    onChange={(e) => setBnrSubtitle(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Badge (e.g. NEET 2026)"
+                    value={bnrBadge}
+                    onChange={(e) => setBnrBadge(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Button Text (e.g. Explore Now)"
+                    value={bnrCtaText}
+                    onChange={(e) => setBnrCtaText(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                  />
+                  <select
+                    value={bnrCtaPage}
+                    onChange={(e) => setBnrCtaPage(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl font-semibold"
+                  >
+                    <option value="mentors">Link to: 1-on-1 Mentors</option>
+                    <option value="store">Link to: Saathi Store</option>
+                    <option value="ncert">Link to: NCERT Hub</option>
+                    <option value="notes">Link to: Notes Marketplace</option>
+                    <option value="pyqs">Link to: PYQs</option>
+                    <option value="current-affairs">Link to: News &amp; Media</option>
+                  </select>
+                  <div className="flex gap-2">
+                    <input
+                      type="url"
+                      placeholder="Image URL (optional)"
+                      value={bnrImageUrl}
+                      onChange={(e) => setBnrImageUrl(e.target.value)}
+                      className="flex-1 px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                    />
+                    <button type="submit" className="px-4 py-2 bg-[#5A4BDA] text-white font-bold rounded-xl shrink-0">
+                      + Add Slide
+                    </button>
+                  </div>
+                </form>
+
+                {heroBannersList.length === 0 ? (
+                  <div className="py-6 text-center text-xs text-slate-400">
+                    Using built-in default slides until you add custom Hero Banners above.
+                  </div>
+                ) : (
+                  <div className="divide-y divide-slate-100 text-xs">
+                    {heroBannersList.map(b => (
+                      <div key={b.id} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="text-[10px] font-bold bg-zinc-900 text-white px-2 py-0.5 rounded">{b.badge}</span>
+                            <span className="font-bold text-slate-900">{b.title}</span>
+                          </div>
+                          <div className="text-[11px] text-slate-500 mt-0.5">{b.subtitle} • CTA: {b.cta_text} → {b.cta_page}</div>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            onClick={async () => {
+                              const next = b.is_active ? 0 : 1;
+                              await fetch(`/api/hero-banners/${b.id}`, {
+                                method: 'PUT',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ is_active: next })
+                              });
+                              setHeroBannersList(prev => prev.map(x => x.id === b.id ? { ...x, is_active: next } : x));
+                            }}
+                            className={`px-3 py-1 rounded-lg font-bold ${b.is_active ? 'bg-teal-50 text-[#0F766E]' : 'bg-slate-100 text-slate-500'}`}
+                          >
+                            {b.is_active ? 'Active' : 'Paused'}
+                          </button>
+                          <button
+                            onClick={async () => {
+                              await fetch(`/api/hero-banners/${b.id}`, { method: 'DELETE' });
+                              setHeroBannersList(prev => prev.filter(x => x.id !== b.id));
+                              showToast('Banner removed');
+                            }}
+                            className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Saathi Store Management */}
+              <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-5">
+                <div>
+                  <h2 className="text-xl font-bold text-slate-900">Saathi Store Inventory (NEW &amp; USED Stationery)</h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Add official stationery items or moderate student-listed NEW and USED items.
+                  </p>
+                </div>
+
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    if (!stTitle.trim() || stPrice === '') return;
+                    const res = await fetch('/api/store/items', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({
+                        title: stTitle,
+                        category: stCategory,
+                        condition: stCondition,
+                        price: stPrice,
+                        imageUrl: stImageUrl,
+                        sellerName: 'StudySaathi Official Store',
+                        sellerRole: 'Admin'
+                      })
+                    });
+                    const data = await res.json();
+                    if (res.ok && data.item) {
+                      setStoreItemsList(prev => [data.item, ...prev]);
+                      setStTitle('');
+                      setStPrice('');
+                      setStImageUrl('');
+                      showToast(data.message);
+                    }
+                  }}
+                  className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs"
+                >
+                  <input
+                    type="text"
+                    required
+                    placeholder="Stationery Name *"
+                    value={stTitle}
+                    onChange={(e) => setStTitle(e.target.value)}
+                    className="lg:col-span-2 px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                  />
+                  <select
+                    value={stCategory}
+                    onChange={(e) => setStCategory(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl font-semibold"
+                  >
+                    <option value="Paper Stationery">Paper Stationery</option>
+                    <option value="Writing Essentials">Writing Essentials</option>
+                    <option value="Gadgets & Accessories">Gadgets &amp; Accessories</option>
+                    <option value="Answer Sheets">Answer Sheets</option>
+                    <option value="Best Deal Combos">Best Deal Combos</option>
+                  </select>
+                  <select
+                    value={stCondition}
+                    onChange={(e) => setStCondition(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl font-bold"
+                  >
+                    <option value="NEW">NEW ITEM</option>
+                    <option value="USED">USED ITEM</option>
+                  </select>
+                  <input
+                    type="number"
+                    min="0"
+                    required
+                    placeholder="Price (₹) *"
+                    value={stPrice}
+                    onChange={(e) => setStPrice(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                  />
+                  <button type="submit" className="px-4 py-2 bg-[#5A4BDA] text-white font-bold rounded-xl">
+                    + Add Item
+                  </button>
+                </form>
+
+                {storeItemsList.length === 0 ? (
+                  <div className="py-8 text-center text-xs text-slate-400">No stationery items in Saathi Store yet.</div>
+                ) : (
+                  <div className="divide-y divide-slate-100 text-xs max-h-96 overflow-y-auto">
+                    {storeItemsList.map(it => (
+                      <div key={it.id} className="py-3 flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <span className={`text-[10px] font-black px-2 py-0.5 rounded ${it.condition === 'USED' ? 'bg-[#0F766E] text-white' : 'bg-[#5A4BDA] text-white'}`}>
+                            {it.condition}
+                          </span>
+                          <div className="min-w-0">
+                            <div className="font-bold text-slate-900 truncate">{it.title}</div>
+                            <div className="text-[11px] text-slate-500">{it.category} • ₹{it.price} • By {it.seller_name}</div>
+                          </div>
+                        </div>
+                        <button
+                          onClick={async () => {
+                            await fetch(`/api/store/items/${it.id}`, { method: 'DELETE' });
+                            setStoreItemsList(prev => prev.filter(x => x.id !== it.id));
+                            showToast('Store item deleted');
+                          }}
+                          className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg shrink-0"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
           {/* SECTION 8: CURRENT AFFAIRS */}
           {activeMenu === 'Current Affairs' && (
             <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-6 animate-in fade-in">
@@ -3347,6 +4630,258 @@ export default function AdminDashboardPage({ standalone = false }) {
                     </div>
                   )}
                 </div>
+              </div>
+            </div>
+          )}
+
+          {/* SECTION 8C: MOVING HERO BANNERS & SAATHI STORE */}
+          {activeMenu === 'Hero & Store' && (
+            <div className="space-y-6 animate-in fade-in">
+              {/* Hero Banners Control */}
+              <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-5">
+                <div>
+                  <h2 className="text-xl font-bold text-slate-900">Homepage Moving Hero Banners</h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Add, pause, or remove moving carousel slides shown at the top of the Student Website.
+                  </p>
+                </div>
+
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    if (!bnrTitle.trim()) return;
+                    const res = await fetch('/api/hero-banners', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({
+                        title: bnrTitle,
+                        subtitle: bnrSubtitle,
+                        badge: bnrBadge,
+                        ctaText: bnrCtaText,
+                        ctaPage: bnrCtaPage,
+                        imageUrl: bnrImageUrl
+                      })
+                    });
+                    const data = await res.json();
+                    if (res.ok && data.banner) {
+                      setHeroBannersList(prev => [data.banner, ...prev]);
+                      setBnrTitle('');
+                      setBnrSubtitle('');
+                      setBnrImageUrl('');
+                      showToast('Hero banner published to Student Homepage!');
+                    }
+                  }}
+                  className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs"
+                >
+                  <input
+                    type="text"
+                    required
+                    placeholder="Banner Headline *"
+                    value={bnrTitle}
+                    onChange={(e) => setBnrTitle(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Subtitle / Offer details"
+                    value={bnrSubtitle}
+                    onChange={(e) => setBnrSubtitle(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Badge (e.g. NEET 2026)"
+                    value={bnrBadge}
+                    onChange={(e) => setBnrBadge(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Button Text (e.g. Explore Now)"
+                    value={bnrCtaText}
+                    onChange={(e) => setBnrCtaText(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                  />
+                  <select
+                    value={bnrCtaPage}
+                    onChange={(e) => setBnrCtaPage(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl font-semibold"
+                  >
+                    <option value="mentors">Link to: 1-on-1 Mentors</option>
+                    <option value="store">Link to: Saathi Store</option>
+                    <option value="ncert">Link to: NCERT Hub</option>
+                    <option value="notes">Link to: Notes Marketplace</option>
+                    <option value="pyqs">Link to: PYQs</option>
+                    <option value="current-affairs">Link to: News &amp; Media</option>
+                  </select>
+                  <div className="flex gap-2">
+                    <input
+                      type="url"
+                      placeholder="Image URL (optional)"
+                      value={bnrImageUrl}
+                      onChange={(e) => setBnrImageUrl(e.target.value)}
+                      className="flex-1 px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                    />
+                    <button type="submit" className="px-4 py-2 bg-[#5A4BDA] text-white font-bold rounded-xl shrink-0">
+                      + Add Slide
+                    </button>
+                  </div>
+                </form>
+
+                {heroBannersList.length === 0 ? (
+                  <div className="py-6 text-center text-xs text-slate-400">
+                    Using built-in default slides until you add custom Hero Banners above.
+                  </div>
+                ) : (
+                  <div className="divide-y divide-slate-100 text-xs">
+                    {heroBannersList.map(b => (
+                      <div key={b.id} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="text-[10px] font-bold bg-zinc-900 text-white px-2 py-0.5 rounded">{b.badge}</span>
+                            <span className="font-bold text-slate-900">{b.title}</span>
+                          </div>
+                          <div className="text-[11px] text-slate-500 mt-0.5">{b.subtitle} • CTA: {b.cta_text} → {b.cta_page}</div>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            onClick={async () => {
+                              const next = b.is_active ? 0 : 1;
+                              await fetch(`/api/hero-banners/${b.id}`, {
+                                method: 'PUT',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ is_active: next })
+                              });
+                              setHeroBannersList(prev => prev.map(x => x.id === b.id ? { ...x, is_active: next } : x));
+                            }}
+                            className={`px-3 py-1 rounded-lg font-bold ${b.is_active ? 'bg-teal-50 text-[#0F766E]' : 'bg-slate-100 text-slate-500'}`}
+                          >
+                            {b.is_active ? 'Active' : 'Paused'}
+                          </button>
+                          <button
+                            onClick={async () => {
+                              await fetch(`/api/hero-banners/${b.id}`, { method: 'DELETE' });
+                              setHeroBannersList(prev => prev.filter(x => x.id !== b.id));
+                              showToast('Banner removed');
+                            }}
+                            className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Saathi Store Management */}
+              <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-5">
+                <div>
+                  <h2 className="text-xl font-bold text-slate-900">Saathi Store Inventory (NEW &amp; USED Stationery)</h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Add official stationery items or moderate student-listed NEW and USED items.
+                  </p>
+                </div>
+
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    if (!stTitle.trim() || stPrice === '') return;
+                    const res = await fetch('/api/store/items', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({
+                        title: stTitle,
+                        category: stCategory,
+                        condition: stCondition,
+                        price: stPrice,
+                        imageUrl: stImageUrl,
+                        sellerName: 'StudySaathi Official Store',
+                        sellerRole: 'Admin'
+                      })
+                    });
+                    const data = await res.json();
+                    if (res.ok && data.item) {
+                      setStoreItemsList(prev => [data.item, ...prev]);
+                      setStTitle('');
+                      setStPrice('');
+                      setStImageUrl('');
+                      showToast(data.message);
+                    }
+                  }}
+                  className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs"
+                >
+                  <input
+                    type="text"
+                    required
+                    placeholder="Stationery Name *"
+                    value={stTitle}
+                    onChange={(e) => setStTitle(e.target.value)}
+                    className="lg:col-span-2 px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                  />
+                  <select
+                    value={stCategory}
+                    onChange={(e) => setStCategory(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl font-semibold"
+                  >
+                    <option value="Paper Stationery">Paper Stationery</option>
+                    <option value="Writing Essentials">Writing Essentials</option>
+                    <option value="Gadgets & Accessories">Gadgets &amp; Accessories</option>
+                    <option value="Answer Sheets">Answer Sheets</option>
+                    <option value="Best Deal Combos">Best Deal Combos</option>
+                  </select>
+                  <select
+                    value={stCondition}
+                    onChange={(e) => setStCondition(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl font-bold"
+                  >
+                    <option value="NEW">NEW ITEM</option>
+                    <option value="USED">USED ITEM</option>
+                  </select>
+                  <input
+                    type="number"
+                    min="0"
+                    required
+                    placeholder="Price (₹) *"
+                    value={stPrice}
+                    onChange={(e) => setStPrice(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                  />
+                  <button type="submit" className="px-4 py-2 bg-[#5A4BDA] text-white font-bold rounded-xl">
+                    + Add Item
+                  </button>
+                </form>
+
+                {storeItemsList.length === 0 ? (
+                  <div className="py-8 text-center text-xs text-slate-400">No stationery items in Saathi Store yet.</div>
+                ) : (
+                  <div className="divide-y divide-slate-100 text-xs max-h-96 overflow-y-auto">
+                    {storeItemsList.map(it => (
+                      <div key={it.id} className="py-3 flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <span className={`text-[10px] font-black px-2 py-0.5 rounded ${it.condition === 'USED' ? 'bg-[#0F766E] text-white' : 'bg-[#5A4BDA] text-white'}`}>
+                            {it.condition}
+                          </span>
+                          <div className="min-w-0">
+                            <div className="font-bold text-slate-900 truncate">{it.title}</div>
+                            <div className="text-[11px] text-slate-500">{it.category} • ₹{it.price} • By {it.seller_name}</div>
+                          </div>
+                        </div>
+                        <button
+                          onClick={async () => {
+                            await fetch(`/api/store/items/${it.id}`, { method: 'DELETE' });
+                            setStoreItemsList(prev => prev.filter(x => x.id !== it.id));
+                            showToast('Store item deleted');
+                          }}
+                          className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg shrink-0"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
           )}
@@ -3560,6 +5095,258 @@ export default function AdminDashboardPage({ standalone = false }) {
             </div>
           )}
 
+          {/* SECTION 8C: MOVING HERO BANNERS & SAATHI STORE */}
+          {activeMenu === 'Hero & Store' && (
+            <div className="space-y-6 animate-in fade-in">
+              {/* Hero Banners Control */}
+              <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-5">
+                <div>
+                  <h2 className="text-xl font-bold text-slate-900">Homepage Moving Hero Banners</h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Add, pause, or remove moving carousel slides shown at the top of the Student Website.
+                  </p>
+                </div>
+
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    if (!bnrTitle.trim()) return;
+                    const res = await fetch('/api/hero-banners', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({
+                        title: bnrTitle,
+                        subtitle: bnrSubtitle,
+                        badge: bnrBadge,
+                        ctaText: bnrCtaText,
+                        ctaPage: bnrCtaPage,
+                        imageUrl: bnrImageUrl
+                      })
+                    });
+                    const data = await res.json();
+                    if (res.ok && data.banner) {
+                      setHeroBannersList(prev => [data.banner, ...prev]);
+                      setBnrTitle('');
+                      setBnrSubtitle('');
+                      setBnrImageUrl('');
+                      showToast('Hero banner published to Student Homepage!');
+                    }
+                  }}
+                  className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs"
+                >
+                  <input
+                    type="text"
+                    required
+                    placeholder="Banner Headline *"
+                    value={bnrTitle}
+                    onChange={(e) => setBnrTitle(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Subtitle / Offer details"
+                    value={bnrSubtitle}
+                    onChange={(e) => setBnrSubtitle(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Badge (e.g. NEET 2026)"
+                    value={bnrBadge}
+                    onChange={(e) => setBnrBadge(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Button Text (e.g. Explore Now)"
+                    value={bnrCtaText}
+                    onChange={(e) => setBnrCtaText(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                  />
+                  <select
+                    value={bnrCtaPage}
+                    onChange={(e) => setBnrCtaPage(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl font-semibold"
+                  >
+                    <option value="mentors">Link to: 1-on-1 Mentors</option>
+                    <option value="store">Link to: Saathi Store</option>
+                    <option value="ncert">Link to: NCERT Hub</option>
+                    <option value="notes">Link to: Notes Marketplace</option>
+                    <option value="pyqs">Link to: PYQs</option>
+                    <option value="current-affairs">Link to: News &amp; Media</option>
+                  </select>
+                  <div className="flex gap-2">
+                    <input
+                      type="url"
+                      placeholder="Image URL (optional)"
+                      value={bnrImageUrl}
+                      onChange={(e) => setBnrImageUrl(e.target.value)}
+                      className="flex-1 px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                    />
+                    <button type="submit" className="px-4 py-2 bg-[#5A4BDA] text-white font-bold rounded-xl shrink-0">
+                      + Add Slide
+                    </button>
+                  </div>
+                </form>
+
+                {heroBannersList.length === 0 ? (
+                  <div className="py-6 text-center text-xs text-slate-400">
+                    Using built-in default slides until you add custom Hero Banners above.
+                  </div>
+                ) : (
+                  <div className="divide-y divide-slate-100 text-xs">
+                    {heroBannersList.map(b => (
+                      <div key={b.id} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="text-[10px] font-bold bg-zinc-900 text-white px-2 py-0.5 rounded">{b.badge}</span>
+                            <span className="font-bold text-slate-900">{b.title}</span>
+                          </div>
+                          <div className="text-[11px] text-slate-500 mt-0.5">{b.subtitle} • CTA: {b.cta_text} → {b.cta_page}</div>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            onClick={async () => {
+                              const next = b.is_active ? 0 : 1;
+                              await fetch(`/api/hero-banners/${b.id}`, {
+                                method: 'PUT',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ is_active: next })
+                              });
+                              setHeroBannersList(prev => prev.map(x => x.id === b.id ? { ...x, is_active: next } : x));
+                            }}
+                            className={`px-3 py-1 rounded-lg font-bold ${b.is_active ? 'bg-teal-50 text-[#0F766E]' : 'bg-slate-100 text-slate-500'}`}
+                          >
+                            {b.is_active ? 'Active' : 'Paused'}
+                          </button>
+                          <button
+                            onClick={async () => {
+                              await fetch(`/api/hero-banners/${b.id}`, { method: 'DELETE' });
+                              setHeroBannersList(prev => prev.filter(x => x.id !== b.id));
+                              showToast('Banner removed');
+                            }}
+                            className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Saathi Store Management */}
+              <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-5">
+                <div>
+                  <h2 className="text-xl font-bold text-slate-900">Saathi Store Inventory (NEW &amp; USED Stationery)</h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Add official stationery items or moderate student-listed NEW and USED items.
+                  </p>
+                </div>
+
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    if (!stTitle.trim() || stPrice === '') return;
+                    const res = await fetch('/api/store/items', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({
+                        title: stTitle,
+                        category: stCategory,
+                        condition: stCondition,
+                        price: stPrice,
+                        imageUrl: stImageUrl,
+                        sellerName: 'StudySaathi Official Store',
+                        sellerRole: 'Admin'
+                      })
+                    });
+                    const data = await res.json();
+                    if (res.ok && data.item) {
+                      setStoreItemsList(prev => [data.item, ...prev]);
+                      setStTitle('');
+                      setStPrice('');
+                      setStImageUrl('');
+                      showToast(data.message);
+                    }
+                  }}
+                  className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs"
+                >
+                  <input
+                    type="text"
+                    required
+                    placeholder="Stationery Name *"
+                    value={stTitle}
+                    onChange={(e) => setStTitle(e.target.value)}
+                    className="lg:col-span-2 px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                  />
+                  <select
+                    value={stCategory}
+                    onChange={(e) => setStCategory(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl font-semibold"
+                  >
+                    <option value="Paper Stationery">Paper Stationery</option>
+                    <option value="Writing Essentials">Writing Essentials</option>
+                    <option value="Gadgets & Accessories">Gadgets &amp; Accessories</option>
+                    <option value="Answer Sheets">Answer Sheets</option>
+                    <option value="Best Deal Combos">Best Deal Combos</option>
+                  </select>
+                  <select
+                    value={stCondition}
+                    onChange={(e) => setStCondition(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl font-bold"
+                  >
+                    <option value="NEW">NEW ITEM</option>
+                    <option value="USED">USED ITEM</option>
+                  </select>
+                  <input
+                    type="number"
+                    min="0"
+                    required
+                    placeholder="Price (₹) *"
+                    value={stPrice}
+                    onChange={(e) => setStPrice(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                  />
+                  <button type="submit" className="px-4 py-2 bg-[#5A4BDA] text-white font-bold rounded-xl">
+                    + Add Item
+                  </button>
+                </form>
+
+                {storeItemsList.length === 0 ? (
+                  <div className="py-8 text-center text-xs text-slate-400">No stationery items in Saathi Store yet.</div>
+                ) : (
+                  <div className="divide-y divide-slate-100 text-xs max-h-96 overflow-y-auto">
+                    {storeItemsList.map(it => (
+                      <div key={it.id} className="py-3 flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <span className={`text-[10px] font-black px-2 py-0.5 rounded ${it.condition === 'USED' ? 'bg-[#0F766E] text-white' : 'bg-[#5A4BDA] text-white'}`}>
+                            {it.condition}
+                          </span>
+                          <div className="min-w-0">
+                            <div className="font-bold text-slate-900 truncate">{it.title}</div>
+                            <div className="text-[11px] text-slate-500">{it.category} • ₹{it.price} • By {it.seller_name}</div>
+                          </div>
+                        </div>
+                        <button
+                          onClick={async () => {
+                            await fetch(`/api/store/items/${it.id}`, { method: 'DELETE' });
+                            setStoreItemsList(prev => prev.filter(x => x.id !== it.id));
+                            showToast('Store item deleted');
+                          }}
+                          className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg shrink-0"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
           {/* SECTION 10: CONTENT MANAGEMENT (ANNOUNCEMENTS & BANNERS) */}
           {activeMenu === 'Content Management' && (
             <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-6 animate-in fade-in">
@@ -3610,6 +5397,258 @@ export default function AdminDashboardPage({ standalone = false }) {
                     </div>
                   </div>
                 ))}
+              </div>
+            </div>
+          )}
+
+          {/* SECTION 8C: MOVING HERO BANNERS & SAATHI STORE */}
+          {activeMenu === 'Hero & Store' && (
+            <div className="space-y-6 animate-in fade-in">
+              {/* Hero Banners Control */}
+              <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-5">
+                <div>
+                  <h2 className="text-xl font-bold text-slate-900">Homepage Moving Hero Banners</h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Add, pause, or remove moving carousel slides shown at the top of the Student Website.
+                  </p>
+                </div>
+
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    if (!bnrTitle.trim()) return;
+                    const res = await fetch('/api/hero-banners', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({
+                        title: bnrTitle,
+                        subtitle: bnrSubtitle,
+                        badge: bnrBadge,
+                        ctaText: bnrCtaText,
+                        ctaPage: bnrCtaPage,
+                        imageUrl: bnrImageUrl
+                      })
+                    });
+                    const data = await res.json();
+                    if (res.ok && data.banner) {
+                      setHeroBannersList(prev => [data.banner, ...prev]);
+                      setBnrTitle('');
+                      setBnrSubtitle('');
+                      setBnrImageUrl('');
+                      showToast('Hero banner published to Student Homepage!');
+                    }
+                  }}
+                  className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs"
+                >
+                  <input
+                    type="text"
+                    required
+                    placeholder="Banner Headline *"
+                    value={bnrTitle}
+                    onChange={(e) => setBnrTitle(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Subtitle / Offer details"
+                    value={bnrSubtitle}
+                    onChange={(e) => setBnrSubtitle(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Badge (e.g. NEET 2026)"
+                    value={bnrBadge}
+                    onChange={(e) => setBnrBadge(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Button Text (e.g. Explore Now)"
+                    value={bnrCtaText}
+                    onChange={(e) => setBnrCtaText(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                  />
+                  <select
+                    value={bnrCtaPage}
+                    onChange={(e) => setBnrCtaPage(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl font-semibold"
+                  >
+                    <option value="mentors">Link to: 1-on-1 Mentors</option>
+                    <option value="store">Link to: Saathi Store</option>
+                    <option value="ncert">Link to: NCERT Hub</option>
+                    <option value="notes">Link to: Notes Marketplace</option>
+                    <option value="pyqs">Link to: PYQs</option>
+                    <option value="current-affairs">Link to: News &amp; Media</option>
+                  </select>
+                  <div className="flex gap-2">
+                    <input
+                      type="url"
+                      placeholder="Image URL (optional)"
+                      value={bnrImageUrl}
+                      onChange={(e) => setBnrImageUrl(e.target.value)}
+                      className="flex-1 px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                    />
+                    <button type="submit" className="px-4 py-2 bg-[#5A4BDA] text-white font-bold rounded-xl shrink-0">
+                      + Add Slide
+                    </button>
+                  </div>
+                </form>
+
+                {heroBannersList.length === 0 ? (
+                  <div className="py-6 text-center text-xs text-slate-400">
+                    Using built-in default slides until you add custom Hero Banners above.
+                  </div>
+                ) : (
+                  <div className="divide-y divide-slate-100 text-xs">
+                    {heroBannersList.map(b => (
+                      <div key={b.id} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="text-[10px] font-bold bg-zinc-900 text-white px-2 py-0.5 rounded">{b.badge}</span>
+                            <span className="font-bold text-slate-900">{b.title}</span>
+                          </div>
+                          <div className="text-[11px] text-slate-500 mt-0.5">{b.subtitle} • CTA: {b.cta_text} → {b.cta_page}</div>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            onClick={async () => {
+                              const next = b.is_active ? 0 : 1;
+                              await fetch(`/api/hero-banners/${b.id}`, {
+                                method: 'PUT',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ is_active: next })
+                              });
+                              setHeroBannersList(prev => prev.map(x => x.id === b.id ? { ...x, is_active: next } : x));
+                            }}
+                            className={`px-3 py-1 rounded-lg font-bold ${b.is_active ? 'bg-teal-50 text-[#0F766E]' : 'bg-slate-100 text-slate-500'}`}
+                          >
+                            {b.is_active ? 'Active' : 'Paused'}
+                          </button>
+                          <button
+                            onClick={async () => {
+                              await fetch(`/api/hero-banners/${b.id}`, { method: 'DELETE' });
+                              setHeroBannersList(prev => prev.filter(x => x.id !== b.id));
+                              showToast('Banner removed');
+                            }}
+                            className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Saathi Store Management */}
+              <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-5">
+                <div>
+                  <h2 className="text-xl font-bold text-slate-900">Saathi Store Inventory (NEW &amp; USED Stationery)</h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Add official stationery items or moderate student-listed NEW and USED items.
+                  </p>
+                </div>
+
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    if (!stTitle.trim() || stPrice === '') return;
+                    const res = await fetch('/api/store/items', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({
+                        title: stTitle,
+                        category: stCategory,
+                        condition: stCondition,
+                        price: stPrice,
+                        imageUrl: stImageUrl,
+                        sellerName: 'StudySaathi Official Store',
+                        sellerRole: 'Admin'
+                      })
+                    });
+                    const data = await res.json();
+                    if (res.ok && data.item) {
+                      setStoreItemsList(prev => [data.item, ...prev]);
+                      setStTitle('');
+                      setStPrice('');
+                      setStImageUrl('');
+                      showToast(data.message);
+                    }
+                  }}
+                  className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs"
+                >
+                  <input
+                    type="text"
+                    required
+                    placeholder="Stationery Name *"
+                    value={stTitle}
+                    onChange={(e) => setStTitle(e.target.value)}
+                    className="lg:col-span-2 px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                  />
+                  <select
+                    value={stCategory}
+                    onChange={(e) => setStCategory(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl font-semibold"
+                  >
+                    <option value="Paper Stationery">Paper Stationery</option>
+                    <option value="Writing Essentials">Writing Essentials</option>
+                    <option value="Gadgets & Accessories">Gadgets &amp; Accessories</option>
+                    <option value="Answer Sheets">Answer Sheets</option>
+                    <option value="Best Deal Combos">Best Deal Combos</option>
+                  </select>
+                  <select
+                    value={stCondition}
+                    onChange={(e) => setStCondition(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl font-bold"
+                  >
+                    <option value="NEW">NEW ITEM</option>
+                    <option value="USED">USED ITEM</option>
+                  </select>
+                  <input
+                    type="number"
+                    min="0"
+                    required
+                    placeholder="Price (₹) *"
+                    value={stPrice}
+                    onChange={(e) => setStPrice(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                  />
+                  <button type="submit" className="px-4 py-2 bg-[#5A4BDA] text-white font-bold rounded-xl">
+                    + Add Item
+                  </button>
+                </form>
+
+                {storeItemsList.length === 0 ? (
+                  <div className="py-8 text-center text-xs text-slate-400">No stationery items in Saathi Store yet.</div>
+                ) : (
+                  <div className="divide-y divide-slate-100 text-xs max-h-96 overflow-y-auto">
+                    {storeItemsList.map(it => (
+                      <div key={it.id} className="py-3 flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <span className={`text-[10px] font-black px-2 py-0.5 rounded ${it.condition === 'USED' ? 'bg-[#0F766E] text-white' : 'bg-[#5A4BDA] text-white'}`}>
+                            {it.condition}
+                          </span>
+                          <div className="min-w-0">
+                            <div className="font-bold text-slate-900 truncate">{it.title}</div>
+                            <div className="text-[11px] text-slate-500">{it.category} • ₹{it.price} • By {it.seller_name}</div>
+                          </div>
+                        </div>
+                        <button
+                          onClick={async () => {
+                            await fetch(`/api/store/items/${it.id}`, { method: 'DELETE' });
+                            setStoreItemsList(prev => prev.filter(x => x.id !== it.id));
+                            showToast('Store item deleted');
+                          }}
+                          className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg shrink-0"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
           )}
@@ -3665,6 +5704,258 @@ export default function AdminDashboardPage({ standalone = false }) {
                 ) : (
                   <div className="py-8 text-center text-xs text-slate-400">
                     No contributor earnings recorded yet. Sales & 1-on-1 session bookings will appear here in real time.
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* SECTION 8C: MOVING HERO BANNERS & SAATHI STORE */}
+          {activeMenu === 'Hero & Store' && (
+            <div className="space-y-6 animate-in fade-in">
+              {/* Hero Banners Control */}
+              <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-5">
+                <div>
+                  <h2 className="text-xl font-bold text-slate-900">Homepage Moving Hero Banners</h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Add, pause, or remove moving carousel slides shown at the top of the Student Website.
+                  </p>
+                </div>
+
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    if (!bnrTitle.trim()) return;
+                    const res = await fetch('/api/hero-banners', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({
+                        title: bnrTitle,
+                        subtitle: bnrSubtitle,
+                        badge: bnrBadge,
+                        ctaText: bnrCtaText,
+                        ctaPage: bnrCtaPage,
+                        imageUrl: bnrImageUrl
+                      })
+                    });
+                    const data = await res.json();
+                    if (res.ok && data.banner) {
+                      setHeroBannersList(prev => [data.banner, ...prev]);
+                      setBnrTitle('');
+                      setBnrSubtitle('');
+                      setBnrImageUrl('');
+                      showToast('Hero banner published to Student Homepage!');
+                    }
+                  }}
+                  className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs"
+                >
+                  <input
+                    type="text"
+                    required
+                    placeholder="Banner Headline *"
+                    value={bnrTitle}
+                    onChange={(e) => setBnrTitle(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Subtitle / Offer details"
+                    value={bnrSubtitle}
+                    onChange={(e) => setBnrSubtitle(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Badge (e.g. NEET 2026)"
+                    value={bnrBadge}
+                    onChange={(e) => setBnrBadge(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Button Text (e.g. Explore Now)"
+                    value={bnrCtaText}
+                    onChange={(e) => setBnrCtaText(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                  />
+                  <select
+                    value={bnrCtaPage}
+                    onChange={(e) => setBnrCtaPage(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl font-semibold"
+                  >
+                    <option value="mentors">Link to: 1-on-1 Mentors</option>
+                    <option value="store">Link to: Saathi Store</option>
+                    <option value="ncert">Link to: NCERT Hub</option>
+                    <option value="notes">Link to: Notes Marketplace</option>
+                    <option value="pyqs">Link to: PYQs</option>
+                    <option value="current-affairs">Link to: News &amp; Media</option>
+                  </select>
+                  <div className="flex gap-2">
+                    <input
+                      type="url"
+                      placeholder="Image URL (optional)"
+                      value={bnrImageUrl}
+                      onChange={(e) => setBnrImageUrl(e.target.value)}
+                      className="flex-1 px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                    />
+                    <button type="submit" className="px-4 py-2 bg-[#5A4BDA] text-white font-bold rounded-xl shrink-0">
+                      + Add Slide
+                    </button>
+                  </div>
+                </form>
+
+                {heroBannersList.length === 0 ? (
+                  <div className="py-6 text-center text-xs text-slate-400">
+                    Using built-in default slides until you add custom Hero Banners above.
+                  </div>
+                ) : (
+                  <div className="divide-y divide-slate-100 text-xs">
+                    {heroBannersList.map(b => (
+                      <div key={b.id} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="text-[10px] font-bold bg-zinc-900 text-white px-2 py-0.5 rounded">{b.badge}</span>
+                            <span className="font-bold text-slate-900">{b.title}</span>
+                          </div>
+                          <div className="text-[11px] text-slate-500 mt-0.5">{b.subtitle} • CTA: {b.cta_text} → {b.cta_page}</div>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            onClick={async () => {
+                              const next = b.is_active ? 0 : 1;
+                              await fetch(`/api/hero-banners/${b.id}`, {
+                                method: 'PUT',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ is_active: next })
+                              });
+                              setHeroBannersList(prev => prev.map(x => x.id === b.id ? { ...x, is_active: next } : x));
+                            }}
+                            className={`px-3 py-1 rounded-lg font-bold ${b.is_active ? 'bg-teal-50 text-[#0F766E]' : 'bg-slate-100 text-slate-500'}`}
+                          >
+                            {b.is_active ? 'Active' : 'Paused'}
+                          </button>
+                          <button
+                            onClick={async () => {
+                              await fetch(`/api/hero-banners/${b.id}`, { method: 'DELETE' });
+                              setHeroBannersList(prev => prev.filter(x => x.id !== b.id));
+                              showToast('Banner removed');
+                            }}
+                            className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Saathi Store Management */}
+              <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-5">
+                <div>
+                  <h2 className="text-xl font-bold text-slate-900">Saathi Store Inventory (NEW &amp; USED Stationery)</h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Add official stationery items or moderate student-listed NEW and USED items.
+                  </p>
+                </div>
+
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    if (!stTitle.trim() || stPrice === '') return;
+                    const res = await fetch('/api/store/items', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({
+                        title: stTitle,
+                        category: stCategory,
+                        condition: stCondition,
+                        price: stPrice,
+                        imageUrl: stImageUrl,
+                        sellerName: 'StudySaathi Official Store',
+                        sellerRole: 'Admin'
+                      })
+                    });
+                    const data = await res.json();
+                    if (res.ok && data.item) {
+                      setStoreItemsList(prev => [data.item, ...prev]);
+                      setStTitle('');
+                      setStPrice('');
+                      setStImageUrl('');
+                      showToast(data.message);
+                    }
+                  }}
+                  className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs"
+                >
+                  <input
+                    type="text"
+                    required
+                    placeholder="Stationery Name *"
+                    value={stTitle}
+                    onChange={(e) => setStTitle(e.target.value)}
+                    className="lg:col-span-2 px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                  />
+                  <select
+                    value={stCategory}
+                    onChange={(e) => setStCategory(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl font-semibold"
+                  >
+                    <option value="Paper Stationery">Paper Stationery</option>
+                    <option value="Writing Essentials">Writing Essentials</option>
+                    <option value="Gadgets & Accessories">Gadgets &amp; Accessories</option>
+                    <option value="Answer Sheets">Answer Sheets</option>
+                    <option value="Best Deal Combos">Best Deal Combos</option>
+                  </select>
+                  <select
+                    value={stCondition}
+                    onChange={(e) => setStCondition(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl font-bold"
+                  >
+                    <option value="NEW">NEW ITEM</option>
+                    <option value="USED">USED ITEM</option>
+                  </select>
+                  <input
+                    type="number"
+                    min="0"
+                    required
+                    placeholder="Price (₹) *"
+                    value={stPrice}
+                    onChange={(e) => setStPrice(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                  />
+                  <button type="submit" className="px-4 py-2 bg-[#5A4BDA] text-white font-bold rounded-xl">
+                    + Add Item
+                  </button>
+                </form>
+
+                {storeItemsList.length === 0 ? (
+                  <div className="py-8 text-center text-xs text-slate-400">No stationery items in Saathi Store yet.</div>
+                ) : (
+                  <div className="divide-y divide-slate-100 text-xs max-h-96 overflow-y-auto">
+                    {storeItemsList.map(it => (
+                      <div key={it.id} className="py-3 flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <span className={`text-[10px] font-black px-2 py-0.5 rounded ${it.condition === 'USED' ? 'bg-[#0F766E] text-white' : 'bg-[#5A4BDA] text-white'}`}>
+                            {it.condition}
+                          </span>
+                          <div className="min-w-0">
+                            <div className="font-bold text-slate-900 truncate">{it.title}</div>
+                            <div className="text-[11px] text-slate-500">{it.category} • ₹{it.price} • By {it.seller_name}</div>
+                          </div>
+                        </div>
+                        <button
+                          onClick={async () => {
+                            await fetch(`/api/store/items/${it.id}`, { method: 'DELETE' });
+                            setStoreItemsList(prev => prev.filter(x => x.id !== it.id));
+                            showToast('Store item deleted');
+                          }}
+                          className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg shrink-0"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    ))}
                   </div>
                 )}
               </div>
@@ -3909,6 +6200,258 @@ export default function AdminDashboardPage({ standalone = false }) {
                     </div>
                   )}
                 </div>
+              </div>
+            </div>
+          )}
+
+          {/* SECTION 8C: MOVING HERO BANNERS & SAATHI STORE */}
+          {activeMenu === 'Hero & Store' && (
+            <div className="space-y-6 animate-in fade-in">
+              {/* Hero Banners Control */}
+              <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-5">
+                <div>
+                  <h2 className="text-xl font-bold text-slate-900">Homepage Moving Hero Banners</h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Add, pause, or remove moving carousel slides shown at the top of the Student Website.
+                  </p>
+                </div>
+
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    if (!bnrTitle.trim()) return;
+                    const res = await fetch('/api/hero-banners', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({
+                        title: bnrTitle,
+                        subtitle: bnrSubtitle,
+                        badge: bnrBadge,
+                        ctaText: bnrCtaText,
+                        ctaPage: bnrCtaPage,
+                        imageUrl: bnrImageUrl
+                      })
+                    });
+                    const data = await res.json();
+                    if (res.ok && data.banner) {
+                      setHeroBannersList(prev => [data.banner, ...prev]);
+                      setBnrTitle('');
+                      setBnrSubtitle('');
+                      setBnrImageUrl('');
+                      showToast('Hero banner published to Student Homepage!');
+                    }
+                  }}
+                  className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs"
+                >
+                  <input
+                    type="text"
+                    required
+                    placeholder="Banner Headline *"
+                    value={bnrTitle}
+                    onChange={(e) => setBnrTitle(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Subtitle / Offer details"
+                    value={bnrSubtitle}
+                    onChange={(e) => setBnrSubtitle(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Badge (e.g. NEET 2026)"
+                    value={bnrBadge}
+                    onChange={(e) => setBnrBadge(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Button Text (e.g. Explore Now)"
+                    value={bnrCtaText}
+                    onChange={(e) => setBnrCtaText(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                  />
+                  <select
+                    value={bnrCtaPage}
+                    onChange={(e) => setBnrCtaPage(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl font-semibold"
+                  >
+                    <option value="mentors">Link to: 1-on-1 Mentors</option>
+                    <option value="store">Link to: Saathi Store</option>
+                    <option value="ncert">Link to: NCERT Hub</option>
+                    <option value="notes">Link to: Notes Marketplace</option>
+                    <option value="pyqs">Link to: PYQs</option>
+                    <option value="current-affairs">Link to: News &amp; Media</option>
+                  </select>
+                  <div className="flex gap-2">
+                    <input
+                      type="url"
+                      placeholder="Image URL (optional)"
+                      value={bnrImageUrl}
+                      onChange={(e) => setBnrImageUrl(e.target.value)}
+                      className="flex-1 px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                    />
+                    <button type="submit" className="px-4 py-2 bg-[#5A4BDA] text-white font-bold rounded-xl shrink-0">
+                      + Add Slide
+                    </button>
+                  </div>
+                </form>
+
+                {heroBannersList.length === 0 ? (
+                  <div className="py-6 text-center text-xs text-slate-400">
+                    Using built-in default slides until you add custom Hero Banners above.
+                  </div>
+                ) : (
+                  <div className="divide-y divide-slate-100 text-xs">
+                    {heroBannersList.map(b => (
+                      <div key={b.id} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="text-[10px] font-bold bg-zinc-900 text-white px-2 py-0.5 rounded">{b.badge}</span>
+                            <span className="font-bold text-slate-900">{b.title}</span>
+                          </div>
+                          <div className="text-[11px] text-slate-500 mt-0.5">{b.subtitle} • CTA: {b.cta_text} → {b.cta_page}</div>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            onClick={async () => {
+                              const next = b.is_active ? 0 : 1;
+                              await fetch(`/api/hero-banners/${b.id}`, {
+                                method: 'PUT',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ is_active: next })
+                              });
+                              setHeroBannersList(prev => prev.map(x => x.id === b.id ? { ...x, is_active: next } : x));
+                            }}
+                            className={`px-3 py-1 rounded-lg font-bold ${b.is_active ? 'bg-teal-50 text-[#0F766E]' : 'bg-slate-100 text-slate-500'}`}
+                          >
+                            {b.is_active ? 'Active' : 'Paused'}
+                          </button>
+                          <button
+                            onClick={async () => {
+                              await fetch(`/api/hero-banners/${b.id}`, { method: 'DELETE' });
+                              setHeroBannersList(prev => prev.filter(x => x.id !== b.id));
+                              showToast('Banner removed');
+                            }}
+                            className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Saathi Store Management */}
+              <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-5">
+                <div>
+                  <h2 className="text-xl font-bold text-slate-900">Saathi Store Inventory (NEW &amp; USED Stationery)</h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Add official stationery items or moderate student-listed NEW and USED items.
+                  </p>
+                </div>
+
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    if (!stTitle.trim() || stPrice === '') return;
+                    const res = await fetch('/api/store/items', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({
+                        title: stTitle,
+                        category: stCategory,
+                        condition: stCondition,
+                        price: stPrice,
+                        imageUrl: stImageUrl,
+                        sellerName: 'StudySaathi Official Store',
+                        sellerRole: 'Admin'
+                      })
+                    });
+                    const data = await res.json();
+                    if (res.ok && data.item) {
+                      setStoreItemsList(prev => [data.item, ...prev]);
+                      setStTitle('');
+                      setStPrice('');
+                      setStImageUrl('');
+                      showToast(data.message);
+                    }
+                  }}
+                  className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs"
+                >
+                  <input
+                    type="text"
+                    required
+                    placeholder="Stationery Name *"
+                    value={stTitle}
+                    onChange={(e) => setStTitle(e.target.value)}
+                    className="lg:col-span-2 px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                  />
+                  <select
+                    value={stCategory}
+                    onChange={(e) => setStCategory(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl font-semibold"
+                  >
+                    <option value="Paper Stationery">Paper Stationery</option>
+                    <option value="Writing Essentials">Writing Essentials</option>
+                    <option value="Gadgets & Accessories">Gadgets &amp; Accessories</option>
+                    <option value="Answer Sheets">Answer Sheets</option>
+                    <option value="Best Deal Combos">Best Deal Combos</option>
+                  </select>
+                  <select
+                    value={stCondition}
+                    onChange={(e) => setStCondition(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl font-bold"
+                  >
+                    <option value="NEW">NEW ITEM</option>
+                    <option value="USED">USED ITEM</option>
+                  </select>
+                  <input
+                    type="number"
+                    min="0"
+                    required
+                    placeholder="Price (₹) *"
+                    value={stPrice}
+                    onChange={(e) => setStPrice(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                  />
+                  <button type="submit" className="px-4 py-2 bg-[#5A4BDA] text-white font-bold rounded-xl">
+                    + Add Item
+                  </button>
+                </form>
+
+                {storeItemsList.length === 0 ? (
+                  <div className="py-8 text-center text-xs text-slate-400">No stationery items in Saathi Store yet.</div>
+                ) : (
+                  <div className="divide-y divide-slate-100 text-xs max-h-96 overflow-y-auto">
+                    {storeItemsList.map(it => (
+                      <div key={it.id} className="py-3 flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <span className={`text-[10px] font-black px-2 py-0.5 rounded ${it.condition === 'USED' ? 'bg-[#0F766E] text-white' : 'bg-[#5A4BDA] text-white'}`}>
+                            {it.condition}
+                          </span>
+                          <div className="min-w-0">
+                            <div className="font-bold text-slate-900 truncate">{it.title}</div>
+                            <div className="text-[11px] text-slate-500">{it.category} • ₹{it.price} • By {it.seller_name}</div>
+                          </div>
+                        </div>
+                        <button
+                          onClick={async () => {
+                            await fetch(`/api/store/items/${it.id}`, { method: 'DELETE' });
+                            setStoreItemsList(prev => prev.filter(x => x.id !== it.id));
+                            showToast('Store item deleted');
+                          }}
+                          className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg shrink-0"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
           )}

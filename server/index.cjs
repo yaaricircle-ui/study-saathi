@@ -2884,6 +2884,130 @@ app.post('/api/rtc/:roomId/signal', (req, res) => {
   res.json({ success: true });
 });
 
+// ==========================================
+// 11. ADMIN-CONTROLLED HERO BANNERS & SAATHI STORE
+// ==========================================
+
+app.get('/api/hero-banners', (req, res) => {
+  const showAll = req.query.all === '1';
+  const rows = showAll
+    ? db.prepare('SELECT * FROM hero_banners ORDER BY sort_order ASC, rowid DESC').all()
+    : db.prepare('SELECT * FROM hero_banners WHERE is_active = 1 ORDER BY sort_order ASC, rowid DESC').all();
+  res.json({ banners: rows });
+});
+
+app.post('/api/hero-banners', upload.single('imageFile'), (req, res) => {
+  const { title, subtitle, badge, ctaText, ctaPage, imageUrl, bgStyle, sortOrder } = req.body || {};
+  if (!title || !title.trim()) return res.status(400).json({ error: 'Banner title is required' });
+  const id = 'BNR-' + Date.now();
+  const finalImg = req.file
+    ? `/uploads/${req.file.filename}`
+    : (imageUrl && imageUrl.trim()) ? imageUrl.trim() : 'https://images.unsplash.com/photo-1523240795612-9a054b0db644?auto=format&fit=crop&w=900&q=80';
+
+  db.prepare(`
+    INSERT INTO hero_banners (id, title, subtitle, badge, cta_text, cta_page, image_url, bg_style, is_active, sort_order, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, datetime('now'))
+  `).run(
+    id,
+    title.trim(),
+    (subtitle || '').trim(),
+    (badge || 'FEATURED').trim(),
+    (ctaText || 'Explore Now').trim(),
+    (ctaPage || 'mentors').trim(),
+    finalImg,
+    bgStyle || 'from-[#1B2124] via-zinc-900 to-[#5A4BDA]',
+    Number(sortOrder) || 0
+  );
+
+  const banner = db.prepare('SELECT * FROM hero_banners WHERE id = ?').get(id);
+  res.status(201).json({ success: true, banner });
+});
+
+app.put('/api/hero-banners/:id', (req, res) => {
+  const { is_active, title, subtitle, ctaText, ctaPage } = req.body || {};
+  const existing = db.prepare('SELECT * FROM hero_banners WHERE id = ?').get(req.params.id);
+  if (!existing) return res.status(404).json({ error: 'Banner not found' });
+
+  db.prepare(`
+    UPDATE hero_banners
+    SET is_active = ?, title = ?, subtitle = ?, cta_text = ?, cta_page = ?
+    WHERE id = ?
+  `).run(
+    is_active !== undefined ? (is_active ? 1 : 0) : existing.is_active,
+    title !== undefined ? String(title).trim() : existing.title,
+    subtitle !== undefined ? String(subtitle).trim() : existing.subtitle,
+    ctaText !== undefined ? String(ctaText).trim() : existing.cta_text,
+    ctaPage !== undefined ? String(ctaPage).trim() : existing.cta_page,
+    req.params.id
+  );
+  res.json({ success: true });
+});
+
+app.delete('/api/hero-banners/:id', (req, res) => {
+  db.prepare('DELETE FROM hero_banners WHERE id = ?').run(req.params.id);
+  res.json({ success: true, message: 'Hero banner deleted' });
+});
+
+// Saathi Store (Stationery: NEW & USED items)
+app.get('/api/store/items', (req, res) => {
+  const { condition, category, search } = req.query;
+  let query = "SELECT * FROM store_items WHERE status = 'active'";
+  const params = [];
+  if (condition && ['NEW', 'USED'].includes(String(condition).toUpperCase())) {
+    query += ' AND UPPER(condition) = ?';
+    params.push(String(condition).toUpperCase());
+  }
+  if (category && category !== 'All') {
+    query += ' AND LOWER(category) = LOWER(?)';
+    params.push(String(category));
+  }
+  if (search && search.trim()) {
+    query += ' AND (LOWER(title) LIKE LOWER(?) OR LOWER(description) LIKE LOWER(?) OR LOWER(category) LIKE LOWER(?))';
+    const q = `%${search.trim()}%`;
+    params.push(q, q, q);
+  }
+  query += ' ORDER BY rowid DESC';
+  const items = db.prepare(query).all(...params);
+  res.json({ items });
+});
+
+app.post('/api/store/items', upload.single('imageFile'), (req, res) => {
+  const { title, category, condition, price, originalPrice, description, imageUrl, sellerName, sellerEmail, sellerRole, stock } = req.body || {};
+  if (!title || !title.trim()) return res.status(400).json({ error: 'Item title is required' });
+  const numPrice = Math.max(0, Math.round(Number(price) || 0));
+  const cond = String(condition || 'NEW').toUpperCase() === 'USED' ? 'USED' : 'NEW';
+  const id = 'STR-' + Date.now();
+  const finalImg = req.file
+    ? `/uploads/${req.file.filename}`
+    : (imageUrl && imageUrl.trim()) ? imageUrl.trim() : 'https://images.unsplash.com/photo-1583485088034-697b5bc54ccd?auto=format&fit=crop&w=600&q=80';
+
+  db.prepare(`
+    INSERT INTO store_items (id, title, category, condition, price, original_price, description, image_url, seller_name, seller_email, seller_role, stock, status, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', datetime('now'))
+  `).run(
+    id,
+    title.trim(),
+    (category || 'Paper Stationery').trim(),
+    cond,
+    numPrice,
+    originalPrice ? Math.max(numPrice, Math.round(Number(originalPrice))) : null,
+    (description || '').trim(),
+    finalImg,
+    (sellerName || 'StudySaathi Store').trim(),
+    (sellerEmail || '').trim().toLowerCase(),
+    (sellerRole || 'Student').trim(),
+    Math.max(1, Number(stock) || 5)
+  );
+
+  const item = db.prepare('SELECT * FROM store_items WHERE id = ?').get(id);
+  res.status(201).json({ success: true, item, message: `Listed "${title.trim()}" under ${cond} ITEMS!` });
+});
+
+app.delete('/api/store/items/:id', (req, res) => {
+  db.prepare('DELETE FROM store_items WHERE id = ?').run(req.params.id);
+  res.json({ success: true, message: 'Store item removed' });
+});
+
 // Serve static compiled frontends for production hosting (Student at / and Admin at /admin)
 const distAdminPath = path.join(__dirname, '..', 'dist-admin');
 if (fs.existsSync(distAdminPath)) {

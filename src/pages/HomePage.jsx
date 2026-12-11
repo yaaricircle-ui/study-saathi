@@ -15,6 +15,7 @@ import {
   CheckCircle, 
   Heart, 
   ChevronRight,
+  ChevronLeft,
   TrendingUp,
   Award,
   Compass,
@@ -39,7 +40,8 @@ export default function HomePage() {
   const [mentors, setMentors] = useState([]);
   const [myClasses, setMyClasses] = useState([]);
   const [announcements, setAnnouncements] = useState([]);
-  const [platformStats, setPlatformStats] = useState({ totalUsers: 0, totalMentors: 0, totalNotes: 0, totalStudyMaterials: 0 });
+  const [heroBanners, setHeroBanners] = useState([]);
+  const [bannerSlideIdx, setBannerSlideIdx] = useState(0);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -63,11 +65,52 @@ export default function HomePage() {
     fetchResources(resourceTab, selectedExamTab);
     fetchTopMentors();
     fetchAnnouncements();
-    fetch('/api/platform/stats')
+    fetch('/api/hero-banners')
       .then(r => r.json())
-      .then(d => setPlatformStats(d))
-      .catch(console.error);
+      .then(d => setHeroBanners(d.banners || []))
+      .catch(() => {});
   }, [resourceTab, selectedExamTab]);
+
+  const activeSlides = heroBanners.length > 0 ? heroBanners : [
+    {
+      id: 'default-1',
+      badge: 'LIVE MENTORSHIP',
+      title: '1-on-1 Live Classes with Verified Rankers',
+      subtitle: 'Book Free (₹0) or specialized doubt-clearing sessions across UPSC, JEE, NEET, SSC & Banking.',
+      cta_text: 'Explore Mentors',
+      cta_page: 'mentors',
+      image_url: 'https://images.unsplash.com/photo-1523240795612-9a054b0db644?auto=format&fit=crop&w=900&q=80',
+      bg_style: 'from-[#1B2124] via-zinc-900 to-[#5A4BDA]'
+    },
+    {
+      id: 'default-2',
+      badge: 'SAATHI STORE',
+      title: 'Shop New & Used Student Stationery',
+      subtitle: 'Notebooks, calculators, study lamps & exam essentials — buy or list items marked NEW or USED.',
+      cta_text: 'Visit Saathi Store',
+      cta_page: 'store',
+      image_url: 'https://images.unsplash.com/photo-1456735190827-d1262f71b8a3?auto=format&fit=crop&w=900&q=80',
+      bg_style: 'from-[#0F3D3E] via-[#134E4A] to-zinc-950'
+    },
+    {
+      id: 'default-3',
+      badge: 'NCERT HUB',
+      title: 'Interactive NCERT Reader & Free Chapter Tests',
+      subtitle: 'Read Classes 6–12 chapters live and test yourself across Easy, Medium & Hard levels.',
+      cta_text: 'Start Free Test',
+      cta_page: 'ncert',
+      image_url: 'https://images.unsplash.com/photo-1456513080510-7bf3a84b82f8?auto=format&fit=crop&w=900&q=80',
+      bg_style: 'from-[#312E81] via-[#4938C7] to-zinc-950'
+    }
+  ];
+
+  useEffect(() => {
+    if (activeSlides.length <= 1) return;
+    const interval = setInterval(() => {
+      setBannerSlideIdx((prev) => (prev + 1) % activeSlides.length);
+    }, 4500);
+    return () => clearInterval(interval);
+  }, [activeSlides.length]);
 
   const fetchAnnouncements = async () => {
     try {
@@ -215,6 +258,98 @@ export default function HomePage() {
           </div>
         </div>
       )}
+
+      {/* MOVING HERO BANNER CAROUSEL (Admin-Controlled PW-Style Strip) */}
+      <section className="!mt-0 bg-white border-b border-slate-200/80 py-4 px-4 sm:px-6 lg:px-8">
+        <div className="max-w-7xl mx-auto space-y-3">
+          <div className="relative overflow-hidden rounded-2xl shadow-md border border-slate-200">
+            <div
+              className="flex transition-transform duration-500 ease-out"
+              style={{ transform: `translateX(-${bannerSlideIdx * 100}%)` }}
+            >
+              {activeSlides.map((slide) => (
+                <div
+                  key={slide.id}
+                  onClick={() => navigate(slide.cta_page || 'mentors')}
+                  className={`w-full shrink-0 bg-gradient-to-r ${slide.bg_style || 'from-[#1B2124] via-zinc-900 to-[#5A4BDA]'} text-white cursor-pointer`}
+                >
+                  <div className="grid grid-cols-1 md:grid-cols-12 items-center min-h-[190px] sm:min-h-[220px]">
+                    <div className="md:col-span-7 p-6 sm:p-8 lg:px-10 space-y-2.5">
+                      <span className="inline-block bg-white/15 border border-white/25 text-amber-300 text-[10px] font-black uppercase tracking-widest px-2.5 py-0.5 rounded">
+                        {slide.badge || 'FEATURED'}
+                      </span>
+                      <h2 className="text-xl sm:text-2xl lg:text-3xl font-black tracking-tight leading-tight">
+                        {slide.title}
+                      </h2>
+                      {slide.subtitle && (
+                        <p className="text-xs sm:text-sm text-white/85 max-w-xl leading-relaxed line-clamp-2">
+                          {slide.subtitle}
+                        </p>
+                      )}
+                      <div className="pt-1">
+                        <span className="inline-flex items-center gap-1.5 bg-white text-zinc-950 hover:bg-amber-50 font-extrabold text-xs px-4 py-2 rounded-xl shadow-xs transition">
+                          <span>{slide.cta_text || 'Explore Now'}</span>
+                          <ArrowRight className="w-3.5 h-3.5" />
+                        </span>
+                      </div>
+                    </div>
+                    <div className="hidden md:block md:col-span-5 h-full min-h-[220px] relative overflow-hidden">
+                      <img
+                        src={slide.image_url || 'https://images.unsplash.com/photo-1523240795612-9a054b0db644?auto=format&fit=crop&w=900&q=80'}
+                        alt={slide.title}
+                        className="w-full h-full object-cover opacity-90"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-r from-black/50 via-transparent to-transparent" />
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {activeSlides.length > 1 && (
+              <>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setBannerSlideIdx((prev) => (prev - 1 + activeSlides.length) % activeSlides.length);
+                  }}
+                  className="absolute left-3 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/50 hover:bg-black/75 text-white flex items-center justify-center transition"
+                  aria-label="Previous Banner"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setBannerSlideIdx((prev) => (prev + 1) % activeSlides.length);
+                  }}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/50 hover:bg-black/75 text-white flex items-center justify-center transition"
+                  aria-label="Next Banner"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </>
+            )}
+          </div>
+
+          {activeSlides.length > 1 && (
+            <div className="flex items-center justify-center gap-1.5">
+              {activeSlides.map((_, idx) => (
+                <button
+                  key={idx}
+                  onClick={() => setBannerSlideIdx(idx)}
+                  className={`h-1.5 rounded-full transition-all ${
+                    bannerSlideIdx === idx ? 'w-6 bg-[#5A4BDA]' : 'w-1.5 bg-slate-300 hover:bg-slate-400'
+                  }`}
+                  aria-label={`Slide ${idx + 1}`}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
 
       {/* HERO SECTION: Clean Lavender-White Atmospheric Surface with Indigo & Dark Ink Typography */}
       <section className="!mt-0 relative overflow-hidden bg-gradient-to-br from-[#F6F5FF] via-white to-[#EEF2FF] text-[#1B2124] pt-12 pb-16 lg:pb-20 border-b border-indigo-100/80">

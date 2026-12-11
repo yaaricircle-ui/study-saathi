@@ -20,7 +20,9 @@ import {
   X, 
   Award, 
   Video, 
-  ArrowRight 
+  ArrowRight,
+  Menu,
+  ShoppingBag
 } from 'lucide-react';
 import { firebaseSignOut } from '../services/firebase';
 
@@ -43,6 +45,7 @@ export default function Navbar() {
   const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
   const [notifDropdownOpen, setNotifDropdownOpen] = useState(false);
   const [moreDropdownOpen, setMoreDropdownOpen] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const navRef = useRef(null);
 
   useEffect(() => {
@@ -205,6 +208,17 @@ export default function Navbar() {
               }`}
             >
               PYQs
+            </button>
+            <button
+              onClick={() => navigate('store')}
+              className={`px-2.5 py-2 rounded-lg transition whitespace-nowrap flex items-center gap-1.5 ${
+                currentPage === 'store'
+                  ? 'text-[#5A4BDA] font-extrabold bg-indigo-50'
+                  : 'text-slate-700 hover:text-[#5A4BDA] hover:bg-slate-50'
+              }`}
+            >
+              <ShoppingBag className="w-3.5 h-3.5 text-[#5A4BDA]" />
+              <span>Saathi Store</span>
             </button>
 
             {/* More Dropdown */}
@@ -497,9 +511,46 @@ export default function Navbar() {
                 </button>
               </div>
             )}
+
+            {/* Mobile Hamburger Button */}
+            <button
+              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+              className="md:hidden p-2 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-100 transition"
+              aria-label="Toggle Menu"
+            >
+              {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+            </button>
           </div>
         </div>
       </div>
+
+      {/* Responsive Mobile Navigation Drawer */}
+      {mobileMenuOpen && (
+        <div className="md:hidden bg-white border-t border-slate-200 px-4 py-3 space-y-1.5 shadow-lg">
+          {[
+            { id: 'notes', label: 'Notes Marketplace' },
+            { id: 'mentors', label: '1-on-1 Mentors' },
+            { id: 'ncert', label: 'NCERT Hub & Tests' },
+            { id: 'current-affairs', label: 'News & Media' },
+            { id: 'pyqs', label: 'PYQs' },
+            { id: 'store', label: 'Saathi Store (New & Used Stationery)' },
+            { id: 'community', label: 'Study Community & Groups' },
+            { id: 'study-materials', label: 'Free Study Materials' },
+            { id: 'become-mentor', label: 'Careers & Teaching' },
+            { id: 'support', label: 'Support & Complaint Chat' }
+          ].map(item => (
+            <button
+              key={item.id}
+              onClick={() => { navigate(item.id); setMobileMenuOpen(false); }}
+              className={`w-full text-left px-3.5 py-2.5 rounded-xl text-xs font-bold transition ${
+                currentPage === item.id ? 'bg-[#5A4BDA] text-white' : 'text-slate-700 hover:bg-slate-100'
+              }`}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+      )}
     </header>
   );
 }
