@@ -921,9 +921,35 @@ app.get('/api/admin/dashboard', (req, res) => {
   const noteDownloads = db.prepare('SELECT COALESCE(SUM(downloads), 0) as total FROM notes').get().total;
   const materialDownloads = db.prepare('SELECT COALESCE(SUM(downloads), 0) as total FROM study_materials').get().total;
   const totalDownloads = noteDownloads + materialDownloads;
-  const payingUsers = db.prepare('SELECT COUNT(DISTINCT LOWER(user_email)) as cnt FROM orders').get().cnt;
+  const payingUsers = db.prepare('SELECT COUNT(DISTINCT LOWER(buyer_email)) as cnt FROM orders').get().cnt;
   const avgOrderValue = totalOrders > 0 ? Math.round(revenueThisMonth / totalOrders) : 0;
   const conversionRate = totalUsers > 0 ? Number(((payingUsers / totalUsers) * 100).toFixed(1)) : 0;
+  const openTicketsCount = db.prepare("SELECT COUNT(*) as cnt FROM support_tickets WHERE status != 'Resolved'").get().cnt;
+  const liveOrUpcomingClasses = db.prepare("SELECT COUNT(*) as cnt FROM mentor_bookings WHERE status NOT IN ('Completed', 'Cancelled')").get().cnt;
+
+  const buildTimeSeries = (days) => {
+    const out = [];
+    const now = new Date();
+    for (let i = days - 1; i >= 0; i--) {
+      const d = new Date(now);
+      d.setDate(now.getDate() - i);
+      const iso = d.toISOString().split('T')[0];
+      const label = d.toLocaleDateString('en-IN', { month: 'short', day: 'numeric' });
+      const ordRow = db.prepare("SELECT COUNT(*) as cnt, COALESCE(SUM(amount), 0) as rev FROM orders WHERE date = ? OR created_at LIKE ?").get(iso, `${iso}%`);
+      const usrRow = db.prepare("SELECT COUNT(*) as cnt FROM users WHERE created_at LIKE ?").get(`${iso}%`);
+      out.push({
+        date: iso,
+        label,
+        orders: ordRow ? ordRow.cnt : 0,
+        revenue: ordRow ? ordRow.rev : 0,
+        users: usrRow ? usrRow.cnt : 0
+      });
+    }
+    return out;
+  };
+
+  const chartSeries7d = buildTimeSeries(7);
+  const chartSeries30d = buildTimeSeries(30);
 
   const topSellers = db.prepare(`
     SELECT name, title, total_sold, wallet_balance
@@ -942,12 +968,16 @@ app.get('/api/admin/dashboard', (req, res) => {
       totalMentors,
       pendingMentorApplications,
       totalBookings,
+      liveOrUpcomingClasses,
+      openTicketsCount,
       totalDownloads,
       avgOrderValue,
       conversionRate,
       topSellers,
       categoryBreakdown
     },
+    chartSeries7d,
+    chartSeries30d,
     recentOrders,
     topSellingNotes,
     recentActivities,

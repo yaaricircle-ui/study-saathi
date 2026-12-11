@@ -1383,8 +1383,7 @@ export default function AdminDashboardPage({ standalone = false }) {
                   </div>
                   <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#5A4BDA] mt-1">
                     <TrendingUp className="w-3.5 h-3.5" />
-                    <span>↑ 12%</span>
-                    <span className="text-slate-400 font-normal">vs. last 7 days</span>
+                    <span>{adminData?.stats?.totalMentors ?? 0} verified mentors</span>
                   </div>
                 </div>
 
@@ -1401,8 +1400,7 @@ export default function AdminDashboardPage({ standalone = false }) {
                   </div>
                   <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#5A4BDA] mt-1">
                     <TrendingUp className="w-3.5 h-3.5" />
-                    <span>↑ 18%</span>
-                    <span className="text-slate-400 font-normal">vs. last 7 days</span>
+                    <span>{adminData?.stats?.totalDownloads ?? 0} total downloads</span>
                   </div>
                 </div>
 
@@ -1437,21 +1435,44 @@ export default function AdminDashboardPage({ standalone = false }) {
                   </div>
                   <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#5A4BDA] mt-1">
                     <TrendingUp className="w-3.5 h-3.5" />
-                    <span>↑ 28%</span>
-                    <span className="text-slate-400 font-normal">vs. last month</span>
+                    <span>{adminData?.stats?.totalOrders ?? 0} verified transactions</span>
                   </div>
                 </div>
 
               </div>
 
-              {/* Middle Row: Line Chart, Donut Chart, Recent Activities */}
+              {/* Middle Row: Real-Time Line Chart, Category Donut Chart, Recent Activities */}
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
                 
                 {/* Sales & Activity Overview Chart (5 cols) */}
+                {(() => {
+                  const rawSeries = chartTimeframe === '7d' ? (adminData?.chartSeries7d || []) : (adminData?.chartSeries30d || []);
+                  const series = rawSeries.length > 0 ? rawSeries : [
+                    { label: 'Today', orders: 0, users: 0, revenue: 0 }
+                  ];
+                  const step = series.length > 1 ? 460 / (series.length - 1) : 0;
+                  const maxRev = Math.max(1, ...series.map(s => s.revenue || 0));
+                  const maxUsr = Math.max(1, ...series.map(s => s.users || 0));
+                  const maxOrd = Math.max(1, ...series.map(s => s.orders || 0));
+
+                  const buildPoints = (key, maxVal) =>
+                    series.map((pt, i) => {
+                      const x = Math.round(20 + i * step);
+                      const y = Math.round(190 - ((pt[key] || 0) / maxVal) * 145);
+                      return `${x},${y}`;
+                    }).join(' ');
+
+                  const lastPt = series[series.length - 1] || { orders: 0, users: 0, revenue: 0 };
+                  const lastX = Math.round(20 + (series.length - 1) * step);
+                  const axisLabels = series.length <= 8
+                    ? series.map(s => s.label)
+                    : [0, 0.25, 0.5, 0.75, 1].map(r => series[Math.min(series.length - 1, Math.round(r * (series.length - 1)))].label);
+
+                  return (
                 <div className="lg:col-span-5 bg-white rounded-3xl border border-slate-200/80 p-5 shadow-2xs flex flex-col justify-between">
                   <div>
                     <div className="flex items-center justify-between mb-2">
-                      <h3 className="font-bold text-slate-900 text-sm">Sales & Activity Overview</h3>
+                      <h3 className="font-bold text-slate-900 text-sm">Sales &amp; Activity Overview (Live SQLite)</h3>
                       <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-lg text-[10px] font-bold">
                         <button 
                           onClick={() => setChartTimeframe('7d')}
@@ -1468,96 +1489,109 @@ export default function AdminDashboardPage({ standalone = false }) {
                       </div>
                     </div>
                     
-                    {/* Legend */}
-                    <div className="flex items-center gap-4 text-[10px] text-slate-500 font-medium mb-4">
+                    {/* Legend with real totals */}
+                    <div className="flex flex-wrap items-center gap-4 text-[10px] text-slate-500 font-medium mb-4">
                       <div className="flex items-center gap-1.5">
                         <span className="w-2.5 h-2.5 rounded-full bg-[#5A4BDA]"></span>
-                        <span>Orders</span>
+                        <span>Orders ({series.reduce((s, p) => s + (p.orders || 0), 0)})</span>
                       </div>
                       <div className="flex items-center gap-1.5">
                         <span className="w-2.5 h-2.5 rounded-full bg-zinc-900"></span>
-                        <span>Users</span>
+                        <span>New Users ({series.reduce((s, p) => s + (p.users || 0), 0)})</span>
                       </div>
                       <div className="flex items-center gap-1.5">
-                        <span className="w-2.5 h-2.5 rounded-full bg-slate-400"></span>
-                        <span>Revenue</span>
+                        <span className="w-2.5 h-2.5 rounded-full bg-[#0F766E]"></span>
+                        <span>Revenue (₹{series.reduce((s, p) => s + (p.revenue || 0), 0).toLocaleString('en-IN')})</span>
                       </div>
                     </div>
 
-                    {/* High-Resolution Multi-line chart in Black, Grey & Blue */}
+                    {/* Real Data Multi-Line Chart */}
                     <div className="h-52 w-full relative">
                       <svg className="w-full h-full" viewBox="0 0 500 220" preserveAspectRatio="none">
-                        {/* Grid lines */}
-                        <line x1="0" y1="40" x2="500" y2="40" stroke="#f1f5f9" strokeWidth="1" />
-                        <line x1="0" y1="90" x2="500" y2="90" stroke="#f1f5f9" strokeWidth="1" />
-                        <line x1="0" y1="140" x2="500" y2="140" stroke="#f1f5f9" strokeWidth="1" />
+                        <line x1="0" y1="45" x2="500" y2="45" stroke="#f1f5f9" strokeWidth="1" />
+                        <line x1="0" y1="95" x2="500" y2="95" stroke="#f1f5f9" strokeWidth="1" />
+                        <line x1="0" y1="145" x2="500" y2="145" stroke="#f1f5f9" strokeWidth="1" />
                         <line x1="0" y1="190" x2="500" y2="190" stroke="#f1f5f9" strokeWidth="1" />
 
-                        {/* Revenue line (Slate Grey) */}
-                        <path
-                          d="M 20 185 Q 90 170, 160 160 T 300 135 T 420 90 T 480 75"
+                        <polyline
+                          points={buildPoints('revenue', maxRev)}
                           fill="none"
-                          stroke="#94a3b8"
+                          stroke="#0F766E"
                           strokeWidth="2.5"
                           strokeLinecap="round"
+                          strokeLinejoin="round"
                         />
-                        {/* Users line (Black / Zinc-900) */}
-                        <path
-                          d="M 20 195 Q 90 185, 160 175 T 300 155 T 420 125 T 480 110"
+                        <polyline
+                          points={buildPoints('users', maxUsr)}
                           fill="none"
                           stroke="#18181b"
                           strokeWidth="2.5"
                           strokeLinecap="round"
+                          strokeLinejoin="round"
                         />
-                        {/* Orders line (Blue-600) */}
-                        <path
-                          d="M 20 205 Q 90 195, 160 190 T 300 175 T 420 155 T 480 140"
+                        <polyline
+                          points={buildPoints('orders', maxOrd)}
                           fill="none"
                           stroke="#5A4BDA"
                           strokeWidth="2.5"
                           strokeLinecap="round"
+                          strokeLinejoin="round"
                         />
 
-                        {/* Coordinate points */}
-                        <circle cx="480" cy="75" r="4" fill="#94a3b8" />
-                        <circle cx="480" cy="110" r="4" fill="#18181b" />
-                        <circle cx="480" cy="140" r="4" fill="#5A4BDA" />
+                        <circle cx={lastX} cy={Math.round(190 - ((lastPt.revenue || 0) / maxRev) * 145)} r="4" fill="#0F766E" />
+                        <circle cx={lastX} cy={Math.round(190 - ((lastPt.users || 0) / maxUsr) * 145)} r="4" fill="#18181b" />
+                        <circle cx={lastX} cy={Math.round(190 - ((lastPt.orders || 0) / maxOrd) * 145)} r="4" fill="#5A4BDA" />
                       </svg>
                     </div>
                   </div>
 
-                  {/* X-axis labels */}
+                  {/* Real X-axis Date Labels */}
                   <div className="flex justify-between text-[10px] text-slate-400 font-medium px-2 pt-2 border-t border-slate-100">
-                    <span>Jun 18</span>
-                    <span>Jun 19</span>
-                    <span>Jun 20</span>
-                    <span>Jun 21</span>
-                    <span>Jun 22</span>
-                    <span>Jun 23</span>
-                    <span>Jun 24</span>
-                    <span>Jun 25</span>
+                    {axisLabels.map((lbl, idx) => (
+                      <span key={idx}>{lbl}</span>
+                    ))}
                   </div>
                 </div>
+                  );
+                })()}
 
-                {/* Notes by Category Donut Chart (3 cols) */}
+                {/* Notes by Category Donut Chart (3 cols) — Live from SQLite */}
+                {(() => {
+                  const palette = ['#5A4BDA', '#0F766E', '#18181b', '#52525b', '#94a3b8', '#cbd5e1'];
+                  const rawCats = adminData?.stats?.categoryBreakdown || [];
+                  const cats = rawCats.length > 0 ? rawCats : [];
+                  const C = 238.76;
+                  let offset = 0;
+
+                  return (
                 <div className="lg:col-span-3 bg-white rounded-3xl border border-slate-200/80 p-5 shadow-2xs flex flex-col justify-between">
                   <div>
                     <h3 className="font-bold text-slate-900 text-sm mb-3">Notes by Category</h3>
                     
                     <div className="relative w-40 h-40 mx-auto my-2 flex items-center justify-center">
                       <svg viewBox="0 0 100 100" className="w-full h-full -rotate-90 transform">
-                        {/* UPSC 32% (Blue-600) */}
-                        <circle cx="50" cy="50" r="38" fill="none" stroke="#5A4BDA" strokeWidth="15" strokeDasharray="76.4 238.7" strokeDashoffset="0" />
-                        {/* State PCS 18% (Blue-400) */}
-                        <circle cx="50" cy="50" r="38" fill="none" stroke="#0F766E" strokeWidth="15" strokeDasharray="43 238.7" strokeDashoffset="-76.4" />
-                        {/* SSC 14% (Black / Zinc-900) */}
-                        <circle cx="50" cy="50" r="38" fill="none" stroke="#18181b" strokeWidth="15" strokeDasharray="33.4 238.7" strokeDashoffset="-119.4" />
-                        {/* Banking 10% (Zinc-600) */}
-                        <circle cx="50" cy="50" r="38" fill="none" stroke="#52525b" strokeWidth="15" strokeDasharray="23.8 238.7" strokeDashoffset="-152.8" />
-                        {/* Railway 8% (Slate-400) */}
-                        <circle cx="50" cy="50" r="38" fill="none" stroke="#94a3b8" strokeWidth="15" strokeDasharray="19.1 238.7" strokeDashoffset="-176.6" />
-                        {/* Others 18% (Slate-300) */}
-                        <circle cx="50" cy="50" r="38" fill="none" stroke="#cbd5e1" strokeWidth="15" strokeDasharray="43 238.7" strokeDashoffset="-195.7" />
+                        {cats.length === 0 ? (
+                          <circle cx="50" cy="50" r="38" fill="none" stroke="#e2e8f0" strokeWidth="15" />
+                        ) : (
+                          cats.map((c, idx) => {
+                            const dash = (c.percentage / 100) * C;
+                            const curOffset = -offset;
+                            offset += dash;
+                            return (
+                              <circle
+                                key={c.name}
+                                cx="50"
+                                cy="50"
+                                r="38"
+                                fill="none"
+                                stroke={palette[idx % palette.length]}
+                                strokeWidth="15"
+                                strokeDasharray={`${dash} ${C}`}
+                                strokeDashoffset={curOffset}
+                              />
+                            );
+                          })
+                        )}
                       </svg>
                       
                       <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
@@ -1567,34 +1601,22 @@ export default function AdminDashboardPage({ standalone = false }) {
                     </div>
                   </div>
 
-                  {/* Donut Legend */}
+                  {/* Live Donut Legend */}
                   <div className="grid grid-cols-2 gap-x-2 gap-y-1.5 text-[10px] text-slate-600 font-medium pt-3 border-t border-slate-100">
-                    <div className="flex items-center gap-1.5">
-                      <span className="w-2 h-2 rounded-full bg-[#5A4BDA]"></span>
-                      <span>UPSC 32%</span>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <span className="w-2 h-2 rounded-full bg-indigo-400"></span>
-                      <span>State PCS 18%</span>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <span className="w-2 h-2 rounded-full bg-zinc-900"></span>
-                      <span>SSC 14%</span>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <span className="w-2 h-2 rounded-full bg-zinc-600"></span>
-                      <span>Banking 10%</span>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <span className="w-2 h-2 rounded-full bg-slate-400"></span>
-                      <span>Railway 8%</span>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <span className="w-2 h-2 rounded-full bg-slate-300"></span>
-                      <span>Others 18%</span>
-                    </div>
+                    {cats.length === 0 ? (
+                      <div className="col-span-2 text-center text-slate-400">No notes published yet</div>
+                    ) : (
+                      cats.slice(0, 6).map((c, idx) => (
+                        <div key={c.name} className="flex items-center gap-1.5 truncate">
+                          <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: palette[idx % palette.length] }}></span>
+                          <span className="truncate">{c.name} {c.percentage}%</span>
+                        </div>
+                      ))
+                    )}
                   </div>
                 </div>
+                  );
+                })()}
 
                 {/* Recent Activities (4 cols) */}
                 <div className="lg:col-span-4 bg-white rounded-3xl border border-slate-200/80 p-5 shadow-2xs flex flex-col justify-between">

@@ -286,6 +286,16 @@ export default function ProfilePage() {
           </button>
 
           <button
+            onClick={() => setActiveTab('classes')}
+            className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-2xl text-xs font-bold transition ${
+              activeTab === 'classes' ? 'bg-[#5A4BDA] text-white shadow-xs' : 'text-zinc-600 hover:bg-zinc-50'
+            }`}
+          >
+            <Video className="w-4 h-4" />
+            <span>Online Classes</span>
+          </button>
+
+          <button
             onClick={() => setActiveTab('orders')}
             className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-2xl text-xs font-bold transition ${
               activeTab === 'orders' ? 'bg-[#5A4BDA] text-white shadow-xs' : 'text-zinc-600 hover:bg-zinc-50'
@@ -637,6 +647,104 @@ export default function ProfilePage() {
                         </p>
                       </div>
                       <span className="font-black text-sm text-zinc-950">₹{b.amount}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* ========================================================= */}
+          {/* TAB 3B: ONLINE CLASSES (DEDICATED SCHEDULE & LIVE JOIN) */}
+          {/* ========================================================= */}
+          {activeTab === 'classes' && (
+            <div className="bg-white rounded-3xl border border-zinc-200 p-6 shadow-2xs space-y-6 animate-in fade-in">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-3 border-b border-zinc-100">
+                <div>
+                  <h2 className="text-xl font-bold text-zinc-900">My Scheduled Online Classes</h2>
+                  <p className="text-xs text-zinc-500 mt-0.5">
+                    View your 1-on-1 mentorship schedule, join live Video &amp; Audio classrooms, or open Google Meet directly.
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => navigate('classes')}
+                    className="px-4 py-2 bg-[#5A4BDA] hover:bg-[#4938C7] text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-xs transition"
+                  >
+                    <Video className="w-3.5 h-3.5" />
+                    <span>Open Full Classroom Hub</span>
+                  </button>
+                  <button
+                    onClick={() => navigate('mentors')}
+                    className="px-3.5 py-2 border border-zinc-200 hover:bg-zinc-50 text-zinc-800 rounded-xl text-xs font-bold transition"
+                  >
+                    + Book Class
+                  </button>
+                </div>
+              </div>
+
+              {myBookings.length === 0 ? (
+                <div className="py-12 text-center space-y-3 bg-zinc-50 rounded-2xl border border-zinc-200">
+                  <Video className="w-10 h-10 text-zinc-300 mx-auto" />
+                  <h3 className="text-sm font-bold text-zinc-800">No Online Classes Scheduled Yet</h3>
+                  <p className="text-xs text-zinc-500 max-w-md mx-auto">
+                    Book a 1-on-1 live class with any verified JEE, NEET, UPSC, SSC, Banking, or Defense mentor to start learning.
+                  </p>
+                  <button
+                    onClick={() => navigate('mentors')}
+                    className="px-5 py-2.5 bg-[#5A4BDA] hover:bg-[#4938C7] text-white rounded-xl text-xs font-bold"
+                  >
+                    Find &amp; Schedule Mentor
+                  </button>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {myBookings.map(b => (
+                    <div key={b.id} className="p-5 rounded-2xl border border-zinc-200 hover:border-indigo-300 bg-zinc-50/50 flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition">
+                      <div className="space-y-1.5">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="bg-zinc-900 text-white text-[10px] font-bold px-2 py-0.5 rounded uppercase">
+                            {b.exam} • {b.subject}
+                          </span>
+                          <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full ${
+                            b.status === 'Live Now'
+                              ? 'bg-rose-50 text-rose-600 border border-rose-200 animate-pulse'
+                              : b.status === 'Completed'
+                                ? 'bg-teal-50 text-[#0F766E] border border-teal-200'
+                                : 'bg-indigo-50 text-[#4938C7] border border-indigo-200'
+                          }`}>
+                            {b.status}
+                          </span>
+                        </div>
+                        <h4 className="font-bold text-zinc-900 text-sm">1-on-1 Class with {b.mentor_name}</h4>
+                        <div className="flex flex-wrap items-center gap-3 text-xs text-zinc-600 font-medium">
+                          <span className="flex items-center gap-1"><Calendar className="w-3.5 h-3.5 text-[#5A4BDA]" /> {b.date}</span>
+                          <span>•</span>
+                          <span className="flex items-center gap-1"><Clock className="w-3.5 h-3.5 text-[#0F766E]" /> {b.time_slot}</span>
+                        </div>
+                        <p className="text-[11px] text-zinc-500">Topic: {b.topic_doubt}</p>
+                      </div>
+
+                      {b.status !== 'Cancelled' && (
+                        <div className="flex flex-wrap items-center gap-2 shrink-0">
+                          <button
+                            onClick={() => navigate('classes')}
+                            className="px-4 py-2 bg-[#5A4BDA] hover:bg-[#4938C7] text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-xs"
+                          >
+                            <Video className="w-3.5 h-3.5" />
+                            <span>Join Live Class</span>
+                          </button>
+                          <a
+                            href={b.meeting_link || 'https://meet.google.com/new'}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="px-3.5 py-2 bg-[#0F766E] hover:bg-teal-800 text-white rounded-xl text-xs font-bold flex items-center gap-1"
+                          >
+                            <ExternalLink className="w-3.5 h-3.5" />
+                            <span>Google Meet ↗</span>
+                          </a>
+                        </div>
+                      )}
                     </div>
                   ))}
                 </div>
