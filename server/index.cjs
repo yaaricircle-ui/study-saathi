@@ -493,27 +493,43 @@ app.put('/api/auth/profile', (req, res) => {
   });
 });
 
-// Wallet Operations (Add money or request withdrawal)
+// Wallet Operations (Gateway Top-Up or Payout Withdrawal Request)
 app.post('/api/auth/wallet', (req, res) => {
-  const { userId, amount, action } = req.body;
+  const { userId, amount, action, bankUpi, transactionId, paymentMethod } = req.body;
   const num = Number(amount);
   if (!userId || !num || num <= 0) return res.status(400).json({ error: 'Invalid wallet request' });
 
   const user = db.prepare('SELECT * FROM users WHERE id = ?').get(userId);
   if (!user) return res.status(404).json({ error: 'User not found' });
 
-  let newBalance = user.wallet_balance;
+  let newBalance = user.wallet_balance || 0;
   if (action === 'withdraw') {
-    if (user.wallet_balance < num) {
+    if (newBalance < num) {
       return res.status(400).json({ error: 'Insufficient wallet balance for withdrawal' });
     }
     newBalance -= num;
+    const payoutId = 'PAY-' + Date.now().toString().slice(-6);
+    db.prepare(`
+      INSERT INTO payouts (id, creator_name, creator_email, amount, status, bank_upi, created_at)
+      VALUES (?, ?, ?, ?, 'Pending', ?, date('now'))
+    `).run(payoutId, user.name, user.email, num, bankUpi || 'UPI Transfer');
   } else {
     newBalance += num;
+    const orderId = 'ORD-WLT-' + Date.now().toString().slice(-6);
+    db.prepare(`
+      INSERT INTO orders (id, buyer_id, buyer_name, buyer_email, note_id, note_title, amount, payment_method, status, date, created_at)
+      VALUES (?, ?, ?, ?, 'wallet', ?, ?, ?, 'Completed', date('now'), datetime('now'))
+    `).run(orderId, user.id, user.name, user.email, `Wallet Top-Up (${transactionId || 'Gateway'})`, num, paymentMethod || 'razorpay');
   }
 
   db.prepare('UPDATE users SET wallet_balance = ? WHERE id = ?').run(newBalance, userId);
-  res.json({ success: true, walletBalance: newBalance, message: `Wallet ${action === 'withdraw' ? 'withdrawal' : 'deposit'} of ₹${num} processed successfully!` });
+  res.json({
+    success: true,
+    walletBalance: newBalance,
+    message: action === 'withdraw'
+      ? `Payout request of ₹${num} submitted to Admin Finance Desk!`
+      : `₹${num} added via Payment Gateway successfully!`
+  });
 });
 
 // ==========================================
@@ -2229,6 +2245,22 @@ app.post('/api/mentors/book', (req, res) => {
     date, timeSlot, topicDoubt || 'Conceptual doubt and strategic roadmap', cost, meetingLink
   );
 
+  // Record real payment order for Mentor Class booking
+  const paymentMethod = req.body.paymentMethod || 'razorpay';
+  if (paymentMethod === 'wallet' && student.id && !String(student.id).startsWith('guest-')) {
+    const uRow = db.prepare('SELECT wallet_balance FROM users WHERE id = ?').get(student.id);
+    if (!uRow || (uRow.wallet_balance || 0) < cost) {
+      return res.status(400).json({ error: 'Insufficient wallet balance for this booking. Please use Razorpay, UPI, or Card.' });
+    }
+    db.prepare('UPDATE users SET wallet_balance = wallet_balance - ? WHERE id = ?').run(cost, student.id);
+  }
+
+  const classOrderId = 'ORD-CLS-' + Date.now().toString().slice(-6);
+  db.prepare(`
+    INSERT INTO orders (id, buyer_id, buyer_name, buyer_email, note_id, note_title, amount, payment_method, status, date, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'Completed', date('now'), datetime('now'))
+  `).run(classOrderId, student.id, student.name, student.email, mentor.id, `1-on-1 Class: ${mentor.name} (${subject || 'Mentorship'})`, cost, paymentMethod);
+
   // Update mentor session stats, wallet earnings (based on platform commission), and student purchases
   db.prepare('UPDATE mentors SET sessions_taken = sessions_taken + 1 WHERE id = ?').run(mentor.id);
   const commissionRate = getCommissionRate();
@@ -2349,6 +2381,65 @@ app.post('/api/mentors/bookings/:id/messages', (req, res) => {
       created_at: createdAt
     }
   });
+});
+
+// ==========================================
+// 10. REAL-TIME WEBRTC VIDEO/AUDIO & WHITEBOARD SIGNALING
+// ==========================================
+const rtcRooms = new Map();
+
+function getRtcRoom(roomId) {
+  if (!rtcRooms.has(roomId)) {
+    rtcRooms.set(roomId, {
+      offer: null,
+      answer: null,
+      mentorCandidates: [],
+      studentCandidates: [],
+      whiteboardDataUrl: null,
+      updatedAt: Date.now()
+    });
+  }
+  return rtcRooms.get(roomId);
+}
+
+app.get('/api/rtc/:roomId/signal', (req, res) => {
+  const room = getRtcRoom(req.params.roomId);
+  res.json({
+    offer: room.offer,
+    answer: room.answer,
+    mentorCandidates: room.mentorCandidates,
+    studentCandidates: room.studentCandidates,
+    whiteboardDataUrl: room.whiteboardDataUrl
+  });
+});
+
+app.post('/api/rtc/:roomId/signal', (req, res) => {
+  const room = getRtcRoom(req.params.roomId);
+  const { role, type, payload } = req.body; // role: 'mentor' | 'student'
+
+  if (type === 'reset') {
+    room.offer = null;
+    room.answer = null;
+    room.mentorCandidates = [];
+    room.studentCandidates = [];
+  } else if (type === 'offer') {
+    room.offer = payload;
+    room.answer = null;
+    room.mentorCandidates = [];
+    room.studentCandidates = [];
+  } else if (type === 'answer') {
+    room.answer = payload;
+  } else if (type === 'candidate' && payload) {
+    if (role === 'mentor') {
+      room.mentorCandidates.push(payload);
+    } else {
+      room.studentCandidates.push(payload);
+    }
+  } else if (type === 'whiteboard') {
+    room.whiteboardDataUrl = payload || null;
+  }
+  room.updatedAt = Date.now();
+  res.json({ success: true });
 });
 
 // Serve static compiled frontends for production hosting (Student at / and Admin at /admin)

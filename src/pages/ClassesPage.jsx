@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useApp } from '../context/AppContext';
+import { createClassroomRtc } from '../services/rtcClassroom';
 import {
   Video,
   VideoOff,
@@ -35,13 +36,19 @@ export default function ClassesPage() {
   const [chatMessages, setChatMessages] = useState([]);
   const [chatInput, setChatInput] = useState('');
 
-  // Real WebRTC Media Stream State
+  // Real WebRTC Media Stream State (2-way Video/Audio + Whiteboard Sync)
   const localVideoRef = useRef(null);
+  const remoteVideoRef = useRef(null);
   const screenVideoRef = useRef(null);
+  const rtcRef = useRef(null);
   const [mediaStream, setMediaStream] = useState(null);
+  const [remoteStream, setRemoteStream] = useState(null);
   const [screenStream, setScreenStream] = useState(null);
   const [camOn, setCamOn] = useState(false);
   const [micOn, setMicOn] = useState(false);
+  const [rtcState, setRtcState] = useState('connecting');
+  const [boardSnapshot, setBoardSnapshot] = useState(null);
+  const [stageMode, setStageMode] = useState('video'); // 'video' | 'board'
 
   const fetchClasses = async () => {
     if (!user) {
@@ -69,6 +76,10 @@ export default function ClassesPage() {
 
   // Stop local media tracks safely when leaving room
   const stopAllMedia = () => {
+    if (rtcRef.current) {
+      rtcRef.current.close();
+      rtcRef.current = null;
+    }
     if (mediaStream) {
       mediaStream.getTracks().forEach(t => t.stop());
       setMediaStream(null);
@@ -77,6 +88,8 @@ export default function ClassesPage() {
       screenStream.getTracks().forEach(t => t.stop());
       setScreenStream(null);
     }
+    setRemoteStream(null);
+    setBoardSnapshot(null);
     setCamOn(false);
     setMicOn(false);
   };
@@ -87,29 +100,72 @@ export default function ClassesPage() {
       return;
     }
     let mounted = true;
-    const loadMsgs = async () => {
+
+    const setupRoom = async () => {
+      let stream = mediaStream;
+      if (!stream) {
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+          if (mounted) {
+            setMediaStream(stream);
+            setCamOn(true);
+            setMicOn(true);
+          }
+        } catch (e) {
+          stream = null;
+        }
+      }
+      if (!mounted) return;
+      rtcRef.current = createClassroomRtc({
+        roomId: activeRoom.id,
+        role: 'student',
+        localStream: stream,
+        onRemoteStream: (rs) => { if (mounted) setRemoteStream(rs); },
+        onConnectionState: (st) => { if (mounted) setRtcState(st); }
+      });
+    };
+    setupRoom();
+
+    const loadMsgsAndBoard = async () => {
       try {
-        const res = await fetch(`/api/mentors/bookings/${activeRoom.id}/messages`);
-        if (res.ok && mounted) {
-          const data = await res.json();
+        const [mRes, bRes] = await Promise.all([
+          fetch(`/api/mentors/bookings/${activeRoom.id}/messages`),
+          fetch(`/api/rtc/${activeRoom.id}/signal`)
+        ]);
+        if (mRes.ok && mounted) {
+          const data = await mRes.json();
           setChatMessages(data.messages || []);
+        }
+        if (bRes.ok && mounted) {
+          const sig = await bRes.json();
+          if (sig.whiteboardDataUrl) setBoardSnapshot(sig.whiteboardDataUrl);
         }
       } catch (e) {}
     };
-    loadMsgs();
-    const timer = setInterval(loadMsgs, 4000);
+    loadMsgsAndBoard();
+    const timer = setInterval(loadMsgsAndBoard, 3000);
     return () => {
       mounted = false;
       clearInterval(timer);
+      if (rtcRef.current) {
+        rtcRef.current.close();
+        rtcRef.current = null;
+      }
     };
   }, [activeRoom?.id]);
 
-  // Attach stream to <video> whenever it changes
+  // Attach streams to <video> whenever they change
   useEffect(() => {
     if (localVideoRef.current && mediaStream) {
       localVideoRef.current.srcObject = mediaStream;
     }
   }, [mediaStream, camOn]);
+
+  useEffect(() => {
+    if (remoteVideoRef.current && remoteStream) {
+      remoteVideoRef.current.srcObject = remoteStream;
+    }
+  }, [remoteStream, stageMode]);
 
   useEffect(() => {
     if (screenVideoRef.current && screenStream) {
@@ -515,9 +571,31 @@ export default function ClassesPage() {
             <div className="flex-1 grid grid-cols-1 md:grid-cols-12 overflow-hidden">
               {/* Video & Controls (8 cols) */}
               <div className="md:col-span-8 bg-zinc-900 p-4 flex flex-col justify-between border-b md:border-b-0 md:border-r border-zinc-800">
+                {/* View Toggle: Mentor Live Video vs Mentor Live Whiteboard */}
+                <div className="flex items-center justify-between mb-2">
+                  <div className="flex gap-1.5 text-[11px]">
+                    <button
+                      onClick={() => setStageMode('video')}
+                      className={`px-3 py-1 rounded-lg font-bold transition ${stageMode === 'video' ? 'bg-[#5A4BDA] text-white' : 'bg-zinc-800 text-zinc-300'}`}
+                    >
+                      Live Video Call ({rtcState})
+                    </button>
+                    <button
+                      onClick={() => setStageMode('board')}
+                      className={`px-3 py-1 rounded-lg font-bold transition ${stageMode === 'board' ? 'bg-[#5A4BDA] text-white' : 'bg-zinc-800 text-zinc-300'}`}
+                    >
+                      Mentor Whiteboard {boardSnapshot ? '• Live' : ''}
+                    </button>
+                  </div>
+                </div>
+
                 <div className="flex-1 bg-black rounded-2xl border border-zinc-800 overflow-hidden relative flex items-center justify-center">
-                  {screenStream ? (
+                  {stageMode === 'board' && boardSnapshot ? (
+                    <img src={boardSnapshot} alt="Mentor Whiteboard" className="w-full h-full object-contain bg-zinc-950" />
+                  ) : screenStream ? (
                     <video ref={screenVideoRef} autoPlay playsInline className="w-full h-full object-contain" />
+                  ) : remoteStream ? (
+                    <video ref={remoteVideoRef} autoPlay playsInline className="w-full h-full object-cover" />
                   ) : camOn && mediaStream ? (
                     <video ref={localVideoRef} autoPlay muted playsInline className="w-full h-full object-cover" />
                   ) : (
@@ -525,9 +603,9 @@ export default function ClassesPage() {
                       <div className="w-16 h-16 rounded-full bg-zinc-800 text-indigo-400 flex items-center justify-center mx-auto">
                         <Video className="w-8 h-8" />
                       </div>
-                      <h4 className="text-white font-bold text-sm">Camera &amp; Microphone Ready</h4>
+                      <h4 className="text-white font-bold text-sm">Connected to {activeRoom.mentor_name}&apos;s Classroom</h4>
                       <p className="text-xs text-zinc-400 max-w-sm">
-                        Turn on your browser Camera &amp; Mic below, or click <strong>Open Google Meet ↗</strong> above to connect directly with {activeRoom.mentor_name}.
+                        Enable your Camera &amp; Mic below to talk live with {activeRoom.mentor_name}, or click <strong>Open Google Meet ↗</strong> above.
                       </p>
                       <button
                         onClick={() => handleToggleCameraMic(true, true)}
@@ -537,8 +615,19 @@ export default function ClassesPage() {
                       </button>
                     </div>
                   )}
+
+                  {/* Student Self PiP View when Remote Mentor Stream is Main */}
+                  {(remoteStream || (stageMode === 'board' && boardSnapshot)) && camOn && mediaStream && (
+                    <div className="absolute bottom-3 right-3 w-36 h-24 rounded-xl overflow-hidden border-2 border-zinc-700 shadow-xl bg-zinc-900">
+                      <video ref={localVideoRef} autoPlay muted playsInline className="w-full h-full object-cover" />
+                      <span className="absolute bottom-1 left-1 text-[9px] bg-black/80 text-white px-1.5 py-0.5 rounded font-bold">
+                        You
+                      </span>
+                    </div>
+                  )}
+
                   <span className="absolute bottom-3 left-3 bg-black/75 text-white text-[11px] font-bold px-2.5 py-1 rounded-lg">
-                    You ({user?.name || 'Student'}) {micOn ? '• Mic On' : '• Mic Muted'}
+                    {remoteStream ? `Mentor: ${activeRoom.mentor_name} (Live)` : `You (${user?.name || 'Student'})`} {micOn ? '• Mic On' : '• Mic Muted'}
                   </span>
                 </div>
 

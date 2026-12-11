@@ -31,15 +31,25 @@ import {
 } from 'lucide-react';
 
 export default function HomePage() {
-  const { navigate, addToCart, showToast } = useApp();
+  const { navigate, addToCart, showToast, user } = useApp();
   const [searchTerm, setSearchTerm] = useState('');
   const [resourceTab, setResourceTab] = useState('mostViewed'); // 'mostViewed' | 'topRated' | 'latest'
   const [selectedExamTab, setSelectedExamTab] = useState('All');
   const [resources, setResources] = useState([]);
   const [mentors, setMentors] = useState([]);
+  const [myClasses, setMyClasses] = useState([]);
   const [announcements, setAnnouncements] = useState([]);
   const [platformStats, setPlatformStats] = useState({ totalUsers: 0, totalMentors: 0, totalNotes: 0, totalStudyMaterials: 0 });
   const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (!user) { setMyClasses([]); return; }
+    const q = user.id ? `studentId=${encodeURIComponent(user.id)}` : `email=${encodeURIComponent(user.email)}`;
+    fetch(`/api/mentors/bookings?${q}`)
+      .then(r => r.json())
+      .then(d => setMyClasses((d.bookings || []).filter(b => b.status !== 'Completed' && b.status !== 'Cancelled')))
+      .catch(() => {});
+  }, [user]);
   const [wishlist, setWishlist] = useState(() => {
     try {
       const saved = localStorage.getItem('studysaathi_wishlist');
@@ -343,6 +353,58 @@ export default function HomePage() {
           </div>
         </div>
       </section>
+
+      {/* SCHEDULED ONLINE CLASSES SECTION (Live for Signed-In Students) */}
+      {myClasses.length > 0 && (
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-4">
+          <div className="bg-white rounded-3xl border border-indigo-200 p-5 sm:p-6 shadow-xs space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <div className="text-[11px] font-black uppercase tracking-wider text-[#5A4BDA]">Scheduled Online Classes</div>
+                <h2 className="text-lg font-black text-[#1B2124]">Your Upcoming 1-on-1 Live Mentorship</h2>
+              </div>
+              <button
+                onClick={() => navigate('classes')}
+                className="text-xs font-bold text-[#5A4BDA] hover:text-[#4938C7] flex items-center gap-1"
+              >
+                <span>Open Full Class Schedule</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {myClasses.slice(0, 2).map(cls => (
+                <div key={cls.id} className="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2">
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-[#5A4BDA] text-white">{cls.exam}</span>
+                      <span className="text-[11px] font-bold text-[#0F766E]">{cls.status}</span>
+                    </div>
+                    <div className="text-sm font-extrabold text-[#1B2124]">{cls.subject} with {cls.mentor_name}</div>
+                    <div className="text-xs text-slate-500 font-medium">{cls.date} • {cls.time_slot}</div>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      onClick={() => navigate('classes')}
+                      className="px-3.5 py-2 bg-[#5A4BDA] hover:bg-[#4938C7] text-white rounded-xl text-xs font-bold flex items-center gap-1"
+                    >
+                      <Video className="w-3.5 h-3.5" />
+                      <span>Join Class</span>
+                    </button>
+                    <a
+                      href={cls.meeting_link || 'https://meet.google.com/new'}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-3 py-2 bg-[#0F766E] hover:bg-teal-800 text-white rounded-xl text-xs font-bold"
+                    >
+                      Meet ↗
+                    </a>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* MULTI-EXAM EXAMINATION CARDS */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">

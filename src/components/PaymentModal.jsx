@@ -96,6 +96,84 @@ export default function PaymentModal() {
     setIsProcessing(true);
 
     try {
+      // 1. Mentor Class Booking Payment
+      if (paymentItem.type === 'mentor_booking' && paymentItem.bookingData) {
+        const res = await fetch('/api/mentors/book', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            ...paymentItem.bookingData,
+            studentName: effectiveName || effectiveEmail.split('@')[0],
+            studentEmail: effectiveEmail,
+            paymentMethod: paymentMethod.toUpperCase() + (paymentMethod === 'upi' && upiId ? ` (${upiId.trim()})` : '')
+          })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+          setIsProcessing(false);
+          showToast(data.error || 'Class payment failed', 'error');
+          return;
+        }
+        setIsProcessing(false);
+        setIsSuccess(true);
+        setCompletedOrder({
+          id: data.booking?.id || ('MB-' + Date.now()),
+          userName: effectiveName || effectiveEmail.split('@')[0],
+          userEmail: effectiveEmail,
+          resourceTitle: paymentItem.title,
+          amount: paymentItem.amount,
+          status: 'Confirmed',
+          date: paymentItem.bookingData.date,
+          type: 'mentor_booking'
+        });
+        triggerConfetti();
+        if (user) {
+          setUser(prev => ({ ...prev, totalPurchases: (prev.totalPurchases || 0) + 1 }));
+        }
+        if (refreshNotifications) refreshNotifications();
+        return;
+      }
+
+      // 2. Wallet Top-Up Payment
+      if (paymentItem.type === 'wallet_topup') {
+        const res = await fetch('/api/auth/wallet', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            userId: user?.id,
+            amount: paymentItem.amount,
+            action: 'topup',
+            paymentMethod: paymentMethod.toUpperCase(),
+            transactionId: 'PAY-' + Date.now().toString().slice(-6)
+          })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+          setIsProcessing(false);
+          showToast(data.error || 'Wallet top-up failed', 'error');
+          return;
+        }
+        setIsProcessing(false);
+        setIsSuccess(true);
+        setCompletedOrder({
+          id: 'WLT-' + Date.now().toString().slice(-6),
+          userName: effectiveName || effectiveEmail.split('@')[0],
+          userEmail: effectiveEmail,
+          resourceTitle: `Wallet Top-Up (₹${paymentItem.amount})`,
+          amount: paymentItem.amount,
+          status: 'Completed',
+          date: new Date().toISOString().split('T')[0],
+          type: 'wallet_topup'
+        });
+        triggerConfetti();
+        if (user) {
+          setUser(prev => ({ ...prev, walletBalance: data.walletBalance }));
+        }
+        if (refreshNotifications) refreshNotifications();
+        return;
+      }
+
+      // 3. Notes / Cart Purchase Order
       const response = await fetch('/api/orders', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -225,13 +303,18 @@ export default function PaymentModal() {
             <div className="flex flex-col sm:flex-row gap-3">
               <button
                 onClick={() => {
+                  const target = completedOrder?.type === 'mentor_booking' ? 'classes' : 'profile';
                   handleClose();
-                  navigate('profile');
-                  showToast('Access your purchased notes in My Profile');
+                  navigate(target);
+                  showToast(
+                    completedOrder?.type === 'mentor_booking'
+                      ? 'Your 1-on-1 class is scheduled! Join anytime from Classes.'
+                      : 'Access your purchased notes in My Profile'
+                  );
                 }}
                 className="flex-1 bg-[#5A4BDA] hover:bg-[#4938C7] text-white font-bold py-3 px-4 rounded-xl text-sm transition shadow-md shadow-[#5A4BDA]/30"
               >
-                Go to My Library
+                {completedOrder?.type === 'mentor_booking' ? 'View Scheduled Classes' : 'Go to My Library'}
               </button>
               <button
                 onClick={handleDownloadReceipt}

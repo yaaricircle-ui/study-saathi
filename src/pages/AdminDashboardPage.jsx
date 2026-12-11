@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
+import logoImg from '../assets/logo.png';
 import { 
   BookOpen, 
   Search, 
@@ -1077,18 +1078,14 @@ export default function AdminDashboardPage({ standalone = false }) {
           className="flex items-center gap-2.5 cursor-pointer group shrink-0"
           title="Open Student Portal Website"
         >
-          <div className="w-8 h-8 rounded-xl bg-black border border-zinc-800 flex items-center justify-center text-white shadow-xs">
-            <BookOpen className="w-4 h-4 text-[#5A4BDA] stroke-[2.2]" />
-          </div>
-          <div>
-            <div className="flex items-baseline">
-              <span className="text-base font-bold text-slate-900">Study</span>
-              <span className="text-base font-bold text-[#5A4BDA]">Saathi</span>
-            </div>
-            <div className="text-[8px] font-bold text-slate-400 tracking-wider uppercase -mt-1">
-              Admin Portal
-            </div>
-          </div>
+          <img
+            src={logoImg}
+            alt="StudySaathi"
+            className="h-9 w-auto object-contain"
+          />
+          <span className="text-[10px] font-bold text-slate-500 tracking-wider uppercase border-l border-slate-200 pl-2.5">
+            Admin Portal
+          </span>
         </a>
 
         {/* Global Multi-Table Search Bar with Live Results Dropdown */}

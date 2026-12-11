@@ -48,7 +48,7 @@ const SUBJECT_FILTERS = [
 ];
 
 export default function MentorsPage() {
-  const { navigate, goBack, user, showToast, triggerConfetti } = useApp();
+  const { navigate, goBack, user, showToast, openPaymentModal } = useApp();
   const [mentors, setMentors] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedExam, setSelectedExam] = useState('All Exams');
@@ -110,44 +110,31 @@ export default function MentorsPage() {
     setBookingModalOpen(true);
   };
 
-  const handleConfirmBooking = async (e) => {
+  const handleConfirmBooking = (e) => {
     e.preventDefault();
     if (!bookingDate || !bookingTime) {
       showToast('Please select date and time slot', 'error');
       return;
     }
 
-    setBookingSubmitting(true);
-    try {
-      const res = await fetch('/api/mentors/book', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          mentorId: selectedMentor.id,
-          studentId: user.id,
-          exam: selectedExam !== 'All Exams' ? selectedExam : selectedMentor.exams_taught.split(',')[0].trim(),
-          subject: bookingSubject,
-          date: bookingDate,
-          timeSlot: bookingTime,
-          topicDoubt: topicDoubt.trim() || 'Conceptual revision and exam strategy roadmap',
-          amount: selectedMentor.hourly_rate
-        })
-      });
-
-      const data = await res.json();
-      if (data.success) {
-        setBookingSuccess(data);
-        triggerConfetti();
-        showToast(data.message);
-      } else {
-        showToast(data.error || 'Booking failed', 'error');
+    const examName = selectedExam !== 'All Exams' ? selectedExam : selectedMentor.exams_taught.split(',')[0].trim();
+    setBookingModalOpen(false);
+    openPaymentModal({
+      type: 'mentor_booking',
+      id: selectedMentor.id,
+      title: `1-on-1 Class with ${selectedMentor.name} (${bookingSubject})`,
+      amount: selectedMentor.hourly_rate,
+      bookingData: {
+        mentorId: selectedMentor.id,
+        studentId: user.id,
+        exam: examName,
+        subject: bookingSubject,
+        date: bookingDate,
+        timeSlot: bookingTime,
+        topicDoubt: topicDoubt.trim() || 'Conceptual revision and exam strategy roadmap',
+        amount: selectedMentor.hourly_rate
       }
-    } catch (err) {
-      console.error(err);
-      showToast('Error booking mentor session', 'error');
-    } finally {
-      setBookingSubmitting(false);
-    }
+    });
   };
 
   return (

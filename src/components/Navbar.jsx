@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useApp } from '../context/AppContext';
+import logoImg from '../assets/logo.png';
 import { 
   BookOpen, 
   Search, 
@@ -130,23 +131,16 @@ export default function Navbar() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-18 gap-4">
           
-          {/* Logo with Crisp Charcoal + Indigo EdTech Branding */}
+          {/* Brand Logo */}
           <div 
             onClick={() => navigate('home')}
-            className="flex items-center gap-3 cursor-pointer group shrink-0"
+            className="flex items-center cursor-pointer group shrink-0"
           >
-            <div className="w-10 h-10 rounded-xl bg-[#1B2124] flex items-center justify-center text-white shadow-sm group-hover:bg-[#5A4BDA] transition">
-              <BookOpen className="w-5 h-5 text-white stroke-[2.2]" />
-            </div>
-            <div>
-              <div className="flex items-baseline">
-                <span className="text-xl font-black tracking-tight text-[#1B2124]">Study</span>
-                <span className="text-xl font-black tracking-tight text-[#5A4BDA] transition">Saathi</span>
-              </div>
-              <div className="text-[9px] font-bold text-slate-400 tracking-widest uppercase -mt-1">
-                Academic Network
-              </div>
-            </div>
+            <img
+              src={logoImg}
+              alt="StudySaathi"
+              className="h-10 sm:h-11 w-auto object-contain transition-transform duration-200 group-hover:scale-[1.02]"
+            />
           </div>
 
           {/* Navigation Links */}

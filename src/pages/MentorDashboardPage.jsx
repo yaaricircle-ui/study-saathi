@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
+import { createClassroomRtc } from '../services/rtcClassroom';
 import { 
   Award, 
   Calendar, 
@@ -26,7 +27,7 @@ import {
   Monitor
 } from 'lucide-react';
 
-function InteractiveWhiteboard({ topic }) {
+function InteractiveWhiteboard({ topic, roomId }) {
   const canvasRef = React.useRef(null);
   const [isDrawing, setIsDrawing] = React.useState(false);
   const [color, setColor] = React.useState('#5A4BDA'); // Indigo Pen default
@@ -111,6 +112,16 @@ function InteractiveWhiteboard({ topic }) {
 
   const stopDrawing = () => {
     setIsDrawing(false);
+    if (roomId && canvasRef.current) {
+      try {
+        const dataUrl = canvasRef.current.toDataURL('image/png');
+        fetch(`/api/rtc/${encodeURIComponent(roomId)}/signal`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ role: 'mentor', type: 'whiteboard', payload: dataUrl })
+        }).catch(() => {});
+      } catch (e) {}
+    }
   };
 
   const clearCanvas = () => {
@@ -226,15 +237,22 @@ export default function MentorDashboardPage() {
   const [inputMessage, setInputMessage] = useState('');
   const [meetLinkMap, setMeetLinkMap] = useState({});
 
-  // Real Browser Camera, Mic & Screen Share state
+  // Real Browser Camera, Mic & Screen Share state (2-way WebRTC)
   const localVideoRef = React.useRef(null);
+  const remoteVideoRef = React.useRef(null);
   const screenVideoRef = React.useRef(null);
+  const rtcRef = React.useRef(null);
   const [mediaStream, setMediaStream] = useState(null);
+  const [remoteStream, setRemoteStream] = useState(null);
   const [screenStream, setScreenStream] = useState(null);
   const [camOn, setCamOn] = useState(false);
   const [micOn, setMicOn] = useState(false);
 
   const stopMentorMedia = () => {
+    if (rtcRef.current) {
+      rtcRef.current.close();
+      rtcRef.current = null;
+    }
     if (mediaStream) {
       mediaStream.getTracks().forEach(t => t.stop());
       setMediaStream(null);
@@ -243,6 +261,7 @@ export default function MentorDashboardPage() {
       screenStream.getTracks().forEach(t => t.stop());
       setScreenStream(null);
     }
+    setRemoteStream(null);
     setCamOn(false);
     setMicOn(false);
   };
@@ -252,6 +271,12 @@ export default function MentorDashboardPage() {
       localVideoRef.current.srcObject = mediaStream;
     }
   }, [mediaStream, camOn]);
+
+  useEffect(() => {
+    if (remoteVideoRef.current && remoteStream) {
+      remoteVideoRef.current.srcObject = remoteStream;
+    }
+  }, [remoteStream]);
 
   useEffect(() => {
     if (screenVideoRef.current && screenStream) {
@@ -321,11 +346,51 @@ export default function MentorDashboardPage() {
   }, [user?.email]);
 
   useEffect(() => {
+    let mounted = true;
     if (liveClassSession?.id) {
       fetch(`/api/mentors/bookings/${liveClassSession.id}/messages`)
         .then(r => r.json())
-        .then(d => setChatMessages(d.messages || []))
+        .then(d => { if (mounted) setChatMessages(d.messages || []); })
         .catch(console.error);
+
+      const startMentorRtc = async () => {
+        let stream = mediaStream;
+        if (!stream) {
+          try {
+            stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+            if (mounted) {
+              setMediaStream(stream);
+              setCamOn(true);
+              setMicOn(true);
+            }
+          } catch (e) {
+            stream = null;
+          }
+        }
+        if (!mounted) return;
+        rtcRef.current = createClassroomRtc({
+          roomId: liveClassSession.id,
+          role: 'mentor',
+          localStream: stream,
+          onRemoteStream: (rs) => { if (mounted) setRemoteStream(rs); }
+        });
+      };
+      startMentorRtc();
+
+      const msgPoll = setInterval(() => {
+        fetch(`/api/mentors/bookings/${liveClassSession.id}/messages`)
+          .then(r => r.json())
+          .then(d => { if (mounted) setChatMessages(d.messages || []); })
+          .catch(() => {});
+      }, 3000);
+      return () => {
+        mounted = false;
+        clearInterval(msgPoll);
+        if (rtcRef.current) {
+          rtcRef.current.close();
+          rtcRef.current = null;
+        }
+      };
     } else {
       setChatMessages([]);
       stopMentorMedia();
@@ -698,7 +763,7 @@ export default function MentorDashboardPage() {
                     {screenStream ? (
                       <video ref={screenVideoRef} autoPlay playsInline className="w-full h-full object-contain rounded-xl bg-black" />
                     ) : (
-                      <InteractiveWhiteboard topic={liveClassSession.topic_doubt} />
+                      <InteractiveWhiteboard topic={liveClassSession.topic_doubt} roomId={liveClassSession.id} />
                     )}
                   </div>
 
@@ -721,13 +786,17 @@ export default function MentorDashboardPage() {
                       </div>
 
                       <div className="relative w-36 h-24 rounded-xl bg-zinc-900 border border-zinc-800 overflow-hidden shadow-md">
-                        <img
-                          src={`https://api.dicebear.com/7.x/avataaars/svg?seed=${liveClassSession.student_name}`}
-                          alt="Student"
-                          className="w-full h-full object-cover"
-                        />
+                        {remoteStream ? (
+                          <video ref={remoteVideoRef} autoPlay playsInline className="w-full h-full object-cover" />
+                        ) : (
+                          <img
+                            src={`https://api.dicebear.com/7.x/avataaars/svg?seed=${liveClassSession.student_name}`}
+                            alt="Student"
+                            className="w-full h-full object-cover"
+                          />
+                        )}
                         <span className="absolute bottom-1 left-1.5 text-[9px] bg-black/80 text-white px-1.5 py-0.5 rounded font-bold">
-                          {liveClassSession.student_name}
+                          {liveClassSession.student_name} {remoteStream ? '• Live' : ''}
                         </span>
                       </div>
                     </div>

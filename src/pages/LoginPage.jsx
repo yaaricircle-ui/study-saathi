@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
+import logoImg from '../assets/logo.png';
 import { 
-  BookOpen, 
   Mail, 
   Lock, 
   Eye, 
@@ -240,18 +240,13 @@ export default function LoginPage() {
             <div className="flex items-center justify-between mb-8">
               <div 
                 onClick={() => navigate('home')}
-                className="flex items-center gap-2.5 cursor-pointer group"
+                className="inline-flex items-center bg-white rounded-xl px-3 py-1.5 shadow-sm cursor-pointer"
               >
-                <div className="w-9 h-9 rounded-xl bg-zinc-900 border border-zinc-700 flex items-center justify-center text-white shadow-sm">
-                  <BookOpen className="w-5 h-5 text-white" />
-                </div>
-                <div>
-                  <span className="text-xl font-black tracking-tight text-white">Study</span>
-                  <span className="text-xl font-black tracking-tight text-zinc-400">Saathi</span>
-                  <div className="text-[9px] font-bold text-zinc-400 tracking-widest uppercase -mt-1">
-                    Multi-Exam Platform
-                  </div>
-                </div>
+                <img
+                  src={logoImg}
+                  alt="StudySaathi"
+                  className="h-9 w-auto object-contain"
+                />
               </div>
 
               <button 

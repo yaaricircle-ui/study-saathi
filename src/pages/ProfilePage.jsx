@@ -34,7 +34,7 @@ import {
 } from 'lucide-react';
 
 export default function ProfilePage() {
-  const { user, setUser, authToken, setAuthSession, navigate, showToast } = useApp();
+  const { user, setUser, authToken, setAuthSession, navigate, showToast, openPaymentModal } = useApp();
 
   const [activeTab, setActiveTab] = useState('profile'); // 'dashboard' | 'my-notes' | 'orders' | 'sales' | 'wallet' | 'profile' | 'settings'
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
@@ -207,44 +207,18 @@ export default function ProfilePage() {
     setIsEditModalOpen(false);
   };
 
-  const handleAddWalletMoney = async (e) => {
+  const handleAddWalletMoney = (e) => {
     e.preventDefault();
     const val = Number(walletAmount) || 0;
     if (val <= 0) return;
 
-    try {
-      const res = await fetch('/api/auth/wallet', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          userId: user?.id,
-          amount: val,
-          action: 'deposit'
-        })
-      });
-      const data = await res.json();
-      if (data.success) {
-        setUser(prev => ({
-          ...prev,
-          walletBalance: data.walletBalance
-        }));
-        showToast(data.message || `Added ₹${val} to your StudySaathi wallet!`);
-      } else {
-        setUser(prev => ({
-          ...prev,
-          walletBalance: (prev.walletBalance || 0) + val
-        }));
-        showToast(`Added ₹${val} to your StudySaathi wallet!`);
-      }
-    } catch (e) {
-      setUser(prev => ({
-        ...prev,
-        walletBalance: (prev.walletBalance || 0) + val
-      }));
-      showToast(`Added ₹${val} to your wallet!`);
-    }
-
     setIsWalletModalOpen(false);
+    openPaymentModal({
+      type: 'wallet_topup',
+      id: 'wallet',
+      title: `StudySaathi Wallet Top-Up (₹${val})`,
+      amount: val
+    });
   };
 
   const handleWithdrawMoney = async (e) => {
@@ -263,7 +237,8 @@ export default function ProfilePage() {
         body: JSON.stringify({
           userId: user?.id,
           amount: val,
-          action: 'withdraw'
+          action: 'withdraw',
+          bankUpi: withdrawUpi
         })
       });
       const data = await res.json();
@@ -672,12 +647,18 @@ export default function ProfilePage() {
           {/* ========================================================= */}
           {/* TAB 4: SALES & REVENUE */}
           {/* ========================================================= */}
-          {activeTab === 'sales' && (
+          {activeTab === 'sales' && (() => {
+            const totalUnits = myNotes.reduce((sum, n) => sum + (n.downloads || 0), 0);
+            const grossSales = myNotes.reduce((sum, n) => sum + ((n.downloads || 0) * (n.price || 0)), 0);
+            const platformCommission = Math.round(grossSales * 0.10);
+            const netCreatorEarnings = grossSales - platformCommission;
+
+            return (
             <div className="bg-white rounded-3xl border border-zinc-200 p-6 shadow-2xs space-y-6 animate-in fade-in">
               <div className="flex items-center justify-between pb-3 border-b border-zinc-100">
                 <div>
-                  <h2 className="text-xl font-bold text-zinc-900">Creator Sales & Royalties Studio</h2>
-                  <p className="text-xs text-zinc-500 mt-0.5">Track note downloads, earnings, and platform commission.</p>
+                  <h2 className="text-xl font-bold text-zinc-900">Creator Sales &amp; Royalties Studio</h2>
+                  <p className="text-xs text-zinc-500 mt-0.5">Live note downloads, earnings, and 10% platform commission from SQLite.</p>
                 </div>
                 <button
                   onClick={() => setIsWithdrawModalOpen(true)}
@@ -691,44 +672,46 @@ export default function ProfilePage() {
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div className="p-4 rounded-2xl bg-zinc-50 border border-zinc-200">
                   <span className="text-[10px] uppercase font-bold text-zinc-400">Gross Sales</span>
-                  <div className="text-2xl font-black text-zinc-900 mt-1">₹ 4,820</div>
-                  <span className="text-[10px] text-zinc-600 font-semibold mt-0.5 block">24 Total Units Sold</span>
+                  <div className="text-2xl font-black text-zinc-900 mt-1">₹ {grossSales.toLocaleString('en-IN')}</div>
+                  <span className="text-[10px] text-zinc-600 font-semibold mt-0.5 block">{totalUnits} Total Units Sold</span>
                 </div>
 
                 <div className="p-4 rounded-2xl bg-zinc-50 border border-zinc-200">
                   <span className="text-[10px] uppercase font-bold text-zinc-400">Platform Commission (10%)</span>
-                  <div className="text-2xl font-black text-zinc-900 mt-1">₹ 482</div>
+                  <div className="text-2xl font-black text-zinc-900 mt-1">₹ {platformCommission.toLocaleString('en-IN')}</div>
                   <span className="text-[10px] text-zinc-500 font-semibold mt-0.5 block">Automated fee deduction</span>
                 </div>
 
                 <div className="p-4 rounded-2xl bg-zinc-50 border border-zinc-200">
                   <span className="text-[10px] uppercase font-bold text-zinc-400">Net Creator Earnings</span>
-                  <div className="text-2xl font-black text-[#5A4BDA] mt-1">₹ 4,338</div>
-                  <span className="text-[10px] text-zinc-600 font-semibold mt-0.5 block">Ready for withdrawal</span>
+                  <div className="text-2xl font-black text-[#5A4BDA] mt-1">₹ {netCreatorEarnings.toLocaleString('en-IN')}</div>
+                  <span className="text-[10px] text-zinc-600 font-semibold mt-0.5 block">90% creator share</span>
                 </div>
               </div>
 
               <div className="p-4 rounded-2xl border border-zinc-200 space-y-3">
-                <h4 className="text-xs font-bold text-zinc-900 uppercase tracking-wider">Top Performing Resources</h4>
-                <div className="divide-y divide-zinc-100 text-xs">
-                  <div className="py-2.5 flex items-center justify-between">
-                    <div>
-                      <span className="font-bold text-zinc-900">Modern History Mains Model Answers</span>
-                      <div className="text-[11px] text-zinc-500">14 Downloads • 4.9 ★ Rating</div>
-                    </div>
-                    <span className="font-bold text-zinc-900">₹ 2,786 Earned</span>
+                <h4 className="text-xs font-bold text-zinc-900 uppercase tracking-wider">Your Published Notes Performance</h4>
+                {myNotes.length === 0 ? (
+                  <p className="text-xs text-zinc-500 py-4 text-center">No published notes yet. Upload notes to start earning 90% royalties.</p>
+                ) : (
+                  <div className="divide-y divide-zinc-100 text-xs">
+                    {myNotes.map(n => (
+                      <div key={n.id} className="py-2.5 flex items-center justify-between">
+                        <div>
+                          <span className="font-bold text-zinc-900">{n.title}</span>
+                          <div className="text-[11px] text-zinc-500">{n.downloads || 0} Downloads • ₹{n.price || 0} each</div>
+                        </div>
+                        <span className="font-bold text-zinc-900">
+                          ₹ {Math.round((n.downloads || 0) * (n.price || 0) * 0.9).toLocaleString('en-IN')} Earned
+                        </span>
+                      </div>
+                    ))}
                   </div>
-                  <div className="py-2.5 flex items-center justify-between">
-                    <div>
-                      <span className="font-bold text-zinc-900">Polity Art. 12-35 Fundamental Rights Mindmaps</span>
-                      <div className="text-[11px] text-zinc-500">10 Downloads • 5.0 ★ Rating</div>
-                    </div>
-                    <span className="font-bold text-zinc-900">₹ 1,552 Earned</span>
-                  </div>
-                </div>
+                )}
               </div>
             </div>
-          )}
+            );
+          })()}
 
           {/* ========================================================= */}
           {/* TAB 5: WALLET */}
@@ -738,7 +721,7 @@ export default function ProfilePage() {
               <div className="flex items-center justify-between pb-3 border-b border-zinc-100">
                 <div>
                   <h2 className="text-xl font-bold text-zinc-900">StudySaathi Secure Wallet</h2>
-                  <p className="text-xs text-zinc-500 mt-0.5">Use wallet balance for instant 1-click note checkout and mentor bookings.</p>
+                  <p className="text-xs text-zinc-500 mt-0.5">Use real gateway deposits or creator earnings for instant note checkout &amp; mentor bookings.</p>
                 </div>
               </div>
 
@@ -746,9 +729,9 @@ export default function ProfilePage() {
                 <div className="space-y-2 z-10">
                   <span className="text-xs font-bold text-zinc-400 uppercase tracking-widest">Available Cash Balance</span>
                   <div className="text-4xl sm:text-5xl font-black text-white">
-                    ₹ {(user?.walletBalance || 1250).toLocaleString('en-IN')}
+                    ₹ {(user?.walletBalance || 0).toLocaleString('en-IN')}
                   </div>
-                  <p className="text-xs text-zinc-400">Zero transaction fees on platform purchases</p>
+                  <p className="text-xs text-zinc-400">Zero extra convenience fees on platform purchases</p>
                 </div>
 
                 <div className="flex items-center gap-3 z-10">
@@ -757,7 +740,7 @@ export default function ProfilePage() {
                     className="px-5 py-2.5 bg-[#5A4BDA] hover:bg-[#4938C7] text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-md shadow-[#5A4BDA]/40"
                   >
                     <Plus className="w-4 h-4" />
-                    <span>Add Money</span>
+                    <span>Add Money via Gateway</span>
                   </button>
                   <button
                     onClick={() => setIsWithdrawModalOpen(true)}
@@ -770,30 +753,31 @@ export default function ProfilePage() {
               </div>
 
               <div className="space-y-3">
-                <h4 className="text-xs font-bold text-zinc-900 uppercase tracking-wider">Recent Transactions</h4>
-                <div className="divide-y divide-zinc-100 text-xs">
-                  <div className="py-3 flex items-center justify-between">
-                    <div>
-                      <div className="font-bold text-zinc-900">Wallet Deposit (UPI)</div>
-                      <div className="text-[11px] text-zinc-400">Transaction ID: TXN-8931 • Yesterday</div>
-                    </div>
-                    <span className="font-bold text-[#5A4BDA]">+ ₹ 500</span>
+                <h4 className="text-xs font-bold text-zinc-900 uppercase tracking-wider">Real Payment Transactions ({orders.length})</h4>
+                {orders.length === 0 ? (
+                  <p className="text-xs text-zinc-500 py-6 text-center bg-zinc-50 rounded-2xl border border-zinc-100">
+                    No payment transactions yet. Deposits, note purchases, and 1-on-1 class payments appear here.
+                  </p>
+                ) : (
+                  <div className="divide-y divide-zinc-100 text-xs">
+                    {orders.map(o => {
+                      const isCredit = String(o.note_id) === 'wallet';
+                      return (
+                        <div key={o.id} className="py-3 flex items-center justify-between">
+                          <div>
+                            <div className="font-bold text-zinc-900">{o.note_title}</div>
+                            <div className="text-[11px] text-zinc-400">
+                              {o.id} • {o.payment_method} • {o.date}
+                            </div>
+                          </div>
+                          <span className={`font-bold ${isCredit ? 'text-[#0F766E]' : 'text-zinc-900'}`}>
+                            {isCredit ? `+ ₹ ${o.amount}` : `- ₹ ${o.amount}`}
+                          </span>
+                        </div>
+                      );
+                    })}
                   </div>
-                  <div className="py-3 flex items-center justify-between">
-                    <div>
-                      <div className="font-bold text-zinc-900">Purchased: Rotational Dynamics Notes</div>
-                      <div className="text-[11px] text-zinc-400">Order #ORD-4587 • 2 days ago</div>
-                    </div>
-                    <span className="font-bold text-zinc-900">- ₹ 49</span>
-                  </div>
-                  <div className="py-3 flex items-center justify-between">
-                    <div>
-                      <div className="font-bold text-zinc-900">Booked: 1-on-1 Class with Dr. Vivek Sharma</div>
-                      <div className="text-[11px] text-zinc-400">Booking #MEN-941 • 3 days ago</div>
-                    </div>
-                    <span className="font-bold text-zinc-900">- ₹ 499</span>
-                  </div>
-                </div>
+                )}
               </div>
             </div>
           )}
@@ -1153,7 +1137,7 @@ export default function ProfilePage() {
                 type="submit"
                 className="w-full py-3 rounded-xl bg-[#5A4BDA] hover:bg-[#4938C7] text-white font-bold text-xs shadow-md shadow-[#5A4BDA]/30 transition"
               >
-                Add to Wallet
+                Proceed to Payment Gateway
               </button>
             </form>
           </div>
@@ -1189,7 +1173,7 @@ export default function ProfilePage() {
                 <input
                   type="number"
                   min="100"
-                  max={user?.walletBalance || 5000}
+                  max={user?.walletBalance || 0}
                   value={withdrawAmount}
                   onChange={(e) => setWithdrawAmount(e.target.value)}
                   className="w-full px-3.5 py-2.5 bg-zinc-50 border border-zinc-200 rounded-xl text-base font-black text-zinc-900 focus:outline-none focus:border-[#5A4BDA]"

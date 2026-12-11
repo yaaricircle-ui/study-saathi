@@ -1,6 +1,7 @@
 import React from 'react';
 import { useApp } from '../context/AppContext';
-import { BookOpen, ShieldCheck, Award } from 'lucide-react';
+import { ShieldCheck, Award } from 'lucide-react';
+import logoImg from '../assets/logo.png';
 
 export default function Footer() {
   const { navigate } = useApp();
@@ -12,19 +13,15 @@ export default function Footer() {
           
           {/* Brand Info (4 cols) */}
           <div className="md:col-span-4 space-y-4">
-            <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl bg-[#5A4BDA] flex items-center justify-center text-white shadow-sm">
-                <BookOpen className="w-5 h-5 text-white" />
-              </div>
-              <div>
-                <div className="flex items-baseline">
-                  <span className="text-xl font-extrabold tracking-tight text-white">Study</span>
-                  <span className="text-xl font-extrabold tracking-tight text-indigo-400">Saathi</span>
-                </div>
-                <div className="text-[9px] font-bold text-slate-400 tracking-widest uppercase -mt-1">
-                  Academic Network
-                </div>
-              </div>
+            <div
+              onClick={() => navigate('home')}
+              className="inline-flex items-center bg-white rounded-xl px-3 py-1.5 shadow-sm cursor-pointer"
+            >
+              <img
+                src={logoImg}
+                alt="StudySaathi"
+                className="h-9 w-auto object-contain"
+              />
             </div>
 
             <p className="text-xs text-slate-400 leading-relaxed max-w-sm">
