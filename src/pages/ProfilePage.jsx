@@ -869,13 +869,13 @@ export default function ProfilePage() {
                 ) : (
                   <div className="divide-y divide-zinc-100 text-xs">
                     {orders.map(o => {
-                      const isCredit = String(o.note_id) === 'wallet';
+                      const isCredit = String(o.resourceId || '') === 'wallet';
                       return (
                         <div key={o.id} className="py-3 flex items-center justify-between">
                           <div>
-                            <div className="font-bold text-zinc-900">{o.note_title}</div>
+                            <div className="font-bold text-zinc-900">{o.resourceTitle}</div>
                             <div className="text-[11px] text-zinc-400">
-                              {o.id} • {o.payment_method} • {o.date}
+                              {o.id} • {o.paymentMethod || 'Gateway'} • {o.date}
                             </div>
                           </div>
                           <span className={`font-bold ${isCredit ? 'text-[#0F766E]' : 'text-zinc-900'}`}>

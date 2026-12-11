@@ -517,8 +517,8 @@ app.post('/api/auth/wallet', (req, res) => {
     newBalance += num;
     const orderId = 'ORD-WLT-' + Date.now().toString().slice(-6);
     db.prepare(`
-      INSERT INTO orders (id, buyer_id, buyer_name, buyer_email, note_id, note_title, amount, payment_method, status, date, created_at)
-      VALUES (?, ?, ?, ?, 'wallet', ?, ?, ?, 'Completed', date('now'), datetime('now'))
+      INSERT INTO orders (id, user_id, user_name, user_email, resource_id, resource_title, amount, status, payment_method, created_at)
+      VALUES (?, ?, ?, ?, 'wallet', ?, ?, 'Completed', ?, date('now'))
     `).run(orderId, user.id, user.name, user.email, `Wallet Top-Up (${transactionId || 'Gateway'})`, num, paymentMethod || 'razorpay');
   }
 
@@ -921,7 +921,7 @@ app.get('/api/admin/dashboard', (req, res) => {
   const noteDownloads = db.prepare('SELECT COALESCE(SUM(downloads), 0) as total FROM notes').get().total;
   const materialDownloads = db.prepare('SELECT COALESCE(SUM(downloads), 0) as total FROM study_materials').get().total;
   const totalDownloads = noteDownloads + materialDownloads;
-  const payingUsers = db.prepare('SELECT COUNT(DISTINCT LOWER(buyer_email)) as cnt FROM orders').get().cnt;
+  const payingUsers = db.prepare('SELECT COUNT(DISTINCT LOWER(user_email)) as cnt FROM orders').get().cnt;
   const avgOrderValue = totalOrders > 0 ? Math.round(revenueThisMonth / totalOrders) : 0;
   const conversionRate = totalUsers > 0 ? Number(((payingUsers / totalUsers) * 100).toFixed(1)) : 0;
   const openTicketsCount = db.prepare("SELECT COUNT(*) as cnt FROM support_tickets WHERE status != 'Resolved'").get().cnt;
@@ -935,7 +935,7 @@ app.get('/api/admin/dashboard', (req, res) => {
       d.setDate(now.getDate() - i);
       const iso = d.toISOString().split('T')[0];
       const label = d.toLocaleDateString('en-IN', { month: 'short', day: 'numeric' });
-      const ordRow = db.prepare("SELECT COUNT(*) as cnt, COALESCE(SUM(amount), 0) as rev FROM orders WHERE date = ? OR created_at LIKE ?").get(iso, `${iso}%`);
+      const ordRow = db.prepare("SELECT COUNT(*) as cnt, COALESCE(SUM(amount), 0) as rev FROM orders WHERE created_at LIKE ?").get(`${iso}%`);
       const usrRow = db.prepare("SELECT COUNT(*) as cnt FROM users WHERE created_at LIKE ?").get(`${iso}%`);
       out.push({
         date: iso,
@@ -2287,8 +2287,8 @@ app.post('/api/mentors/book', (req, res) => {
 
   const classOrderId = 'ORD-CLS-' + Date.now().toString().slice(-6);
   db.prepare(`
-    INSERT INTO orders (id, buyer_id, buyer_name, buyer_email, note_id, note_title, amount, payment_method, status, date, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'Completed', date('now'), datetime('now'))
+    INSERT INTO orders (id, user_id, user_name, user_email, resource_id, resource_title, amount, status, payment_method, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, 'Completed', ?, date('now'))
   `).run(classOrderId, student.id, student.name, student.email, mentor.id, `1-on-1 Class: ${mentor.name} (${subject || 'Mentorship'})`, cost, paymentMethod);
 
   // Update mentor session stats, wallet earnings (based on platform commission), and student purchases
