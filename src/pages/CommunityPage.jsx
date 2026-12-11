@@ -24,6 +24,7 @@ export default function CommunityPage() {
   const [newTitle, setNewTitle] = useState('');
   const [newBody, setNewBody] = useState('');
   const [newSubject, setNewSubject] = useState('Polity');
+  const [guestName, setGuestName] = useState('');
   const [isPostModalOpen, setIsPostModalOpen] = useState(false);
   const [replyTextMap, setReplyTextMap] = useState({});
 
@@ -57,11 +58,12 @@ export default function CommunityPage() {
 
   const handleCreatePost = async (e) => {
     e.preventDefault();
-    if (!user) {
-      showToast('Please sign in to post a doubt', 'error');
+    if (!newTitle.trim()) {
+      showToast('Please enter your doubt question title', 'error');
       return;
     }
-    if (!newTitle.trim()) return;
+    const authorName = user?.name || guestName.trim() || 'Student';
+    const authorRole = user ? (user.title || user.role || 'Student') : 'Student';
 
     try {
       const res = await fetch('/api/community', {
@@ -71,21 +73,22 @@ export default function CommunityPage() {
           title: newTitle,
           body: newBody,
           subject: newSubject,
-          author: user.name,
-          authorId: user.id,
-          authorRole: user.title || user.role || 'Aspirant'
+          author: authorName,
+          authorId: user?.id || '',
+          authorRole
         })
       });
       const data = await res.json();
       if (res.ok && data.post) {
         setDiscussions(prev => [data.post, ...prev]);
-        showToast('Doubt posted to community!');
+        showToast('Doubt posted to Doubt & Community section!');
         setIsPostModalOpen(false);
         setNewTitle('');
         setNewBody('');
       }
     } catch (e) {
       console.error(e);
+      showToast('Could not post doubt', 'error');
     }
   };
 
@@ -154,10 +157,74 @@ export default function CommunityPage() {
         </button>
       </div>
 
+      {/* Inline Quick Ask a Doubt Box */}
+      <form onSubmit={handleCreatePost} className="bg-white rounded-3xl border border-slate-200/90 p-5 shadow-2xs space-y-3">
+        <div className="flex items-center justify-between">
+          <h2 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+            <HelpCircle className="w-4 h-4 text-[#5A4BDA]" />
+            <span>Ask a Doubt Instantly</span>
+          </h2>
+          <span className="text-[11px] text-slate-400">Peers &amp; Mentors answer live</span>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 text-xs">
+          <select
+            value={newSubject}
+            onChange={(e) => setNewSubject(e.target.value)}
+            className="sm:col-span-3 px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl font-semibold focus:outline-none focus:border-[#5A4BDA]"
+          >
+            {['Polity', 'Economy', 'History', 'Geography', 'Physics', 'Chemistry', 'Biology', 'Mathematics', 'Science', 'CSAT', 'General'].map(s => (
+              <option key={s} value={s}>{s}</option>
+            ))}
+          </select>
+          <input
+            type="text"
+            placeholder="Write your doubt question here (e.g. Difference between Repo Rate and Bank Rate?)"
+            value={newTitle}
+            onChange={(e) => setNewTitle(e.target.value)}
+            className="sm:col-span-6 px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#5A4BDA]"
+          />
+          {!user ? (
+            <input
+              type="text"
+              placeholder="Your Name"
+              value={guestName}
+              onChange={(e) => setGuestName(e.target.value)}
+              className="sm:col-span-3 px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#5A4BDA]"
+            />
+          ) : (
+            <button
+              type="submit"
+              className="sm:col-span-3 bg-[#5A4BDA] hover:bg-[#4938C7] text-white font-bold px-4 py-2.5 rounded-xl transition flex items-center justify-center gap-1.5"
+            >
+              <Send className="w-3.5 h-3.5" />
+              <span>Post Doubt</span>
+            </button>
+          )}
+        </div>
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+          <input
+            type="text"
+            placeholder="Optional: Add extra details, chapter name, or what you tried..."
+            value={newBody}
+            onChange={(e) => setNewBody(e.target.value)}
+            className="flex-1 px-3.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#5A4BDA]"
+          />
+          {!user && (
+            <button
+              type="submit"
+              className="bg-[#5A4BDA] hover:bg-[#4938C7] text-white font-bold text-xs px-5 py-2 rounded-xl transition flex items-center justify-center gap-1.5"
+            >
+              <Send className="w-3.5 h-3.5" />
+              <span>Post Doubt</span>
+            </button>
+          )}
+        </div>
+      </form>
+
       {/* Filter Row */}
       <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-50 p-3 rounded-2xl border border-slate-200/80">
         <div className="flex items-center gap-1 text-xs overflow-x-auto">
-          {['All', 'Polity', 'Economy', 'History', 'Geography', 'CSAT'].map(sub => (
+          {['All', 'Polity', 'Economy', 'History', 'Geography', 'Physics', 'Chemistry', 'Biology', 'Mathematics', 'Science', 'CSAT'].map(sub => (
             <button
               key={sub}
               onClick={() => setSelectedSubject(sub)}

@@ -826,6 +826,9 @@ export default function AdminDashboardPage({ standalone = false }) {
           category: caCategory,
           excerpt: caExcerpt,
           content: caContent,
+          author: 'StudySaathi Admin',
+          authorRole: 'Admin',
+          period: 'Daily',
           prelimsPointers: ['Key point 1 for Prelims', 'Key point 2 for Prelims'],
           mainsQuestion: `Analyze the critical impacts of ${caTitle} on Indian administrative governance.`
         })
@@ -1925,7 +1928,7 @@ export default function AdminDashboardPage({ standalone = false }) {
                       <Calendar className="w-4 h-4" />
                     </div>
                     <div>
-                      <div className="font-bold text-slate-900 text-xs leading-tight">Manage Current Affairs</div>
+                      <div className="font-bold text-slate-900 text-xs leading-tight">Manage Newsletter</div>
                       <div className="text-[10px] text-slate-400">Daily / Weekly</div>
                     </div>
                   </div>
@@ -2817,8 +2820,8 @@ export default function AdminDashboardPage({ standalone = false }) {
             <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-6 animate-in fade-in">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
-                  <h2 className="text-xl font-bold text-slate-900">Current Affairs Publishing Desk</h2>
-                  <p className="text-xs text-slate-500 mt-0.5">Publish daily briefs and maintain Today's Highlights ticker</p>
+                  <h2 className="text-xl font-bold text-slate-900">Newsletter &amp; Briefs Publishing Desk</h2>
+                  <p className="text-xs text-slate-500 mt-0.5">Publish official Admin newsletter dispatches and manage community posts</p>
                 </div>
                 <button
                   onClick={() => setActiveModal('addCa')}

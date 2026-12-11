@@ -204,7 +204,17 @@ export default function Navbar() {
                   : 'text-slate-700 hover:text-[#5A4BDA] hover:bg-slate-50'
               }`}
             >
-              Current Affairs
+              Newsletter
+            </button>
+            <button
+              onClick={() => navigate('community')}
+              className={`px-2.5 py-2 rounded-lg transition whitespace-nowrap ${
+                currentPage === 'community'
+                  ? 'text-[#5A4BDA] font-extrabold bg-indigo-50'
+                  : 'text-slate-700 hover:text-[#5A4BDA] hover:bg-slate-50'
+              }`}
+            >
+              Doubts
             </button>
             <button
               onClick={() => navigate('pyqs')}

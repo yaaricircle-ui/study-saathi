@@ -335,6 +335,29 @@ function initDatabase() {
       message TEXT NOT NULL,
       created_at TEXT
     );
+
+    CREATE TABLE IF NOT EXISTS ncert_test_attempts (
+      id TEXT PRIMARY KEY,
+      user_email TEXT NOT NULL,
+      user_name TEXT,
+      class_num INTEGER NOT NULL,
+      subject TEXT NOT NULL,
+      chapter_index INTEGER DEFAULT 0,
+      chapter_title TEXT NOT NULL,
+      level TEXT NOT NULL,
+      score INTEGER NOT NULL,
+      total_questions INTEGER NOT NULL,
+      accuracy_pct INTEGER NOT NULL,
+      time_spent_sec INTEGER DEFAULT 0,
+      created_at TEXT
+    );
+
+    CREATE TABLE IF NOT EXISTS newsletter_subscribers (
+      id TEXT PRIMARY KEY,
+      email TEXT UNIQUE NOT NULL,
+      name TEXT,
+      created_at TEXT
+    );
   `);
 
   // Safe schema migrations for existing SQLite databases
@@ -346,6 +369,8 @@ function initDatabase() {
   ensureColumn('pyqs', 'title', 'TEXT');
   ensureColumn('pyqs', 'file_url', 'TEXT');
   ensureColumn('pyqs', 'file_size', 'TEXT');
+  ensureColumn('current_affairs', 'author_role', 'TEXT');
+  ensureColumn('current_affairs', 'author_email', 'TEXT');
 
   ensureCoreConfiguration();
 }

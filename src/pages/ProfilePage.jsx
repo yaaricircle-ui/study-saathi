@@ -56,6 +56,8 @@ export default function ProfilePage() {
   const [orders, setOrders] = useState([]);
   const [myNotes, setMyNotes] = useState([]);
   const [myBookings, setMyBookings] = useState([]);
+  const [testAttempts, setTestAttempts] = useState([]);
+  const [testStats, setTestStats] = useState({ totalTests: 0, avgAccuracy: 0, bestScorePct: 0 });
   const [ticketCategory, setTicketCategory] = useState('general');
   const [ticketSubject, setTicketSubject] = useState('');
   const [ticketMessage, setTicketMessage] = useState('');
@@ -94,15 +96,21 @@ export default function ProfilePage() {
     if (!user) return;
     setLoadingData(true);
     try {
-      const [notesRes, ordersRes, bookingsRes, meRes] = await Promise.all([
+      const [notesRes, ordersRes, bookingsRes, meRes, attemptsRes] = await Promise.all([
         fetch('/api/notes'),
         fetch(`/api/orders?email=${encodeURIComponent(user.email)}`),
         fetch(`/api/mentors/bookings?email=${encodeURIComponent(user.email)}`),
-        fetch(`/api/auth/me?email=${encodeURIComponent(user.email)}`)
+        fetch(`/api/auth/me?email=${encodeURIComponent(user.email)}`),
+        fetch(`/api/ncert/test-attempts?email=${encodeURIComponent(user.email)}`)
       ]);
       const notesData = await notesRes.json();
       const ordersData = await ordersRes.json();
       const bookingsData = await bookingsRes.json();
+      if (attemptsRes.ok) {
+        const attemptsData = await attemptsRes.json();
+        setTestAttempts(attemptsData.attempts || []);
+        setTestStats(attemptsData.stats || { totalTests: 0, avgAccuracy: 0, bestScorePct: 0 });
+      }
       if (meRes.ok) {
         const meData = await meRes.json();
         if (meData.user) {
@@ -302,6 +310,16 @@ export default function ProfilePage() {
           >
             <Video className="w-4 h-4" />
             <span>Online Classes</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab('test-progress')}
+            className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-2xl text-xs font-bold transition ${
+              activeTab === 'test-progress' ? 'bg-[#5A4BDA] text-white shadow-xs' : 'text-zinc-600 hover:bg-zinc-50'
+            }`}
+          >
+            <Award className="w-4 h-4" />
+            <span>Test Progress</span>
           </button>
 
           <button
@@ -896,6 +914,106 @@ export default function ProfilePage() {
                   </div>
                 )}
               </div>
+            </div>
+          )}
+
+          {/* ========================================================= */}
+          {/* TAB: NCERT TEST PROGRESS REPORT */}
+          {/* ========================================================= */}
+          {activeTab === 'test-progress' && (
+            <div className="bg-white rounded-3xl border border-zinc-200 p-6 shadow-2xs space-y-6 animate-in fade-in">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-zinc-100">
+                <div>
+                  <h2 className="text-xl font-bold text-zinc-900">NCERT Test Progress Report</h2>
+                  <p className="text-xs text-zinc-500 mt-0.5">
+                    Track your chapter-wise Easy, Medium &amp; Hard test scores and accuracy over time.
+                  </p>
+                </div>
+                <button
+                  onClick={() => navigate('ncert')}
+                  className="bg-[#5A4BDA] hover:bg-[#4938C7] text-white text-xs font-bold px-4 py-2.5 rounded-xl transition shrink-0"
+                >
+                  Practice NCERT Tests →
+                </button>
+              </div>
+
+              {/* Summary KPIs */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="p-4 rounded-2xl bg-zinc-950 text-white">
+                  <div className="text-[11px] text-zinc-400 font-bold uppercase">Tests Completed</div>
+                  <div className="text-2xl font-black mt-1">{testStats.totalTests}</div>
+                </div>
+                <div className="p-4 rounded-2xl bg-indigo-50 border border-indigo-200 text-indigo-950">
+                  <div className="text-[11px] text-[#5A4BDA] font-bold uppercase">Average Accuracy</div>
+                  <div className="text-2xl font-black mt-1">{testStats.avgAccuracy}%</div>
+                </div>
+                <div className="p-4 rounded-2xl bg-teal-50 border border-teal-200 text-teal-950">
+                  <div className="text-[11px] text-[#0F766E] font-bold uppercase">Best Score</div>
+                  <div className="text-2xl font-black mt-1">{testStats.bestScorePct}%</div>
+                </div>
+              </div>
+
+              {/* Attempts List */}
+              {testAttempts.length === 0 ? (
+                <div className="text-center py-12 bg-zinc-50 rounded-2xl border border-dashed border-zinc-300 space-y-2">
+                  <Award className="w-10 h-10 text-zinc-400 mx-auto" />
+                  <div className="text-sm font-bold text-zinc-800">No NCERT chapter tests attempted yet</div>
+                  <p className="text-xs text-zinc-500 max-w-sm mx-auto">
+                    Open NCERT Books, pick any Class &amp; Subject, and submit an Easy, Medium, or Hard test to build your progress report.
+                  </p>
+                  <button
+                    onClick={() => navigate('ncert')}
+                    className="mt-2 px-4 py-2 bg-zinc-950 text-white rounded-xl text-xs font-bold"
+                  >
+                    Start Your First Chapter Test
+                  </button>
+                </div>
+              ) : (
+                <div className="overflow-x-auto border border-zinc-200 rounded-2xl">
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-zinc-50 border-b border-zinc-200 text-zinc-600 font-bold">
+                      <tr>
+                        <th className="py-3 px-4">Class &amp; Subject</th>
+                        <th className="py-3 px-4">Chapter</th>
+                        <th className="py-3 px-4">Level</th>
+                        <th className="py-3 px-4">Score</th>
+                        <th className="py-3 px-4">Accuracy</th>
+                        <th className="py-3 px-4">Date</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-zinc-100">
+                      {testAttempts.map((att) => (
+                        <tr key={att.id} className="hover:bg-zinc-50/60">
+                          <td className="py-3 px-4 font-bold text-zinc-900">
+                            Class {att.class_num} • {att.subject}
+                          </td>
+                          <td className="py-3 px-4 text-zinc-700 max-w-xs truncate">{att.chapter_title}</td>
+                          <td className="py-3 px-4">
+                            <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold uppercase ${
+                              att.level === 'hard'
+                                ? 'bg-zinc-950 text-white'
+                                : att.level === 'medium'
+                                ? 'bg-indigo-100 text-[#4938C7]'
+                                : 'bg-teal-100 text-[#0F766E]'
+                            }`}>
+                              {att.level}
+                            </span>
+                          </td>
+                          <td className="py-3 px-4 font-bold text-zinc-900">
+                            {att.score} / {att.total_questions}
+                          </td>
+                          <td className="py-3 px-4 font-extrabold text-[#0F766E]">
+                            {att.accuracy_pct}%
+                          </td>
+                          <td className="py-3 px-4 text-zinc-500">
+                            {String(att.created_at || '').split('T')[0]}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </div>
           )}
 

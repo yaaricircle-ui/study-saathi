@@ -1706,7 +1706,7 @@ app.get('/api/ncert', (req, res) => {
   const books = rows.map(r => {
     let parsedChapters = [];
     try { parsedChapters = r.chapters_json ? JSON.parse(r.chapters_json) : []; } catch (e) {}
-    if (!Array.isArray(parsedChapters) || parsedChapters.length < 2 || !parsedChapters[0]?.examFocus) {
+    if (!Array.isArray(parsedChapters) || parsedChapters.length < 2 || !parsedChapters[0]?.bookPages) {
       parsedChapters = buildStructuredNcertChapters(r.class_num, r.subject, r.book_title, r.official_url, r.pdf_url);
     }
     return {
@@ -1798,9 +1798,40 @@ app.delete('/api/ncert/:id', (req, res) => {
   res.json({ success: true, message: 'NCERT book removed' });
 });
 
-// Current Affairs
+// NCERT Chapter Test Progress Report APIs
+app.get('/api/ncert/test-attempts', (req, res) => {
+  const email = String(req.query.email || '').trim().toLowerCase();
+  if (!email) return res.json({ attempts: [], stats: { totalTests: 0, avgAccuracy: 0, bestScorePct: 0 } });
+  const rows = db.prepare('SELECT * FROM ncert_test_attempts WHERE LOWER(user_email) = ? ORDER BY created_at DESC LIMIT 100').all(email);
+  const totalTests = rows.length;
+  const avgAccuracy = totalTests > 0 ? Math.round(rows.reduce((sum, r) => sum + (r.accuracy_pct || 0), 0) / totalTests) : 0;
+  const bestScorePct = totalTests > 0 ? Math.max(...rows.map(r => r.accuracy_pct || 0)) : 0;
+  res.json({ attempts: rows, stats: { totalTests, avgAccuracy, bestScorePct } });
+});
+
+app.post('/api/ncert/test-attempts', (req, res) => {
+  const { userEmail, userName, classNum, subject, chapterIndex, chapterTitle, level, score, totalQuestions, timeSpentSec } = req.body || {};
+  if (!userEmail) return res.status(400).json({ error: 'User email is required to save test progress' });
+  const id = 'NTA-' + Date.now() + '-' + Math.floor(Math.random() * 1000);
+  const total = Math.max(1, Number(totalQuestions) || 5);
+  const sc = Math.max(0, Number(score) || 0);
+  const accuracy = Math.round((sc / total) * 100);
+  const now = new Date().toISOString();
+
+  db.prepare(`
+    INSERT INTO ncert_test_attempts (id, user_email, user_name, class_num, subject, chapter_index, chapter_title, level, score, total_questions, accuracy_pct, time_spent_sec, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(id, String(userEmail).toLowerCase(), userName || 'Student', Number(classNum) || 10, subject || 'General', Number(chapterIndex) || 0, chapterTitle || 'Chapter 1', String(level || 'easy').toLowerCase(), sc, total, accuracy, Number(timeSpentSec) || 0, now);
+
+  res.status(201).json({
+    success: true,
+    attempt: { id, user_email: String(userEmail).toLowerCase(), user_name: userName || 'Student', class_num: Number(classNum) || 10, subject: subject || 'General', chapter_index: Number(chapterIndex) || 0, chapter_title: chapterTitle || 'Chapter 1', level: String(level || 'easy').toLowerCase(), score: sc, total_questions: total, accuracy_pct: accuracy, time_spent_sec: Number(timeSpentSec) || 0, created_at: now }
+  });
+});
+
+// Newsletter & Editorial Briefs (formerly Current Affairs)
 app.get('/api/current-affairs', (req, res) => {
-  const articles = db.prepare('SELECT * FROM current_affairs ORDER BY date DESC').all().map(a => ({
+  const articles = db.prepare('SELECT * FROM current_affairs ORDER BY rowid DESC').all().map(a => ({
     id: a.id,
     title: a.title,
     category: a.category,
@@ -1808,12 +1839,14 @@ app.get('/api/current-affairs', (req, res) => {
     date: a.date,
     readTime: a.read_time,
     author: a.author,
+    authorRole: a.author_role || 'Editorial Desk',
+    authorEmail: a.author_email || '',
     image: a.image,
     excerpt: a.excerpt,
     content: a.content,
     prelimsPointers: a.prelims_pointers_json ? JSON.parse(a.prelims_pointers_json) : [],
     mainsQuestion: a.mains_question,
-    period: a.period
+    period: a.period || 'Daily'
   }));
 
   const highlights = db.prepare('SELECT highlight_text FROM today_highlights ORDER BY id DESC LIMIT 5').all().map(h => h.highlight_text);
@@ -1822,22 +1855,67 @@ app.get('/api/current-affairs', (req, res) => {
 });
 
 app.post('/api/current-affairs', (req, res) => {
-  const { title, category, excerpt, content, prelimsPointers, mainsQuestion } = req.body;
-  const id = 'ca-' + Date.now();
+  const { title, category, excerpt, content, prelimsPointers, mainsQuestion, author, authorRole, authorEmail, period, image, readTime } = req.body;
+  if (!title || !title.trim() || !content || !content.trim()) {
+    return res.status(400).json({ error: 'Newsletter title and content are required' });
+  }
+  const id = 'nl-' + Date.now();
   const dateStr = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'long', year: 'numeric' });
+  const finalAuthor = (author && author.trim()) ? author.trim() : 'StudySaathi Editorial';
+  const finalRole = (authorRole && authorRole.trim()) ? authorRole.trim() : 'Admin';
+  const finalPeriod = period || 'Daily';
+  const finalCategory = category || 'General';
+  const finalImage = image || 'https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?auto=format&fit=crop&w=600&q=80';
+  const finalReadTime = readTime || `${Math.max(2, Math.ceil(content.split(/\s+/).length / 120))} min read`;
+  const finalExcerpt = (excerpt && excerpt.trim()) ? excerpt.trim() : content.trim().slice(0, 140) + '...';
+  const pointers = Array.isArray(prelimsPointers) ? prelimsPointers : [];
 
   db.prepare(`
-    INSERT INTO current_affairs (id, title, category, tag, date, read_time, author, image, excerpt, content, prelims_pointers_json, mains_question, period, created_at)
-    VALUES (?, ?, ?, ?, ?, '4 min read', 'Editorial Desk', 'https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?auto=format&fit=crop&w=600&q=80', ?, ?, ?, ?, 'Daily', date('now'))
-  `).run(id, title, category || 'Economy', category || 'Economy', dateStr, excerpt, content, JSON.stringify(prelimsPointers || []), mainsQuestion || '');
+    INSERT INTO current_affairs (id, title, category, tag, date, read_time, author, author_role, author_email, image, excerpt, content, prelims_pointers_json, mains_question, period, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, date('now'))
+  `).run(id, title.trim(), finalCategory, finalCategory, dateStr, finalReadTime, finalAuthor, finalRole, authorEmail || '', finalImage, finalExcerpt, content.trim(), JSON.stringify(pointers), mainsQuestion || '', finalPeriod);
 
   createNotification({
     targetRole: 'all',
-    message: `New Current Affairs brief published: "${title}"`,
+    message: `New Newsletter post by ${finalAuthor}: "${title.trim()}"`,
     linkPage: 'current-affairs'
   });
 
-  res.status(201).json({ success: true, message: 'Current Affairs article published' });
+  res.status(201).json({
+    success: true,
+    message: 'Newsletter post published',
+    article: {
+      id,
+      title: title.trim(),
+      category: finalCategory,
+      tag: finalCategory,
+      date: dateStr,
+      readTime: finalReadTime,
+      author: finalAuthor,
+      authorRole: finalRole,
+      authorEmail: authorEmail || '',
+      image: finalImage,
+      excerpt: finalExcerpt,
+      content: content.trim(),
+      prelimsPointers: pointers,
+      mainsQuestion: mainsQuestion || '',
+      period: finalPeriod
+    }
+  });
+});
+
+app.post('/api/newsletter/subscribe', (req, res) => {
+  const { email, name } = req.body || {};
+  if (!email || !String(email).includes('@')) {
+    return res.status(400).json({ error: 'Please enter a valid email address' });
+  }
+  const cleanEmail = String(email).trim().toLowerCase();
+  const id = 'SUB-' + Date.now();
+  db.prepare(`
+    INSERT OR IGNORE INTO newsletter_subscribers (id, email, name, created_at)
+    VALUES (?, ?, ?, datetime('now'))
+  `).run(id, cleanEmail, name || '');
+  res.json({ success: true, message: 'Subscribed to StudySaathi Newsletter!' });
 });
 
 app.delete('/api/current-affairs/:id', (req, res) => {

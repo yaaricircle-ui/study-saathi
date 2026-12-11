@@ -531,14 +531,58 @@ function buildStructuredNcertChapters(classNum, subject, bookTitle, officialUrl 
     examFocus: `Focus on NCERT definitions, in-text examples, and practice Easy → Medium → Hard tests for Class ${cls} ${sub}.`
   }));
 
-  return chosen.map((ch, idx) => ({
-    number: idx + 1,
-    title: ch.title,
-    pages: `${idx * 16 + 1} - ${(idx + 1) * 16}`,
-    summary: ch.summary,
-    content: ch.keyPoints,
-    examFocus: ch.examFocus || `Official NCERT Curriculum Reference: ${officialUrl}${pdfUrl ? ` • PDF Linked` : ''}`
-  }));
+  return chosen.map((ch, idx) => {
+    const startPage = idx * 16 + 1;
+    const endPage = (idx + 1) * 16;
+    const mid = Math.ceil(ch.keyPoints.length / 2);
+    const firstHalf = ch.keyPoints.slice(0, mid);
+    const secondHalf = ch.keyPoints.slice(mid);
+    const focusText = ch.examFocus || `Official NCERT Curriculum Reference: ${officialUrl}${pdfUrl ? ' • PDF Linked' : ''}`;
+
+    const bookPages = [
+      {
+        pageNumber: 1,
+        sectionTitle: `${ch.title} — Overview & Foundations`,
+        paragraphs: [
+          ch.summary,
+          `In NCERT Class ${cls} ${sub}, this unit builds the conceptual bedrock required for both Board examinations and competitive assessments (UPSC, JEE, NEET). Read each highlighted principle carefully before moving to the next page.`,
+          ...firstHalf
+        ],
+        boxTitle: 'NCERT Learning Objective',
+        boxText: `Understand the foundational terminology and primary mechanisms of ${ch.title}.`
+      },
+      {
+        pageNumber: 2,
+        sectionTitle: 'Core Concepts & Analytical Takeaways',
+        paragraphs: [
+          ...secondHalf,
+          'When revising this section, connect each rule or historical milestone with its cause, boundary conditions, and standard NCERT examples.'
+        ],
+        boxTitle: 'Remember for Exams',
+        boxText: focusText
+      },
+      {
+        pageNumber: 3,
+        sectionTitle: 'Chapter Summary & Self-Check',
+        paragraphs: [
+          `Quick Recap: ${ch.summary}`,
+          `You have completed all core study points for Chapter ${idx + 1}. Next, switch to the Chapter Test tab and benchmark yourself across Easy, Medium, and Hard levels — your score is saved automatically to your Profile Progress Report.`
+        ],
+        boxTitle: 'Next Step',
+        boxText: 'Attempt Easy (Foundation) → Medium (Conceptual) → Hard (Exam Pro) to earn 100% chapter mastery.'
+      }
+    ];
+
+    return {
+      number: idx + 1,
+      title: ch.title,
+      pages: `${startPage} - ${endPage}`,
+      summary: ch.summary,
+      content: ch.keyPoints,
+      examFocus: focusText,
+      bookPages
+    };
+  });
 }
 
 function getChapterTestQuestions(classNum, subject, chapter, level) {
