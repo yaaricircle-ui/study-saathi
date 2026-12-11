@@ -1,0 +1,419 @@
+const Database = require('better-sqlite3');
+const path = require('path');
+const crypto = require('crypto');
+
+const DB_PATH = path.join(__dirname, 'studysaathi.db');
+const db = new Database(DB_PATH);
+
+// Enable WAL mode for high performance & concurrency
+db.pragma('journal_mode = WAL');
+
+const RESERVED_ADMIN_ID = 'usr-admin';
+const RESERVED_ADMIN_EMAIL = 'admin@studysaathi.com';
+const TOKEN_SECRET = process.env.SESSION_SECRET || 'studysaathi-hmac-secret-2026-core';
+
+function hashPassword(plainPassword) {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derived = crypto.scryptSync(String(plainPassword), salt, 64).toString('hex');
+  return `scrypt$${salt}$${derived}`;
+}
+
+function verifyPassword(plainPassword, storedPassword) {
+  if (!storedPassword) return false;
+  if (storedPassword.startsWith('scrypt$')) {
+    const [, salt, originalHash] = storedPassword.split('$');
+    if (!salt || !originalHash) return false;
+    const derived = crypto.scryptSync(String(plainPassword), salt, 64);
+    const originalBuf = Buffer.from(originalHash, 'hex');
+    if (derived.length !== originalBuf.length) return false;
+    return crypto.timingSafeEqual(derived, originalBuf);
+  }
+  return String(plainPassword) === String(storedPassword);
+}
+
+function signSessionToken(user) {
+  const payload = Buffer.from(JSON.stringify({
+    id: user.id,
+    email: user.email,
+    role: user.role,
+    iat: Date.now()
+  })).toString('base64url');
+  const sig = crypto.createHmac('sha256', TOKEN_SECRET).update(payload).digest('base64url');
+  return `${payload}.${sig}`;
+}
+
+function ensureColumn(tableName, columnName, columnDef) {
+  const cols = db.prepare(`PRAGMA table_info(${tableName})`).all();
+  if (!cols.some(c => c.name === columnName)) {
+    db.exec(`ALTER TABLE ${tableName} ADD COLUMN ${columnName} ${columnDef}`);
+  }
+}
+
+// 1. Initialize Tables
+function initDatabase() {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS users (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      email TEXT UNIQUE NOT NULL,
+      password TEXT NOT NULL,
+      role TEXT NOT NULL DEFAULT 'student',
+      title TEXT,
+      avatar TEXT,
+      wallet_balance REAL DEFAULT 0,
+      total_sold INTEGER DEFAULT 0,
+      total_purchases INTEGER DEFAULT 0,
+      bio TEXT,
+      status TEXT DEFAULT 'active',
+      created_at TEXT
+    );
+
+    CREATE TABLE IF NOT EXISTS notes (
+      id TEXT PRIMARY KEY,
+      title TEXT NOT NULL,
+      exam TEXT NOT NULL,
+      subject TEXT NOT NULL,
+      format TEXT DEFAULT 'PDF',
+      year INTEGER,
+      author_id TEXT,
+      author_name TEXT,
+      author_avatar TEXT,
+      rating REAL DEFAULT 0,
+      reviews_count INTEGER DEFAULT 0,
+      is_verified_seller INTEGER DEFAULT 1,
+      price REAL DEFAULT 0,
+      original_price REAL DEFAULT 0,
+      is_free INTEGER DEFAULT 0,
+      pages INTEGER DEFAULT 45,
+      views INTEGER DEFAULT 0,
+      downloads INTEGER DEFAULT 0,
+      cover_image TEXT,
+      preview_images TEXT,
+      key_highlights TEXT,
+      description TEXT,
+      file_url TEXT,
+      status TEXT DEFAULT 'approved',
+      is_featured INTEGER DEFAULT 0,
+      created_at TEXT
+    );
+
+    CREATE TABLE IF NOT EXISTS orders (
+      id TEXT PRIMARY KEY,
+      user_id TEXT,
+      user_name TEXT,
+      user_email TEXT,
+      resource_id TEXT,
+      resource_title TEXT,
+      amount REAL,
+      status TEXT DEFAULT 'Completed',
+      payment_method TEXT,
+      created_at TEXT
+    );
+
+    CREATE TABLE IF NOT EXISTS ncert_books (
+      id TEXT PRIMARY KEY,
+      class_num INTEGER,
+      subject TEXT,
+      book_title TEXT,
+      board TEXT DEFAULT 'NCERT',
+      code TEXT,
+      cover_image TEXT,
+      total_pages INTEGER,
+      chapters_json TEXT,
+      created_at TEXT
+    );
+
+    CREATE TABLE IF NOT EXISTS current_affairs (
+      id TEXT PRIMARY KEY,
+      title TEXT,
+      category TEXT,
+      tag TEXT,
+      date TEXT,
+      read_time TEXT,
+      author TEXT,
+      image TEXT,
+      excerpt TEXT,
+      content TEXT,
+      prelims_pointers_json TEXT,
+      mains_question TEXT,
+      period TEXT DEFAULT 'Daily',
+      created_at TEXT
+    );
+
+    CREATE TABLE IF NOT EXISTS today_highlights (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      highlight_text TEXT,
+      created_at TEXT
+    );
+
+    CREATE TABLE IF NOT EXISTS pyqs (
+      id TEXT PRIMARY KEY,
+      type TEXT,
+      exam TEXT,
+      stage TEXT,
+      year INTEGER,
+      subject TEXT,
+      question TEXT,
+      options_json TEXT,
+      correct_answer_index INTEGER,
+      explanation TEXT,
+      model_answer_json TEXT,
+      created_at TEXT
+    );
+
+    CREATE TABLE IF NOT EXISTS support_tickets (
+      id TEXT PRIMARY KEY,
+      user_name TEXT,
+      user_email TEXT,
+      category TEXT,
+      subject TEXT,
+      message TEXT,
+      admin_reply TEXT,
+      status TEXT DEFAULT 'Open',
+      created_at TEXT
+    );
+
+    CREATE TABLE IF NOT EXISTS activities (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      type TEXT,
+      title TEXT,
+      desc TEXT,
+      time TEXT,
+      icon TEXT,
+      created_at TEXT
+    );
+
+    CREATE TABLE IF NOT EXISTS study_materials (
+      id TEXT PRIMARY KEY,
+      title TEXT NOT NULL,
+      exam TEXT NOT NULL,
+      category TEXT NOT NULL,
+      description TEXT,
+      file_url TEXT,
+      file_size TEXT,
+      downloads INTEGER DEFAULT 0,
+      created_at TEXT
+    );
+
+    CREATE TABLE IF NOT EXISTS payouts (
+      id TEXT PRIMARY KEY,
+      seller_id TEXT NOT NULL,
+      seller_name TEXT NOT NULL,
+      seller_email TEXT NOT NULL,
+      amount REAL NOT NULL,
+      status TEXT DEFAULT 'Pending',
+      bank_upi TEXT,
+      created_at TEXT
+    );
+
+    CREATE TABLE IF NOT EXISTS announcements (
+      id TEXT PRIMARY KEY,
+      title TEXT NOT NULL,
+      content TEXT NOT NULL,
+      badge TEXT DEFAULT 'NEW',
+      is_active INTEGER DEFAULT 1,
+      created_at TEXT
+    );
+
+    CREATE TABLE IF NOT EXISTS system_settings (
+      setting_key TEXT PRIMARY KEY,
+      setting_value TEXT
+    );
+
+    CREATE TABLE IF NOT EXISTS mentors (
+      id TEXT PRIMARY KEY,
+      user_id TEXT,
+      name TEXT NOT NULL,
+      email TEXT UNIQUE NOT NULL,
+      avatar TEXT,
+      title TEXT,
+      bio TEXT,
+      exams_taught TEXT,
+      subjects_taught TEXT,
+      experience_years INTEGER DEFAULT 1,
+      hourly_rate REAL DEFAULT 499,
+      rating REAL DEFAULT 5.0,
+      reviews_count INTEGER DEFAULT 0,
+      sessions_taken INTEGER DEFAULT 0,
+      is_verified INTEGER DEFAULT 1,
+      mode TEXT DEFAULT 'Online Live 1-on-1 (Offline Hubs Coming Soon)',
+      available_days TEXT,
+      status TEXT DEFAULT 'active',
+      created_at TEXT
+    );
+
+    CREATE TABLE IF NOT EXISTS mentor_applications (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      email TEXT NOT NULL,
+      phone TEXT,
+      city TEXT,
+      qualifications TEXT,
+      target_exams TEXT,
+      subjects TEXT,
+      experience_years INTEGER,
+      hourly_rate REAL,
+      teaching_bio TEXT,
+      proof_link TEXT,
+      status TEXT DEFAULT 'pending',
+      applied_at TEXT
+    );
+
+    CREATE TABLE IF NOT EXISTS mentor_bookings (
+      id TEXT PRIMARY KEY,
+      mentor_id TEXT NOT NULL,
+      mentor_name TEXT NOT NULL,
+      student_id TEXT NOT NULL,
+      student_name TEXT NOT NULL,
+      student_email TEXT NOT NULL,
+      exam TEXT NOT NULL,
+      subject TEXT NOT NULL,
+      date TEXT NOT NULL,
+      time_slot TEXT NOT NULL,
+      topic_doubt TEXT,
+      amount REAL DEFAULT 0,
+      status TEXT DEFAULT 'Confirmed',
+      meeting_link TEXT,
+      created_at TEXT
+    );
+
+    CREATE TABLE IF NOT EXISTS community_posts (
+      id TEXT PRIMARY KEY,
+      title TEXT NOT NULL,
+      body TEXT,
+      subject TEXT NOT NULL,
+      author_id TEXT,
+      author_name TEXT NOT NULL,
+      author_role TEXT DEFAULT 'student',
+      upvotes INTEGER DEFAULT 0,
+      created_at TEXT
+    );
+
+    CREATE TABLE IF NOT EXISTS community_replies (
+      id TEXT PRIMARY KEY,
+      post_id TEXT NOT NULL,
+      author_name TEXT NOT NULL,
+      author_role TEXT DEFAULT 'student',
+      body TEXT NOT NULL,
+      created_at TEXT
+    );
+
+    CREATE TABLE IF NOT EXISTS note_reviews (
+      id TEXT PRIMARY KEY,
+      note_id TEXT NOT NULL,
+      user_id TEXT,
+      user_name TEXT NOT NULL,
+      rating INTEGER NOT NULL,
+      comment TEXT NOT NULL,
+      created_at TEXT
+    );
+
+    CREATE TABLE IF NOT EXISTS notifications (
+      id TEXT PRIMARY KEY,
+      target_role TEXT DEFAULT 'all',
+      target_email TEXT DEFAULT '',
+      message TEXT NOT NULL,
+      link_page TEXT DEFAULT 'home',
+      is_read INTEGER DEFAULT 0,
+      created_at TEXT
+    );
+
+    CREATE TABLE IF NOT EXISTS mentor_session_messages (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      booking_id TEXT NOT NULL,
+      sender_name TEXT NOT NULL,
+      sender_role TEXT NOT NULL,
+      message TEXT NOT NULL,
+      created_at TEXT
+    );
+
+    CREATE TABLE IF NOT EXISTS ticket_messages (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      ticket_id TEXT NOT NULL,
+      sender_name TEXT NOT NULL,
+      sender_role TEXT NOT NULL,
+      message TEXT NOT NULL,
+      created_at TEXT
+    );
+  `);
+
+  // Safe schema migrations for existing SQLite databases
+  ensureColumn('notes', 'file_url', 'TEXT');
+  ensureColumn('study_materials', 'description', 'TEXT');
+  ensureColumn('support_tickets', 'admin_reply', 'TEXT');
+  ensureColumn('ncert_books', 'official_url', 'TEXT');
+  ensureColumn('ncert_books', 'pdf_url', 'TEXT');
+  ensureColumn('pyqs', 'title', 'TEXT');
+  ensureColumn('pyqs', 'file_url', 'TEXT');
+  ensureColumn('pyqs', 'file_size', 'TEXT');
+
+  ensureCoreConfiguration();
+}
+
+// 2. Ensure ONLY essential Super Admin & System Settings (No Fake/Demo Records)
+function ensureCoreConfiguration() {
+  const adminUser = db.prepare('SELECT * FROM users WHERE email = ? OR id = ?').get(RESERVED_ADMIN_EMAIL, RESERVED_ADMIN_ID);
+  if (!adminUser) {
+    db.prepare(`
+      INSERT INTO users (id, name, email, password, role, title, avatar, wallet_balance, total_sold, total_purchases, bio, status, created_at)
+      VALUES (?, 'Ankit Kumar Yadav', ?, ?, 'admin', 'Super Admin', 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=150&q=80', 0, 0, 0, 'Founder & Super Admin managing the StudySaathi Multi-Exam & Mentorship Ecosystem.', 'active', date('now'))
+    `).run(RESERVED_ADMIN_ID, RESERVED_ADMIN_EMAIL, hashPassword('admin123'));
+  } else {
+    if (!adminUser.password.startsWith('scrypt$')) {
+      db.prepare('UPDATE users SET password = ? WHERE id = ?').run(hashPassword(adminUser.password), adminUser.id);
+    }
+    db.prepare("UPDATE users SET role = 'admin', title = 'Super Admin' WHERE id = ? OR email = ?").run(RESERVED_ADMIN_ID, RESERVED_ADMIN_EMAIL);
+  }
+
+  const insertSetting = db.prepare('INSERT OR IGNORE INTO system_settings (setting_key, setting_value) VALUES (?, ?)');
+  insertSetting.run('platform_name', 'StudySaathi — Multi-Exam & Real Mentorship Network');
+  insertSetting.run('platform_commission', '10');
+  insertSetting.run('support_email', 'support@studysaathi.com');
+  insertSetting.run('announcement_enabled', '1');
+}
+
+// 3. Purge all seeded/sample/demo transactional data while preserving Admin & core configuration
+function purgeDemoData() {
+  const tablesToClear = [
+    'notes',
+    'orders',
+    'ncert_books',
+    'current_affairs',
+    'today_highlights',
+    'pyqs',
+    'support_tickets',
+    'activities',
+    'study_materials',
+    'payouts',
+    'announcements',
+    'mentors',
+    'mentor_applications',
+    'mentor_bookings',
+    'community_posts',
+    'community_replies',
+    'note_reviews',
+    'notifications',
+    'mentor_session_messages'
+  ];
+
+  const tx = db.transaction(() => {
+    for (const tbl of tablesToClear) {
+      db.prepare(`DELETE FROM ${tbl}`).run();
+    }
+    db.prepare('DELETE FROM users WHERE id != ? AND LOWER(email) != LOWER(?)').run(RESERVED_ADMIN_ID, RESERVED_ADMIN_EMAIL);
+    db.prepare('UPDATE users SET wallet_balance = 0, total_sold = 0, total_purchases = 0 WHERE id = ?').run(RESERVED_ADMIN_ID);
+  });
+
+  tx();
+  ensureCoreConfiguration();
+}
+
+initDatabase();
+
+db.purgeDemoData = purgeDemoData;
+db.ensureCoreConfiguration = ensureCoreConfiguration;
+db.hashPassword = hashPassword;
+db.verifyPassword = verifyPassword;
+db.signSessionToken = signSessionToken;
+
+module.exports = db;

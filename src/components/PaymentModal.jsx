@@ -1,0 +1,520 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { useApp } from '../context/AppContext';
+import { 
+  ShieldCheck, 
+  CreditCard, 
+  Smartphone, 
+  Building2, 
+  Wallet, 
+  CheckCircle2, 
+  X, 
+  Lock, 
+  ArrowRight,
+  Download,
+  QrCode
+} from 'lucide-react';
+
+function RazorpayPaymentButton({ buttonId = 'pl_P7Hy5PfOlQ2Uf2' }) {
+  const formRef = useRef(null);
+
+  useEffect(() => {
+    const container = formRef.current;
+    if (!container) return;
+    container.innerHTML = '';
+    const script = document.createElement('script');
+    script.src = 'https://checkout.razorpay.com/v1/payment-button.js';
+    script.setAttribute('data-payment_button_id', buttonId);
+    script.async = true;
+    container.appendChild(script);
+    return () => {
+      if (container) container.innerHTML = '';
+    };
+  }, [buttonId]);
+
+  return (
+    <div className="p-4 rounded-2xl bg-indigo-50/80 border border-indigo-200 space-y-2.5 text-center">
+      <div className="text-xs font-bold text-[#1B2124]">Official Razorpay Checkout Gateway</div>
+      <p className="text-[11px] text-slate-600">
+        Click the Razorpay button below to complete payment via UPI, Cards, Netbanking, or Wallets:
+      </p>
+      <div className="flex justify-center pt-1">
+        <form ref={formRef}></form>
+      </div>
+    </div>
+  );
+}
+
+export default function PaymentModal() {
+  const { 
+    paymentModalOpen, 
+    setPaymentModalOpen, 
+    paymentItem, 
+    clearCart, 
+    showToast, 
+    triggerConfetti,
+    refreshNotifications,
+    user,
+    setUser,
+    navigate
+  } = useApp();
+
+  const [paymentMethod, setPaymentMethod] = useState('razorpay'); // 'razorpay' | 'upi' | 'card' | 'netbanking' | 'wallet'
+  const [razorpayButtonId, setRazorpayButtonId] = useState('pl_P7Hy5PfOlQ2Uf2');
+  const [upiId, setUpiId] = useState('');
+  const [buyerName, setBuyerName] = useState(user?.name || '');
+  const [buyerEmail, setBuyerEmail] = useState(user?.email || '');
+  const [cardNumber, setCardNumber] = useState('');
+
+  useEffect(() => {
+    fetch('/api/config/payment')
+      .then(r => r.json())
+      .then(d => { if (d.razorpayButtonId) setRazorpayButtonId(d.razorpayButtonId); })
+      .catch(() => {});
+  }, []);
+  const [cardExpiry, setCardExpiry] = useState('');
+  const [cardCvv, setCardCvv] = useState('');
+  const [selectedBank, setSelectedBank] = useState('HDFC Bank');
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [isSuccess, setIsSuccess] = useState(false);
+  const [completedOrder, setCompletedOrder] = useState(null);
+
+  if (!paymentModalOpen || !paymentItem) return null;
+
+  const effectiveName = user?.name || buyerName.trim();
+  const effectiveEmail = user?.email || buyerEmail.trim();
+
+  const handlePay = async () => {
+    if (!effectiveEmail) {
+      showToast('Please enter your email or sign in to complete checkout', 'error');
+      return;
+    }
+    if (paymentMethod === 'upi' && paymentItem.amount > 0 && !upiId.trim()) {
+      showToast('Please enter your UPI ID (e.g. name@okaxis)', 'error');
+      return;
+    }
+
+    setIsProcessing(true);
+
+    try {
+      const response = await fetch('/api/orders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          userId: user?.id || '',
+          userName: effectiveName || effectiveEmail.split('@')[0],
+          userEmail: effectiveEmail,
+          resourceTitle: paymentItem.title,
+          resourceId: paymentItem.id || '',
+          amount: paymentItem.amount,
+          paymentMethod: paymentMethod.toUpperCase() + (paymentMethod === 'upi' && upiId ? ` (${upiId.trim()})` : '')
+        })
+      });
+
+      const data = await response.json();
+      if (!response.ok || !data.success) {
+        setIsProcessing(false);
+        showToast(data.error || 'Checkout failed', 'error');
+        return;
+      }
+
+      setIsProcessing(false);
+      setIsSuccess(true);
+      setCompletedOrder(data.order);
+      triggerConfetti();
+
+      if (user) {
+        setUser(prev => ({
+          ...prev,
+          walletBalance: data.updatedWalletBalance !== undefined ? data.updatedWalletBalance : prev.walletBalance,
+          totalPurchases: (prev.totalPurchases || 0) + 1
+        }));
+      }
+
+      if (paymentItem.isCart) {
+        clearCart();
+      }
+      if (refreshNotifications) refreshNotifications();
+    } catch (err) {
+      console.error(err);
+      setIsProcessing(false);
+      showToast('Network error while completing payment', 'error');
+    }
+  };
+
+  const handleDownloadReceipt = () => {
+    if (!completedOrder) return;
+    const text = [
+      'STUDYSAATHI OFFICIAL PAYMENT RECEIPT',
+      `Order ID: ${completedOrder.id}`,
+      `Buyer: ${completedOrder.userName || effectiveName} (${completedOrder.userEmail || effectiveEmail})`,
+      `Resource: ${completedOrder.resourceTitle}`,
+      `Amount Paid: INR ${completedOrder.amount}`,
+      `Status: ${completedOrder.status}`,
+      `Date: ${completedOrder.date}`
+    ].join('\n');
+    const blob = new Blob([text], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `StudySaathi_Receipt_${completedOrder.id.replace(/[^a-zA-Z0-9-]/g, '')}.txt`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast('Receipt downloaded');
+  };
+
+  const handleClose = () => {
+    setPaymentModalOpen(false);
+    setIsSuccess(false);
+    setIsProcessing(false);
+    setCompletedOrder(null);
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+      <div className="relative bg-white rounded-3xl max-w-lg w-full shadow-2xl border border-zinc-200 overflow-hidden animate-in fade-in zoom-in-95">
+        
+        {/* Header */}
+        <div className="bg-zinc-50 px-6 py-4 border-b border-zinc-200 flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-full bg-zinc-900 text-white flex items-center justify-center font-bold">
+              <Lock className="w-4 h-4 text-white" />
+            </div>
+            <div>
+              <h3 className="font-black text-zinc-900 text-base">Secure Checkout</h3>
+              <p className="text-[11px] text-zinc-500 font-medium">256-Bit SSL Encrypted Payment Gateway</p>
+            </div>
+          </div>
+          <button 
+            onClick={handleClose}
+            className="text-zinc-400 hover:text-zinc-700 p-1.5 rounded-full hover:bg-zinc-200 transition"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {isSuccess ? (
+          /* Payment Success State */
+          <div className="p-8 text-center">
+            <div className="w-18 h-18 bg-zinc-100 text-zinc-900 rounded-full flex items-center justify-center mx-auto mb-4 border border-zinc-300">
+              <CheckCircle2 className="w-10 h-10" />
+            </div>
+            <h4 className="text-2xl font-black text-zinc-900">Payment Confirmed!</h4>
+            <p className="text-sm text-zinc-500 mt-1">
+              Your order <span className="font-mono font-bold text-zinc-900">{completedOrder?.id}</span> is ready for instant access.
+            </p>
+
+            <div className="bg-zinc-50 rounded-2xl p-4 my-6 text-left border border-zinc-200 text-xs space-y-2.5">
+              <div className="flex justify-between">
+                <span className="text-zinc-500">Resource</span>
+                <span className="font-bold text-zinc-900 truncate max-w-xs">{completedOrder?.resourceTitle}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-zinc-500">Amount Paid</span>
+                <span className="font-black text-zinc-950 text-sm">₹{completedOrder?.amount}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-zinc-500">Payment Status</span>
+                <span className="text-white bg-black px-2.5 py-0.5 rounded font-bold">Completed</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-zinc-500">Date</span>
+                <span className="text-zinc-700 font-medium">{completedOrder?.date}</span>
+              </div>
+            </div>
+
+            <div className="flex flex-col sm:flex-row gap-3">
+              <button
+                onClick={() => {
+                  handleClose();
+                  navigate('profile');
+                  showToast('Access your purchased notes in My Profile');
+                }}
+                className="flex-1 bg-[#5A4BDA] hover:bg-[#4938C7] text-white font-bold py-3 px-4 rounded-xl text-sm transition shadow-md shadow-[#5A4BDA]/30"
+              >
+                Go to My Library
+              </button>
+              <button
+                onClick={handleDownloadReceipt}
+                className="flex-1 border border-zinc-300 hover:bg-zinc-50 text-zinc-800 font-bold py-3 px-4 rounded-xl text-sm transition flex items-center justify-center gap-1.5"
+              >
+                <Download className="w-4 h-4" /> Download Receipt
+              </button>
+            </div>
+          </div>
+        ) : (
+          /* Payment Form */
+          <div className="p-6">
+            
+            {/* Amount & Item Box */}
+            <div className="bg-black text-white rounded-2xl p-5 border border-zinc-800 mb-6 flex items-center justify-between">
+              <div>
+                <span className="text-[10px] text-zinc-400 font-bold uppercase tracking-wider block">Total Payable</span>
+                <div className="text-3xl font-black text-white mt-0.5">
+                  ₹{paymentItem.amount}
+                </div>
+                <div className="text-xs text-zinc-300 font-medium mt-1 truncate max-w-xs">
+                  {paymentItem.title}
+                </div>
+                <div className="text-[10px] text-zinc-500 font-mono mt-0.5">Order ID: {paymentItem.orderId || '#ORD-4587'}</div>
+              </div>
+              <div className="text-right">
+                <span className="inline-block bg-zinc-800 border border-zinc-700 text-white text-xs px-3 py-1 rounded-full font-bold">
+                  Instant Access
+                </span>
+              </div>
+            </div>
+
+            {/* Guest Buyer Contact Inputs if not logged in */}
+            {!user && (
+              <div className="mb-4 p-3.5 rounded-2xl bg-zinc-50 border border-zinc-200 space-y-2 text-xs">
+                <span className="font-bold text-zinc-800 block">Buyer Account Details</span>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <input
+                    type="text"
+                    placeholder="Full Name"
+                    value={buyerName}
+                    onChange={(e) => setBuyerName(e.target.value)}
+                    className="px-3 py-2 bg-white border border-zinc-200 rounded-xl focus:outline-none focus:border-zinc-900"
+                  />
+                  <input
+                    type="email"
+                    placeholder="Email Address"
+                    value={buyerEmail}
+                    onChange={(e) => setBuyerEmail(e.target.value)}
+                    className="px-3 py-2 bg-white border border-zinc-200 rounded-xl focus:outline-none focus:border-zinc-900"
+                  />
+                </div>
+              </div>
+            )}
+
+            {/* Payment Method Tabs */}
+            <div className="space-y-3 mb-6">
+              <label className="text-xs font-bold text-zinc-700 uppercase tracking-wider block">
+                Select Payment Mode
+              </label>
+
+              {/* Razorpay Live Gateway Option */}
+              <div 
+                onClick={() => setPaymentMethod('razorpay')}
+                className={`p-3.5 rounded-2xl border cursor-pointer transition flex items-center justify-between ${
+                  paymentMethod === 'razorpay' ? 'border-[#5A4BDA] bg-indigo-50/70 ring-1 ring-[#5A4BDA]' : 'border-zinc-200 hover:bg-zinc-50'
+                }`}
+              >
+                <div className="flex items-center gap-3">
+                  <div className="w-9 h-9 rounded-xl bg-[#5A4BDA] text-white flex items-center justify-center">
+                    <ShieldCheck className="w-5 h-5 text-white" />
+                  </div>
+                  <div>
+                    <div className="text-sm font-bold text-zinc-900">Razorpay Checkout (UPI / Cards / Netbanking)</div>
+                    <div className="text-xs text-zinc-500 font-medium">Official live Razorpay Payment Gateway</div>
+                  </div>
+                </div>
+                <input 
+                  type="radio" 
+                  name="payment" 
+                  checked={paymentMethod === 'razorpay'} 
+                  onChange={() => setPaymentMethod('razorpay')} 
+                  className="w-4 h-4 accent-[#5A4BDA]"
+                />
+              </div>
+
+              {paymentMethod === 'razorpay' && (
+                <RazorpayPaymentButton buttonId={razorpayButtonId} />
+              )}
+
+              {/* UPI Option */}
+              <div 
+                onClick={() => setPaymentMethod('upi')}
+                className={`p-3.5 rounded-2xl border cursor-pointer transition flex items-center justify-between ${
+                  paymentMethod === 'upi' ? 'border-black bg-zinc-100/70 ring-1 ring-black' : 'border-zinc-200 hover:bg-zinc-50'
+                }`}
+              >
+                <div className="flex items-center gap-3">
+                  <div className="w-9 h-9 rounded-xl bg-zinc-900 text-white flex items-center justify-center">
+                    <Smartphone className="w-5 h-5 text-white" />
+                  </div>
+                  <div>
+                    <div className="text-sm font-bold text-zinc-900">UPI (Google Pay, PhonePe, Paytm, BHIM)</div>
+                    <div className="text-xs text-zinc-500 font-medium">Zero transaction fees &amp; fastest confirmation</div>
+                  </div>
+                </div>
+                <input 
+                  type="radio" 
+                  name="payment" 
+                  checked={paymentMethod === 'upi'} 
+                  onChange={() => setPaymentMethod('upi')} 
+                  className="w-4 h-4 accent-black"
+                />
+              </div>
+
+              {paymentMethod === 'upi' && (
+                <div className="ml-4 pl-6 border-l-2 border-black py-2 space-y-3 animate-in fade-in">
+                  <div className="flex gap-2">
+                    <button type="button" className="text-xs px-3 py-1.5 rounded-lg border border-zinc-200 bg-white font-semibold hover:border-zinc-900">
+                      Google Pay
+                    </button>
+                    <button type="button" className="text-xs px-3 py-1.5 rounded-lg border border-zinc-200 bg-white font-semibold hover:border-zinc-900">
+                      PhonePe
+                    </button>
+                    <button type="button" className="text-xs px-3 py-1.5 rounded-lg border border-zinc-200 bg-white font-semibold hover:border-zinc-900">
+                      Paytm
+                    </button>
+                  </div>
+                  <div>
+                    <label className="text-[11px] text-zinc-600 font-bold block mb-1">Enter UPI VPA ID</label>
+                    <input
+                      type="text"
+                      value={upiId}
+                      onChange={(e) => setUpiId(e.target.value)}
+                      placeholder="e.g. yourname@oksbi"
+                      className="w-full text-xs px-3 py-2 border rounded-xl bg-white border-zinc-300 focus:outline-none focus:ring-1 focus:ring-black font-mono"
+                    />
+                  </div>
+                </div>
+              )}
+
+              {/* Card Option */}
+              <div 
+                onClick={() => setPaymentMethod('card')}
+                className={`p-3.5 rounded-2xl border cursor-pointer transition flex items-center justify-between ${
+                  paymentMethod === 'card' ? 'border-black bg-zinc-100/70 ring-1 ring-black' : 'border-zinc-200 hover:bg-zinc-50'
+                }`}
+              >
+                <div className="flex items-center gap-3">
+                  <div className="w-9 h-9 rounded-xl bg-zinc-900 text-white flex items-center justify-center">
+                    <CreditCard className="w-5 h-5 text-white" />
+                  </div>
+                  <div>
+                    <div className="text-sm font-bold text-zinc-900">Credit / Debit Card</div>
+                    <div className="text-xs text-zinc-500 font-medium">Visa, Mastercard, RuPay cards accepted</div>
+                  </div>
+                </div>
+                <input 
+                  type="radio" 
+                  name="payment" 
+                  checked={paymentMethod === 'card'} 
+                  onChange={() => setPaymentMethod('card')} 
+                  className="w-4 h-4 accent-black"
+                />
+              </div>
+
+              {paymentMethod === 'card' && (
+                <div className="ml-4 pl-6 border-l-2 border-black py-2 space-y-2.5 animate-in fade-in">
+                  <div>
+                    <label className="text-[11px] text-zinc-600 font-bold block">Card Number</label>
+                    <input
+                      type="text"
+                      value={cardNumber}
+                      onChange={(e) => setCardNumber(e.target.value)}
+                      className="w-full text-xs px-3 py-2 border rounded-xl bg-white border-zinc-300 focus:outline-none focus:ring-1 focus:ring-black font-mono"
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="text-[11px] text-zinc-600 font-bold block">Expiry (MM/YY)</label>
+                      <input
+                        type="text"
+                        value={cardExpiry}
+                        onChange={(e) => setCardExpiry(e.target.value)}
+                        className="w-full text-xs px-3 py-2 border rounded-xl bg-white border-zinc-300 focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[11px] text-zinc-600 font-bold block">CVV</label>
+                      <input
+                        type="password"
+                        maxLength="4"
+                        value={cardCvv}
+                        onChange={(e) => setCardCvv(e.target.value)}
+                        className="w-full text-xs px-3 py-2 border rounded-xl bg-white border-zinc-300 focus:outline-none"
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Net Banking */}
+              <div 
+                onClick={() => setPaymentMethod('netbanking')}
+                className={`p-3.5 rounded-2xl border cursor-pointer transition flex items-center justify-between ${
+                  paymentMethod === 'netbanking' ? 'border-black bg-zinc-100/70 ring-1 ring-black' : 'border-zinc-200 hover:bg-zinc-50'
+                }`}
+              >
+                <div className="flex items-center gap-3">
+                  <div className="w-9 h-9 rounded-xl bg-zinc-900 text-white flex items-center justify-center">
+                    <Building2 className="w-5 h-5 text-white" />
+                  </div>
+                  <div>
+                    <div className="text-sm font-bold text-zinc-900">Net Banking</div>
+                    <div className="text-xs text-zinc-500 font-medium">All major Indian banks supported</div>
+                  </div>
+                </div>
+                <input 
+                  type="radio" 
+                  name="payment" 
+                  checked={paymentMethod === 'netbanking'} 
+                  onChange={() => setPaymentMethod('netbanking')} 
+                  className="w-4 h-4 accent-black"
+                />
+              </div>
+
+              {/* Wallets */}
+              <div 
+                onClick={() => setPaymentMethod('wallet')}
+                className={`p-3.5 rounded-2xl border cursor-pointer transition flex items-center justify-between ${
+                  paymentMethod === 'wallet' ? 'border-black bg-zinc-100/70 ring-1 ring-black' : 'border-zinc-200 hover:bg-zinc-50'
+                }`}
+              >
+                <div className="flex items-center gap-3">
+                  <div className="w-9 h-9 rounded-xl bg-zinc-900 text-white flex items-center justify-center">
+                    <Wallet className="w-5 h-5 text-white" />
+                  </div>
+                  <div>
+                    <div className="text-sm font-bold text-zinc-900">StudySaathi Wallet</div>
+                    <div className="text-xs text-zinc-500 font-medium">
+                      {user ? `Available Balance: ₹${user.walletBalance || 0}` : 'Sign in to use StudySaathi Wallet'}
+                    </div>
+                  </div>
+                </div>
+                <input 
+                  type="radio" 
+                  name="payment" 
+                  checked={paymentMethod === 'wallet'} 
+                  onChange={() => setPaymentMethod('wallet')} 
+                  className="w-4 h-4 accent-black"
+                />
+              </div>
+            </div>
+
+            {/* Pay Button */}
+            <button
+              onClick={handlePay}
+              disabled={isProcessing}
+              className="w-full bg-[#5A4BDA] hover:bg-[#4938C7] disabled:opacity-75 text-white font-black py-3.5 px-6 rounded-2xl text-base shadow-lg shadow-[#5A4BDA]/30 transition flex items-center justify-center gap-2"
+            >
+              {isProcessing ? (
+                <>
+                  <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                  <span>Processing Secure Payment...</span>
+                </>
+              ) : (
+                <>
+                  <span>Pay Now ₹{paymentItem.amount}</span>
+                  <ArrowRight className="w-5 h-5" />
+                </>
+              )}
+            </button>
+
+            {/* Guarantee Footer */}
+            <div className="mt-4 flex items-center justify-center gap-2 text-xs text-zinc-500 font-medium">
+              <ShieldCheck className="w-4 h-4 text-zinc-800" />
+              <span>100% Encrypted Payment</span>
+              <span>•</span>
+              <span>Instant Download Access</span>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,963 @@
+{
+  "users": [
+    {
+      "id": "usr-1",
+      "name": "Ankit Kumar Yadav",
+      "email": "ankit.kumar@studysaathi.com",
+      "username": "ankit_admin",
+      "role": "admin",
+      "title": "Super Admin",
+      "avatar": "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80",
+      "walletBalance": 1250,
+      "totalSold": 24,
+      "totalPurchases": 18,
+      "joinedDate": "Jan 2024",
+      "bio": "UPSC CSE Aspirant | Building tools for serious civil service aspirants."
+    },
+    {
+      "id": "usr-2",
+      "name": "Riya Sharma",
+      "email": "riya.sharma@studysaathi.com",
+      "username": "riya_sharma",
+      "role": "seller",
+      "title": "Verified Seller",
+      "avatar": "https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=200&q=80",
+      "walletBalance": 8420,
+      "totalSold": 142,
+      "totalPurchases": 6,
+      "rating": 4.8,
+      "reviewsCount": 134,
+      "isVerified": true
+    },
+    {
+      "id": "usr-3",
+      "name": "Aman Verma",
+      "email": "aman.v@aspirant.org",
+      "username": "aman_verma",
+      "role": "student",
+      "title": "UPSC Aspirant",
+      "avatar": "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=200&q=80",
+      "walletBalance": 320,
+      "totalSold": 5,
+      "totalPurchases": 14
+    },
+    {
+      "id": "usr-1794109516429",
+      "name": "Ankit",
+      "email": "admin@gmail.com",
+      "username": "admin",
+      "role": "student",
+      "title": "Aspirant",
+      "avatar": "https://api.dicebear.com/7.x/avataaars/svg?seed=Ankit",
+      "walletBalance": 250,
+      "totalSold": 0,
+      "totalPurchases": 0,
+      "joinedDate": "Nov 2026",
+      "bio": "Aspirant on StudySaathi passionate about learning."
+    }
+  ],
+  "notes": [
+    {
+      "id": "note-1",
+      "title": "Polity Handwritten Notes",
+      "exam": "UPSC",
+      "subject": "Polity",
+      "format": "Handwritten",
+      "year": 2024,
+      "author": "Riya Sharma",
+      "authorAvatar": "https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=150&q=80",
+      "rating": 4.8,
+      "reviewsCount": 134,
+      "isVerifiedSeller": true,
+      "price": 49,
+      "originalPrice": 199,
+      "isFree": false,
+      "pages": 230,
+      "views": 14200,
+      "badge": "Best Seller",
+      "coverImage": "https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&w=600&q=80",
+      "previewImages": [
+        "https://images.unsplash.com/photo-1455390582262-044cdead277a?auto=format&fit=crop&w=700&q=80",
+        "https://images.unsplash.com/photo-1517842645767-c639042777db?auto=format&fit=crop&w=700&q=80",
+        "https://images.unsplash.com/photo-1506784983877-45594efa4cbe?auto=format&fit=crop&w=700&q=80",
+        "https://images.unsplash.com/photo-1456513080510-7bf3a84b82f8?auto=format&fit=crop&w=700&q=80"
+      ],
+      "keyHighlights": [
+        "230 pages comprehensive handwritten summary",
+        "Mindmaps & flowcharts for Articles 12 to 51A",
+        "Well structured & exam-oriented",
+        "Easy to understand mnemonics & landmark cases"
+      ],
+      "description": "Complete Polity notes covering Indian Constitution, Preamble, Fundamental Rights, Directive Principles, Fundamental Duties, Parliament, Supreme Court, High Courts, and Constitutional Bodies. Includes 2024-25 relevant judicial updates.",
+      "contentSample": "Article 21: Protection of Life and Personal Liberty. No person shall be deprived of his life or personal liberty except according to procedure established by law. Menaka Gandhi Case (1978) expanded this to 'Due Process of Law' ensuring just, fair and reasonable procedures.",
+      "downloads": 1250,
+      "createdAt": "2024-05-10"
+    },
+    {
+      "id": "note-2",
+      "title": "Modern History Notes",
+      "exam": "UPSC",
+      "subject": "History",
+      "format": "Handwritten",
+      "year": 2024,
+      "author": "Aman Verma",
+      "authorAvatar": "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=150&q=80",
+      "rating": 4.7,
+      "reviewsCount": 98,
+      "isVerifiedSeller": true,
+      "price": 59,
+      "originalPrice": 149,
+      "isFree": false,
+      "pages": 185,
+      "views": 9840,
+      "coverImage": "https://images.unsplash.com/photo-1461360370896-922624d12aa1?auto=format&fit=crop&w=600&q=80",
+      "previewImages": [
+        "https://images.unsplash.com/photo-1461360370896-922624d12aa1?auto=format&fit=crop&w=700&q=80",
+        "https://images.unsplash.com/photo-1455390582262-044cdead277a?auto=format&fit=crop&w=700&q=80"
+      ],
+      "keyHighlights": [
+        "185 pages chronological timeline (1757 - 1947)",
+        "Governor Generals, Congress sessions & Acts",
+        "Handmade summary tables for quick revision",
+        "Previous 15 years question themes marked"
+      ],
+      "description": "Comprehensive notes covering the advent of Europeans, Revolt of 1857, Socio-Religious Reform Movements, Gandhian Era, Indian National Army, and Partition.",
+      "contentSample": "1905 Swadeshi Movement launched against the partition of Bengal declared by Lord Curzon. Key personalities: Bal Gangadhar Tilak, Bipin Chandra Pal, Lala Lajpat Rai.",
+      "downloads": 870,
+      "createdAt": "2024-04-18"
+    },
+    {
+      "id": "note-3",
+      "title": "Geography Notes (PDF)",
+      "exam": "State PCS",
+      "subject": "Geography",
+      "format": "PDF",
+      "year": 2024,
+      "author": "Sneha Patel",
+      "authorAvatar": "https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=150&q=80",
+      "rating": 4.6,
+      "reviewsCount": 76,
+      "isVerifiedSeller": false,
+      "price": 39,
+      "originalPrice": 99,
+      "isFree": false,
+      "pages": 140,
+      "views": 7420,
+      "coverImage": "https://images.unsplash.com/photo-1524661135-423995f22d0b?auto=format&fit=crop&w=600&q=80",
+      "previewImages": [
+        "https://images.unsplash.com/photo-1524661135-423995f22d0b?auto=format&fit=crop&w=700&q=80"
+      ],
+      "keyHighlights": [
+        "140 pages with 65+ hand-drawn maps",
+        "Physical, Indian and World Geography",
+        "Monsoon mechanisms & River Drainage basins",
+        "Soil, Vegetation, Mineral resources tables"
+      ],
+      "description": "Well structured notes covering Geomorphology, Climatology, Oceanography, and Indian Physiography. Crucial for UPSC Prelims and BPSC/UPPSC.",
+      "contentSample": "Plate Tectonics: Proposed by Alfred Wegener in Continental Drift and refined by Morgan and McKenzie. Divergent boundaries create mid-oceanic ridges.",
+      "downloads": 620,
+      "createdAt": "2024-03-22"
+    },
+    {
+      "id": "note-4",
+      "title": "Economy Short Notes",
+      "exam": "UPSC",
+      "subject": "Economy",
+      "format": "PDF",
+      "year": 2024,
+      "author": "Karan Singh",
+      "authorAvatar": "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=150&q=80",
+      "rating": 4.8,
+      "reviewsCount": 65,
+      "isVerifiedSeller": true,
+      "price": 69,
+      "originalPrice": 199,
+      "isFree": false,
+      "pages": 195,
+      "views": 8900,
+      "coverImage": "https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?auto=format&fit=crop&w=600&q=80",
+      "previewImages": [
+        "https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?auto=format&fit=crop&w=700&q=80"
+      ],
+      "keyHighlights": [
+        "195 pages covering Macroeconomics & Budget 2024-25",
+        "Monetary Policy, RBI Tools (Repo, Reverse Repo, SDF)",
+        "Inflation indices (CPI vs WPI) demystified",
+        "Balance of Payments & External Sector"
+      ],
+      "description": "Indian Economy simplified for UPSC Prelims and Mains. Covers Core concepts, Banking reforms, Fiscal policy, External sector, and Economic Survey summaries.",
+      "contentSample": "Monetary Policy Committee (MPC): 6 members (3 RBI, 3 appointed by Central Govt). Repo rate is the policy rate under liquidity adjustment facility.",
+      "downloads": 780,
+      "createdAt": "2024-05-02"
+    },
+    {
+      "id": "note-5",
+      "title": "NCERT Class 11 – History (Download Link)",
+      "exam": "NCERT",
+      "subject": "History",
+      "format": "Official PDF",
+      "year": 2024,
+      "author": "NCERT Official",
+      "authorAvatar": "https://images.unsplash.com/photo-1532012164546-f432f2e3777f?auto=format&fit=crop&w=150&q=80",
+      "rating": 4.9,
+      "reviewsCount": 302,
+      "isVerifiedSeller": true,
+      "price": 0,
+      "originalPrice": 0,
+      "isFree": true,
+      "pages": 160,
+      "views": 24500,
+      "badge": "Official",
+      "coverImage": "https://images.unsplash.com/photo-1532012164546-f432f2e3777f?auto=format&fit=crop&w=600&q=80",
+      "previewImages": [
+        "https://images.unsplash.com/photo-1532012164546-f432f2e3777f?auto=format&fit=crop&w=700&q=80"
+      ],
+      "keyHighlights": [
+        "Official NCERT Themes in World History textbook",
+        "Early Societies, Nomadic Empires, Changing Traditions",
+        "Full original text with colored illustrations",
+        "Direct official download link"
+      ],
+      "description": "Themes in World History - Textbook in History for Class XI. Covers Writing and City Life, An Empire Across Three Continents, The Three Orders, Changing Cultural Traditions, and Paths to Modernisation.",
+      "contentSample": "Mesopotamia: The land between the Tigris and Euphrates rivers. Urban civilization developed with cuneiform writing on clay tablets.",
+      "downloads": 5400,
+      "createdAt": "2024-01-15"
+    },
+    {
+      "id": "note-6",
+      "title": "UPSC Prelims Previous Year Questions (Topic-wise)",
+      "exam": "UPSC",
+      "subject": "General Studies",
+      "format": "PDF",
+      "year": 2024,
+      "author": "StudyHub",
+      "authorAvatar": "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=crop&w=150&q=80",
+      "rating": 4.7,
+      "reviewsCount": 210,
+      "isVerifiedSeller": true,
+      "price": 99,
+      "originalPrice": 249,
+      "isFree": false,
+      "pages": 310,
+      "views": 18700,
+      "coverImage": "https://images.unsplash.com/photo-1456513080510-7bf3a84b82f8?auto=format&fit=crop&w=600&q=80",
+      "previewImages": [
+        "https://images.unsplash.com/photo-1456513080510-7bf3a84b82f8?auto=format&fit=crop&w=700&q=80"
+      ],
+      "keyHighlights": [
+        "310 pages: 2011 to 2024 solved questions",
+        "Segregated into Polity, History, Economy, Geography, Env",
+        "Detailed explanations with authentic references",
+        "Elimination techniques and trap analysis"
+      ],
+      "description": "Last 14 years UPSC CSE Prelims General Studies Paper-1 questions classified by subject and topic with verified answer keys and detailed conceptual clarity.",
+      "contentSample": "UPSC Prelims 2024 GS-1: With reference to Indian Constitution, 44th Constitutional Amendment Act 1978 introduced Article 300A, making right to property a legal right rather than fundamental right.",
+      "downloads": 2150,
+      "createdAt": "2024-06-01"
+    }
+  ],
+  "ncertBooks": [
+    {
+      "class": 7,
+      "subject": "History",
+      "bookTitle": "Our Pasts - I",
+      "board": "NCERT",
+      "code": "HIST-701",
+      "coverImage": "https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&w=400&q=80",
+      "totalPages": 112,
+      "chapters": [
+        {
+          "number": 1,
+          "title": "Tracing Changes Through A Thousand Years",
+          "pages": "1 - 14",
+          "summary": "An introduction to how maps, terms, and social-political groups evolved from the 8th to the 18th century.",
+          "content": [
+            "In this chapter, we look at cartography in medieval India. Arab geographer Al-Idrisi made a map in 1154 CE where south India was at the top.",
+            "Terminology changes over time: The term 'Hindustan' in 13th century by Minhaj-i-Siraj meant the areas of Punjab, Haryana, and lands between Ganga and Yamuna. Babur used it to describe geography and fauna.",
+            "New social and political groups emerged: Rajputs, Marathas, Sikhs, Jats, Kayasthas. Forest dwellers migrated as clearing of land for agriculture expanded.",
+            "Jatis formed their own rules and regulations managed by the Jati Panchayat. Regions like Delhi Sultanate and Mughal Empire encompassed multiple provinces."
+          ]
+        },
+        {
+          "number": 2,
+          "title": "Kings and Kingdoms",
+          "pages": "15 - 28",
+          "summary": "The emergence of new dynasties: Gurjara-Pratiharas, Rashtrakutas, Palas, Cholas and the tripartite struggle.",
+          "content": [
+            "By the 7th century, big landlords or warrior chiefs in different regions were recognized as samantas by kings.",
+            "Dantidurga, a Rashtrakuta chief, overthrew his Chalukya overlord and performed a ritual called hiranya-garbha (golden womb).",
+            "Administration: Kings took high-sounding titles like Maharajadhiraja, Tribhuvana-chakravartin. Revenue was extracted from peasants, cattle-keepers, and artisans.",
+            "Prashastis and Land Grants: Inscriptions on copper plates recorded grants of land given to Brahmanas."
+          ]
+        },
+        {
+          "number": 3,
+          "title": "The Delhi Sultans",
+          "pages": "29 - 44",
+          "summary": "The Delhi Sultanate from the Slave dynasty to Khaljis and Tughlaqs, expansion of the garrison towns.",
+          "content": [
+            "Delhi first became a capital of a kingdom under the Tomara Rajputs, who were defeated in the middle of the twelfth century by the Chauhans of Ajmer.",
+            "Raziya, daughter of Sultan Iltutmish, became Sultan in 1236. Chronicler Minhaj-i-Siraj recognized that she was more qualified than all her brothers, but courtiers were uncomfortable with a queen ruling.",
+            "Administration under Khaljis and Tughlaqs: Military commanders were appointed governors of territories called iqtas, and their holders were called iqtadars or muqtis."
+          ]
+        },
+        {
+          "number": 4,
+          "title": "The Mughal Empire",
+          "pages": "45 - 60",
+          "summary": "From Babur to Aurangzeb, Mansabdari system, revenue administration under Todar Mal, and Sulh-i-Kul.",
+          "content": [
+            "The Mughals were descendants of two great lineages of rulers: Genghis Khan and Timur. Babur succeeded to the throne of Ferghana in 1494 and captured Delhi in 1526 by defeating Ibrahim Lodi at Panipat.",
+            "Akbar's administration: Ain-i-Akbari written by Abul Fazl. Mansabdars received salaries as revenue assignments called jagirs.",
+            "Zabt and Zamindars: Akbar's revenue minister Todar Mal carried out a survey of crop yields and prices over a 10-year period (1570-1580)."
+          ]
+        }
+      ]
+    },
+    {
+      "class": 7,
+      "subject": "Geography",
+      "bookTitle": "Our Environment",
+      "board": "NCERT",
+      "code": "GEOG-701",
+      "coverImage": "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=400&q=80",
+      "totalPages": 85,
+      "chapters": [
+        {
+          "number": 1,
+          "title": "Environment",
+          "pages": "1 - 10",
+          "summary": "Components of environment: Natural, Human-made and Human beings.",
+          "content": [
+            "Environment is our basic life support system. It provides the air we breathe, the water we drink, the food we eat and the land where we live.",
+            "Lithosphere, Hydrosphere, Atmosphere and Biosphere interact to maintain ecological equilibrium."
+          ]
+        },
+        {
+          "number": 2,
+          "title": "Inside Our Earth",
+          "pages": "11 - 22",
+          "summary": "Crust, mantle, core and the rock cycle: Igneous, Sedimentary, Metamorphic.",
+          "content": [
+            "The uppermost layer over the earth's surface is called the crust. It is about 35 km on the continental masses and only 5 km on the ocean floors.",
+            "Continental mass constituents: Silica and Alumina (SIAL). Oceanic crust: Silica and Magnesium (SIMA)."
+          ]
+        }
+      ]
+    },
+    {
+      "class": 7,
+      "subject": "Civics",
+      "bookTitle": "Social and Political Life - II",
+      "board": "NCERT",
+      "code": "CIV-701",
+      "coverImage": "https://images.unsplash.com/photo-1589829545856-d10d557cf95f?auto=format&fit=crop&w=400&q=80",
+      "totalPages": 98,
+      "chapters": [
+        {
+          "number": 1,
+          "title": "On Equality",
+          "pages": "1 - 15",
+          "summary": "Universal adult franchise, equality in Indian democracy, Midday Meal scheme.",
+          "content": [
+            "The Indian Constitution recognizes every person as equal. This means that every individual in the country, including male and female persons from all castes, religion, tribes, educational and economic backgrounds are recognized as equal."
+          ]
+        }
+      ]
+    },
+    {
+      "class": 7,
+      "subject": "Science",
+      "bookTitle": "Science Class 7",
+      "board": "NCERT",
+      "code": "SCI-701",
+      "coverImage": "https://images.unsplash.com/photo-1532094349884-543bc11b234d?auto=format&fit=crop&w=400&q=80",
+      "totalPages": 160,
+      "chapters": [
+        {
+          "number": 1,
+          "title": "Nutrition in Plants",
+          "pages": "1 - 12",
+          "summary": "Autotrophic and Heterotrophic nutrition, photosynthesis, stomata and chlorophyll.",
+          "content": [
+            "Photosynthesis: Carbon dioxide + Water in presence of Sunlight and Chlorophyll produces Carbohydrates + Oxygen."
+          ]
+        }
+      ]
+    },
+    {
+      "class": 8,
+      "subject": "History",
+      "bookTitle": "Our Pasts - III",
+      "board": "NCERT",
+      "code": "HIST-801",
+      "coverImage": "https://images.unsplash.com/photo-1461360370896-922624d12aa1?auto=format&fit=crop&w=400&q=80",
+      "totalPages": 140,
+      "chapters": [
+        {
+          "number": 1,
+          "title": "How, When and Where",
+          "pages": "1 - 10",
+          "summary": "Periodisation of history by James Mill and contemporary historians.",
+          "content": [
+            "James Mill divided Indian history into Hindu, Muslim and British periods in 1817."
+          ]
+        }
+      ]
+    },
+    {
+      "class": 9,
+      "subject": "Polity",
+      "bookTitle": "Democratic Politics - I",
+      "board": "NCERT",
+      "code": "POL-901",
+      "coverImage": "https://images.unsplash.com/photo-1541872703-74c5e44368f9?auto=format&fit=crop&w=400&q=80",
+      "totalPages": 120,
+      "chapters": [
+        {
+          "number": 1,
+          "title": "What is Democracy? Why Democracy?",
+          "pages": "1 - 18",
+          "summary": "Core arguments for democracy, rule of law, and institutional checks.",
+          "content": [
+            "Democracy is a form of government in which the rulers are elected by the people."
+          ]
+        }
+      ]
+    },
+    {
+      "class": 10,
+      "subject": "History",
+      "bookTitle": "India and the Contemporary World - II",
+      "board": "NCERT",
+      "code": "HIST-101",
+      "coverImage": "https://images.unsplash.com/photo-1534447677768-be436bb09401?auto=format&fit=crop&w=400&q=80",
+      "totalPages": 180,
+      "chapters": [
+        {
+          "number": 1,
+          "title": "The Rise of Nationalism in Europe",
+          "pages": "1 - 26",
+          "summary": "Frederic Sorrieu painting, French Revolution, Napoleon, and nation-states.",
+          "content": [
+            "Nationalism emerged as a force in the 19th century causing profound political transformations."
+          ]
+        }
+      ]
+    },
+    {
+      "class": 11,
+      "subject": "History",
+      "bookTitle": "Themes in World History",
+      "board": "NCERT",
+      "code": "HIST-1101",
+      "coverImage": "https://images.unsplash.com/photo-1532012164546-f432f2e3777f?auto=format&fit=crop&w=400&q=80",
+      "totalPages": 210,
+      "chapters": [
+        {
+          "number": 1,
+          "title": "Writing and City Life",
+          "pages": "1 - 28",
+          "summary": "Mesopotamia civilisations, Ur, Uruk, cuneiform tablets, and bronze metallurgy.",
+          "content": [
+            "Mesopotamia is now part of the Republic of Iraq. The southern part was called Sumer and Akkad."
+          ]
+        }
+      ]
+    },
+    {
+      "class": 12,
+      "subject": "Polity",
+      "bookTitle": "Contemporary World Politics",
+      "board": "NCERT",
+      "code": "POL-1201",
+      "coverImage": "https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&w=400&q=80",
+      "totalPages": 195,
+      "chapters": [
+        {
+          "number": 1,
+          "title": "The End of Bipolarity",
+          "pages": "1 - 24",
+          "summary": "Collapse of USSR, Berlin Wall fall, Shock Therapy, and post-communist regimes.",
+          "content": [
+            "The Berlin Wall, which had been built at the height of the Cold War, was toppled by the people on 9 November 1989."
+          ]
+        }
+      ]
+    }
+  ],
+  "currentAffairs": [
+    {
+      "id": "ca-1",
+      "title": "India's Growth Story and the Road Ahead",
+      "category": "Economy",
+      "tag": "Economy",
+      "date": "25 June 2025",
+      "readTime": "5 min read",
+      "author": "Chief Economic Bureau",
+      "image": "https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?auto=format&fit=crop&w=600&q=80",
+      "excerpt": "India's GDP expansion continues to lead major global economies with resilient domestic demand, manufacturing capex, and robust digital exports.",
+      "content": "India continues to stand as one of the fastest growing major economies in the world. Driven by record infrastructure capex, expanding private sector investments under PLI schemes, and robust agricultural output following normal monsoons, headline GDP growth settled firmly around 7.2%. The Reserve Bank of India maintained a balanced monetary stance to keep inflation within the 4 (+/-2)% tolerance band. For UPSC aspirants, key focus areas include the distinction between headline and core CPI inflation, the role of Capital Expenditure multiplier effects, and trade balance dynamics.",
+      "prelimsPointers": [
+        "Capex multiplier is estimated between 2.4x to 3.0x in developing economies.",
+        "Core inflation excludes volatile food and fuel components.",
+        "Foreign direct investment (FDI) inflows in clean-tech manufacturing touched record levels."
+      ],
+      "mainsQuestion": "Analyze the significance of public capital expenditure in crowding-in private investment. What structural bottlenecks must India address to achieve sustained 8% growth over the next decade? (15 Marks, 250 Words)"
+    },
+    {
+      "id": "ca-2",
+      "title": "Climate Change & India's Response",
+      "category": "Environment",
+      "tag": "Environment",
+      "date": "24 June 2025",
+      "readTime": "4 min read",
+      "author": "Environment Desk",
+      "image": "https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?auto=format&fit=crop&w=600&q=80",
+      "excerpt": "Analyzing India's updated NDC targets, National Green Hydrogen Mission milestones, and adaptation financing challenges.",
+      "content": "India has made swift progress towards achieving its 'Panchamrit' climate goals committed at COP26. Non-fossil installed power capacity crossed 45% well ahead of the 2030 target. The National Green Hydrogen Mission has gained momentum with initial pilot tenders awarded for green ammonia production. However, climate adaptation and loss & damage financing from the developed world remain critical diplomatic flashpoints at UNFCCC negotiations.",
+      "prelimsPointers": [
+        "Panchamrit targets: 500 GW non-fossil energy, 50% renewable share by 2030, Net Zero by 2070.",
+        "National Green Hydrogen Mission aims for 5 MMT production capacity per annum by 2030.",
+        "India's LiFE (Lifestyle for Environment) movement is now part of multilateral declarations."
+      ],
+      "mainsQuestion": "Critically evaluate India's dual imperative of ensuring energy security while accelerating decarbonisation. How can cooperative federalism facilitate renewable energy grid integration? (10 Marks, 150 Words)"
+    },
+    {
+      "id": "ca-3",
+      "title": "India's Foreign Policy in a Changing World",
+      "category": "International Relations",
+      "tag": "International Relations",
+      "date": "23 June 2025",
+      "readTime": "6 min read",
+      "author": "Diplomatic Affairs Bureau",
+      "image": "https://images.unsplash.com/photo-1526778548025-fa2f459cd5c1?auto=format&fit=crop&w=600&q=80",
+      "excerpt": "Strategic autonomy, deepening Global South leadership, and navigating multipolar geopolitics across Quad, BRICS, and SCO.",
+      "content": "India's diplomatic strategy balances multipolar engagements with steadfast commitment to strategic autonomy. As a leading voice of the Global South, India continues to champion African Union integration into global governance, reform of the UN Security Council, and resilient supply chain partnerships. Bilateral defense and aerospace partnerships with key European partners and the US have reached new technological thresholds.",
+      "prelimsPointers": [
+        "Strategic Autonomy emphasizes issue-based alignment over traditional military alliances.",
+        "IMEC (India-Middle East-Europe Economic Corridor) aims to link India to Europe via Arabian Gulf.",
+        "Voice of Global South Summit was initiated by India to articulate developing nations' priorities."
+      ],
+      "mainsQuestion": "India's multi-alignment foreign policy allows it to bridge divergent global interests. Discuss how this approach enhances India's strategic leverage in the contemporary global order. (15 Marks, 250 Words)"
+    },
+    {
+      "id": "ca-4",
+      "title": "Digital India: Progress and Challenges",
+      "category": "Technology",
+      "tag": "Technology",
+      "date": "22 June 2025",
+      "readTime": "4 min read",
+      "author": "Tech & Governance Bureau",
+      "image": "https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=600&q=80",
+      "excerpt": "From UPI's global footprint to the India Semiconductor Mission and the Digital Personal Data Protection Act framework.",
+      "content": "The rollout of the Digital Personal Data Protection (DPDP) Act rules and the rapid expansion of UPI across Southeast Asia and the Gulf mark major milestones in India's digital governance. Concurrently, the IndiaAI Mission is deploying subsidized sovereign computing compute capacity to empower indigenous AI foundation models and startups.",
+      "prelimsPointers": [
+        "DPDP Act recognizes data principals and establishes the Data Protection Board of India.",
+        "UPI is managed by NPCI (National Payments Corporation of India), an initiative of RBI & IBA.",
+        "India Semiconductor Mission provides 50% fiscal support for setting up silicon fabs."
+      ],
+      "mainsQuestion": "How does Digital Public Infrastructure (DPI) foster inclusive governance in India? What privacy and cybersecurity challenges remain to be addressed? (10 Marks, 150 Words)"
+    }
+  ],
+  "todayHighlights": [
+    "PM Modi's state visit to France: Strategic aerospace and defence co-production roadmap agreed.",
+    "GDP growth remains steady at 7.2% as core manufacturing sectors register robust quarterly gains.",
+    "New Education Policy (NEP 2020) updates: Multidisciplinary credit framework implemented across 100+ universities.",
+    "ISRO's next solar exploration and lunar sample return missions announced for upcoming launch window."
+  ],
+  "pyqs": [
+    {
+      "id": "pyq-1",
+      "type": "prelims",
+      "exam": "UPSC CSE",
+      "stage": "Prelims",
+      "year": 2024,
+      "subject": "Polity",
+      "question": "Consider the following statements regarding the Fundamental Rights guaranteed under Part III of the Constitution of India:\n\n1. All fundamental rights are available against both the State and private individuals.\n2. Fundamental rights under Articles 20 and 21 cannot be suspended even during a National Emergency declared under Article 352.\n3. The Parliament can amend Fundamental Rights only with the ratification of half of the State Legislatures.\n\nWhich of the statements given above is/are correct?",
+      "options": [
+        "1 and 2 only",
+        "2 only",
+        "2 and 3 only",
+        "1, 2 and 3"
+      ],
+      "correctAnswerIndex": 1,
+      "explanation": "Statement 1 is incorrect: Most fundamental rights are available only against the arbitrary action of the State (e.g., Art 14, 19). However, a few (like Art 17 abolition of untouchability, Art 23 prohibition of human trafficking, Art 24) are also enforceable against private individuals.\n\nStatement 2 is correct: By virtue of the 44th Constitutional Amendment Act, 1978, the right to protection in respect of conviction for offences (Article 20) and the right to life and personal liberty (Article 21) cannot be suspended under any circumstances, even during a National Emergency under Article 352.\n\nStatement 3 is incorrect: Under Article 368, the Parliament can amend Fundamental Rights by a special majority of both Houses (majority of total membership and 2/3rd of members present and voting). Ratification by State legislatures is not required unless it alters federal provisions listed in the proviso to Article 368(2)."
+    },
+    {
+      "id": "pyq-2",
+      "type": "prelims",
+      "exam": "UPSC CSE",
+      "stage": "Prelims",
+      "year": 2024,
+      "subject": "Polity",
+      "question": "Which of the following are the constitutional functions of the Election Commission of India under Article 324?\n\n1. Superintendence, direction and control of the preparation of electoral rolls for elections to Parliament and State Legislatures.\n2. Conduct of elections to the offices of the President and Vice-President of India.\n3. Conduct of elections to Municipalities and Panchayats in the States.\n\nSelect the correct answer using the code given below:",
+      "options": [
+        "1 and 2 only",
+        "2 and 3 only",
+        "1 and 3 only",
+        "1, 2 and 3"
+      ],
+      "correctAnswerIndex": 0,
+      "explanation": "Statements 1 and 2 are correct: Article 324 vests the superintendence, direction, and control of elections to Parliament, State Legislatures, and the offices of President and Vice-President in the Election Commission of India.\n\nStatement 3 is incorrect: Elections to Municipalities and Panchayats are conducted by the respective State Election Commissions under Articles 243K and 243ZA, not by the Election Commission of India."
+    },
+    {
+      "id": "pyq-3",
+      "type": "prelims",
+      "exam": "UPSC CSE",
+      "stage": "Prelims",
+      "year": 2024,
+      "subject": "Polity",
+      "question": "The concept of federalism in the Constitution of India is best described as which of the following?",
+      "options": [
+        "An indestructible Union of destructible States with strong unitary bias.",
+        "A classical confederation formed by an agreement among sovereign States.",
+        "A dual polity where States have complete constitutional sovereignty to secede.",
+        "A unitary system where States function merely as administrative delegates."
+      ],
+      "correctAnswerIndex": 0,
+      "explanation": "Option A is correct: Dr. B.R. Ambedkar famously remarked in the Constituent Assembly that the Indian Federation is an indestructible Union of destructible units. Parliament can redraw state boundaries or change names under Article 3 without state consent, but States have no right to secede (Article 1: 'India, that is Bharat, shall be a Union of States'). It is often termed 'Quasi-federal' with a strong unitary tilt in times of emergency."
+    },
+    {
+      "id": "pyq-4",
+      "type": "mains",
+      "exam": "UPSC CSE",
+      "stage": "Mains",
+      "year": 2024,
+      "subject": "Polity",
+      "question": "Discuss the role of the Supreme Court of India in protecting the rights of citizens and deepening constitutional democracy. How has the doctrine of basic structure contributed to this? (15 Marks, 250 Words)",
+      "modelAnswer": {
+        "structure": [
+          "Introduction: Define the Supreme Court as the 'guarantor and protector of fundamental rights' under Article 32 and guardian of the Constitution.",
+          "Role in Rights Protection: Public Interest Litigation (PIL) revolution (Bandhua Mukti Morcha, Hussainara Khatoon), expansion of Article 21 (Right to Privacy in Puttaswamy case, Right to Clean Environment in Subhash Kumar).",
+          "Deepening Constitutional Democracy: Striking down unconstitutional executive actions, electoral transparency (ADR case for disclosure of candidate antecedents, striking down Electoral Bonds scheme in 2024).",
+          "Doctrine of Basic Structure: Kesavananda Bharati (1973) established that Parliament's amending power under Article 368 is not unlimited; judicial review, rule of law, and free & fair elections are unalterable pillars.",
+          "Conclusion: Emphasize the delicate balance between judicial activism and judicial restraint to preserve separation of powers."
+        ]
+      }
+    },
+    {
+      "id": "pyq-5",
+      "type": "mains",
+      "exam": "UPSC CSE",
+      "stage": "Mains",
+      "year": 2023,
+      "subject": "Economy",
+      "question": "Examine the challenges and opportunities associated with India's green energy transition. How can equitable financing bridge the clean energy deficit? (10 Marks, 150 Words)",
+      "modelAnswer": {
+        "structure": [
+          "Introduction: Context of India's Panchamrit targets (500 GW non-fossil by 2030) and Net-Zero 2070 goal.",
+          "Opportunities: Reduced crude import bill, job creation in solar/battery supply chains, leadership in ISA and Green Hydrogen.",
+          "Challenges: High grid integration costs, intermittency requiring battery storage (BESS), import reliance on critical minerals like Lithium and Cobalt, Discom financial health.",
+          "Financing Imperative: Sovereign Green Bonds, concessional climate funds from multilateral development banks, Viability Gap Funding for offshore wind.",
+          "Conclusion: Sustainable and just transition ensuring energy affordability for vulnerable populations."
+        ]
+      }
+    }
+  ],
+  "orders": [
+    {
+      "id": "#ORD-2573",
+      "userName": "Ankit Kumar Yadav",
+      "userEmail": "ankit.kumar@studysaathi.com",
+      "resourceTitle": "Polity Handwritten Notes",
+      "resourceId": "note-1",
+      "amount": 49,
+      "status": "Completed",
+      "date": "04 Nov 2026",
+      "paymentMethod": "UPI (ankit.aspirant@okaxis)"
+    },
+    {
+      "id": "ORD-4587",
+      "userName": "Priya Singh",
+      "userEmail": "priya@gmail.com",
+      "resourceTitle": "Polity Notes (Handwritten)",
+      "resourceId": "note-1",
+      "amount": 299,
+      "status": "Completed",
+      "date": "25 Jun 2025",
+      "paymentMethod": "UPI (Google Pay)"
+    },
+    {
+      "id": "ORD-4586",
+      "userName": "Rahul Kumar",
+      "userEmail": "rahul.k@upsc.org",
+      "resourceTitle": "NCERT Class 11 – History (Link)",
+      "resourceId": "note-5",
+      "amount": 0,
+      "status": "Completed",
+      "date": "25 Jun 2025",
+      "paymentMethod": "Free Download"
+    },
+    {
+      "id": "ORD-4585",
+      "userName": "Simran Yadav",
+      "userEmail": "simran.y@gmail.com",
+      "resourceTitle": "Economy Notes (PDF)",
+      "resourceId": "note-4",
+      "amount": 199,
+      "status": "Processing",
+      "date": "24 Jun 2025",
+      "paymentMethod": "Credit Card"
+    },
+    {
+      "id": "ORD-4584",
+      "userName": "Aman Verma",
+      "userEmail": "aman.v@aspirant.org",
+      "resourceTitle": "Geography Notes (Typed)",
+      "resourceId": "note-3",
+      "amount": 149,
+      "status": "Completed",
+      "date": "24 Jun 2025",
+      "paymentMethod": "Net Banking (HDFC)"
+    },
+    {
+      "id": "ORD-4583",
+      "userName": "Neha Gupta",
+      "userEmail": "neha.g@gmail.com",
+      "resourceTitle": "Current Affairs (May 2025)",
+      "resourceId": "ca-1",
+      "amount": 99,
+      "status": "Completed",
+      "date": "23 Jun 2025",
+      "paymentMethod": "UPI (PhonePe)"
+    }
+  ],
+  "adminStats": {
+    "totalUsers": 12480,
+    "totalUsersChange": "+12%",
+    "totalNotesListed": 3842,
+    "totalNotesChange": "+18%",
+    "totalOrders": 1207,
+    "totalOrdersChange": "+22%",
+    "revenueThisMonth": 148369,
+    "revenueChange": "+28%",
+    "chartTimeline": [
+      "Jun 18",
+      "Jun 19",
+      "Jun 20",
+      "Jun 21",
+      "Jun 22",
+      "Jun 23",
+      "Jun 24",
+      "Jun 25"
+    ],
+    "chartData": {
+      "orders": [
+        540,
+        620,
+        710,
+        890,
+        940,
+        1050,
+        1150,
+        1206
+      ],
+      "users": [
+        11200,
+        11450,
+        11700,
+        11950,
+        12100,
+        12250,
+        12380,
+        12480
+      ],
+      "revenue": [
+        92000,
+        101000,
+        114000,
+        128000,
+        133000,
+        139000,
+        144500,
+        148320
+      ]
+    },
+    "categoryBreakdown": [
+      {
+        "name": "UPSC",
+        "percentage": 32,
+        "count": 1229,
+        "color": "#2563EB"
+      },
+      {
+        "name": "State PCS",
+        "percentage": 18,
+        "count": 691,
+        "color": "#06B6D4"
+      },
+      {
+        "name": "SSC",
+        "percentage": 14,
+        "count": 538,
+        "color": "#10B981"
+      },
+      {
+        "name": "Banking",
+        "percentage": 10,
+        "count": 384,
+        "color": "#F59E0B"
+      },
+      {
+        "name": "Railway",
+        "percentage": 8,
+        "count": 307,
+        "color": "#EF4444"
+      },
+      {
+        "name": "Others",
+        "percentage": 18,
+        "count": 693,
+        "color": "#8B5CF6"
+      }
+    ],
+    "topSellingNotes": [
+      {
+        "id": "note-1",
+        "title": "Polity Handwritten Notes",
+        "tag": "UPSC",
+        "rating": 4.8,
+        "reviews": 320,
+        "price": 299,
+        "image": "https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&w=120&q=80"
+      },
+      {
+        "id": "note-4",
+        "title": "Indian Economy – Complete Notes",
+        "tag": "UPSC",
+        "rating": 4.7,
+        "reviews": 210,
+        "price": 249,
+        "image": "https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?auto=format&fit=crop&w=120&q=80"
+      },
+      {
+        "id": "note-5",
+        "title": "NCERT Class 11 – History",
+        "tag": "NCERT",
+        "rating": 4.6,
+        "reviews": 180,
+        "price": 0,
+        "image": "https://images.unsplash.com/photo-1532012164546-f432f2e3777f?auto=format&fit=crop&w=120&q=80"
+      },
+      {
+        "id": "note-3",
+        "title": "Geography Notes",
+        "tag": "UPSC",
+        "rating": 4.5,
+        "reviews": 145,
+        "price": 199,
+        "image": "https://images.unsplash.com/photo-1524661135-423995f22d0b?auto=format&fit=crop&w=120&q=80"
+      },
+      {
+        "id": "ca-1",
+        "title": "Current Affairs (May 2025)",
+        "tag": "UPSC",
+        "rating": 4.4,
+        "reviews": 120,
+        "price": 99,
+        "image": "https://images.unsplash.com/photo-1526778548025-fa2f459cd5c1?auto=format&fit=crop&w=120&q=80"
+      }
+    ],
+    "platformHealth": {
+      "website": "Online",
+      "database": "Online",
+      "paymentGateway": "Online",
+      "fileStorage": "Online"
+    },
+    "recentActivities": [
+      {
+        "id": 1793737405211,
+        "type": "order",
+        "title": "Order placed",
+        "desc": "#ORD-2573 – ₹49 by Ankit Kumar Yadav",
+        "time": "Just now",
+        "icon": "cart"
+      },
+      {
+        "id": 1,
+        "type": "upload",
+        "title": "New note uploaded",
+        "desc": "Indian Economy – Complete Notes by Riya Sharma",
+        "time": "2 hours ago",
+        "icon": "upload"
+      },
+      {
+        "id": 2,
+        "type": "user",
+        "title": "New user registered",
+        "desc": "Aman Verma (UPSC Aspirant)",
+        "time": "3 hours ago",
+        "icon": "user"
+      },
+      {
+        "id": 3,
+        "type": "order",
+        "title": "Order placed",
+        "desc": "#ORD-4587 – ₹299 by Priya Singh",
+        "time": "4 hours ago",
+        "icon": "cart"
+      },
+      {
+        "id": 4,
+        "type": "seller",
+        "title": "New seller request",
+        "desc": "Rahul Mehta – Approved",
+        "time": "5 hours ago",
+        "icon": "shield"
+      },
+      {
+        "id": 5,
+        "type": "resource",
+        "title": "NCERT resource updated",
+        "desc": "Class 10 – History (Link)",
+        "time": "6 hours ago",
+        "icon": "book"
+      },
+      {
+        "id": 6,
+        "type": "support",
+        "title": "Support ticket",
+        "desc": "User reported broken link",
+        "time": "7 hours ago",
+        "icon": "headphones"
+      }
+    ]
+  },
+  "communityDiscussions": [
+    {
+      "id": "post-1",
+      "author": "Pooja Deshmukh",
+      "authorAvatar": "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=120&q=80",
+      "time": "2 hours ago",
+      "exam": "UPSC CSE",
+      "subject": "Polity",
+      "title": "How to approach Governor's discretionary powers under Art 163 vs 200?",
+      "body": "Recently there has been significant debate on the Governor withholding assent to bills passed by state legislatures. What are the key judicial benchmarks like Nabam Rebia (2016) and Shamsher Singh (1974)?",
+      "upvotes": 42,
+      "repliesCount": 8,
+      "replies": [
+        {
+          "id": "rep-1",
+          "author": "Ankit Kumar Yadav",
+          "authorRole": "Super Admin",
+          "time": "1 hour ago",
+          "body": "Great question Pooja! In Shamsher Singh (1974), the 7-judge bench established that the Governor must act on aid and advice except where expressly permitted by the Constitution. Also reference the recent Punjab and Tamil Nadu governor orders where SC held Governor cannot sit indefinitely on bills under Article 200."
+        }
+      ]
+    },
+    {
+      "id": "post-2",
+      "author": "Vikram Rathore",
+      "authorAvatar": "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=120&q=80",
+      "time": "5 hours ago",
+      "exam": "State PCS",
+      "subject": "Economy",
+      "title": "Can someone explain the impact of RBI's Standing Deposit Facility (SDF)?",
+      "body": "I am confused how SDF replaced reverse repo as the operative floor rate without requiring collateral. Can someone break it down?",
+      "upvotes": 28,
+      "repliesCount": 5,
+      "replies": []
+    }
+  ]
+}
