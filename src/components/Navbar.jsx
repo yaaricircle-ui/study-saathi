@@ -177,16 +177,6 @@ export default function Navbar() {
               <span>1-on-1 Mentors</span>
             </button>
             <button
-              onClick={() => navigate('classes')}
-              className={`px-2.5 py-2 rounded-lg transition whitespace-nowrap ${
-                currentPage === 'classes'
-                  ? 'text-[#5A4BDA] font-extrabold bg-indigo-50'
-                  : 'text-slate-700 hover:text-[#5A4BDA] hover:bg-slate-50'
-              }`}
-            >
-              Classes
-            </button>
-            <button
               onClick={() => navigate('ncert')}
               className={`px-2.5 py-2 rounded-lg transition whitespace-nowrap ${
                 currentPage === 'ncert'
@@ -205,16 +195,6 @@ export default function Navbar() {
               }`}
             >
               News &amp; Media
-            </button>
-            <button
-              onClick={() => navigate('community')}
-              className={`px-2.5 py-2 rounded-lg transition whitespace-nowrap ${
-                currentPage === 'community'
-                  ? 'text-[#5A4BDA] font-extrabold bg-indigo-50'
-                  : 'text-slate-700 hover:text-[#5A4BDA] hover:bg-slate-50'
-              }`}
-            >
-              Doubts
             </button>
             <button
               onClick={() => navigate('pyqs')}
@@ -288,7 +268,7 @@ export default function Navbar() {
                     <Users className="w-4 h-4 text-zinc-700" />
                     <div>
                       <div className="font-bold">Study Community</div>
-                      <div className="text-[10px] text-zinc-500 font-normal">Peer doubts &amp; discussion</div>
+                      <div className="text-[10px] text-zinc-500 font-normal">Doubts, Study Groups &amp; Live Chat</div>
                     </div>
                   </button>
                   <button

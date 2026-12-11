@@ -1829,6 +1829,26 @@ app.post('/api/ncert/test-attempts', (req, res) => {
   });
 });
 
+app.get('/api/admin/ncert-attempts', (req, res) => {
+  const attempts = db.prepare('SELECT * FROM ncert_test_attempts ORDER BY created_at DESC LIMIT 100').all();
+  const totalAttempts = attempts.length;
+  const avgAccuracy = totalAttempts > 0 ? Math.round(attempts.reduce((s, a) => s + (a.accuracy_pct || 0), 0) / totalAttempts) : 0;
+  res.json({ attempts, stats: { totalAttempts, avgAccuracy } });
+});
+
+app.get('/api/config/rules', (req, res) => {
+  res.json({
+    allowStudentNewsPost: getSetting('allow_student_news_post', 'true') !== 'false',
+    allowStudentStudyGroups: getSetting('allow_student_study_groups', 'true') !== 'false',
+    allowStudentDoubts: getSetting('allow_student_doubts', 'true') !== 'false'
+  });
+});
+
+app.get('/api/newsletter/subscribers', (req, res) => {
+  const subscribers = db.prepare('SELECT * FROM newsletter_subscribers ORDER BY created_at DESC').all();
+  res.json({ subscribers });
+});
+
 // NEWS & MEDIA / Newsletter & Editorial Briefs
 app.get('/api/current-affairs', (req, res) => {
   const commentCountStmt = db.prepare('SELECT COUNT(*) as cnt FROM news_comments WHERE news_id = ?');
@@ -1860,6 +1880,9 @@ app.get('/api/current-affairs', (req, res) => {
 
 app.post('/api/current-affairs', upload.single('mediaFile'), (req, res) => {
   const { title, category, excerpt, content, prelimsPointers, mainsQuestion, author, authorRole, authorEmail, period, image, readTime, mediaType, mediaUrl } = req.body || {};
+  if (String(authorRole || '').toLowerCase() !== 'admin' && getSetting('allow_student_news_post', 'true') === 'false') {
+    return res.status(403).json({ error: 'Student & public News & Media posting is currently paused by Admin rules.' });
+  }
   if (!title || !title.trim() || !content || !content.trim()) {
     return res.status(400).json({ error: 'Title and descriptive content are required' });
   }
@@ -2154,6 +2177,9 @@ app.get('/api/community', (req, res) => {
 });
 
 app.post('/api/community', (req, res) => {
+  if (String(req.body?.authorRole || '').toLowerCase() !== 'admin' && getSetting('allow_student_doubts', 'true') === 'false') {
+    return res.status(403).json({ error: 'Posting new doubts is currently paused by Admin rules.' });
+  }
   const { title, body, subject, author, authorId, authorRole } = req.body;
   if (!title || !title.trim()) return res.status(400).json({ error: 'Question title is required' });
 
@@ -2229,6 +2255,9 @@ app.get('/api/community/groups', (req, res) => {
 });
 
 app.post('/api/community/groups', (req, res) => {
+  if (String(req.body?.creatorRole || '').toLowerCase() !== 'admin' && getSetting('allow_student_study_groups', 'true') === 'false') {
+    return res.status(403).json({ error: 'Creating new Study Groups is currently disabled by Admin rules.' });
+  }
   const { name, subject, description, creatorName, creatorEmail } = req.body || {};
   if (!name || !name.trim()) return res.status(400).json({ error: 'Group name is required' });
   const id = 'GRP-' + Date.now();
@@ -2272,6 +2301,18 @@ app.post('/api/community/groups/:id/messages', (req, res) => {
     success: true,
     messageObj: { id: info.lastInsertRowid, group_id: req.params.id, sender_name: senderName || 'Student', sender_role: senderRole || 'Student', message: message.trim(), created_at: now }
   });
+});
+
+app.delete('/api/community/:id', (req, res) => {
+  db.prepare('DELETE FROM community_replies WHERE post_id = ?').run(req.params.id);
+  db.prepare('DELETE FROM community_posts WHERE id = ?').run(req.params.id);
+  res.json({ success: true, message: 'Community doubt post deleted' });
+});
+
+app.delete('/api/community/groups/:id', (req, res) => {
+  db.prepare('DELETE FROM study_group_messages WHERE group_id = ?').run(req.params.id);
+  db.prepare('DELETE FROM study_groups WHERE id = ?').run(req.params.id);
+  res.json({ success: true, message: 'Study group deleted' });
 });
 
 // Notifications API

@@ -88,6 +88,10 @@ export default function AdminDashboardPage({ standalone = false }) {
   const [mentorAppFilter, setMentorAppFilter] = useState('all');
   const [systemSettings, setSystemSettings] = useState({});
   const [diagnosticsData, setDiagnosticsData] = useState(null);
+  const [communityPostsList, setCommunityPostsList] = useState([]);
+  const [studyGroupsList, setStudyGroupsList] = useState([]);
+  const [newsletterSubscribers, setNewsletterSubscribers] = useState([]);
+  const [ncertAttemptsList, setNcertAttemptsList] = useState([]);
 
   // Direct Add Mentor form states
   const [mName, setMName] = useState('');
@@ -236,9 +240,34 @@ export default function AdminDashboardPage({ standalone = false }) {
         const ncData = await ncRes.json();
         setNcertList(ncData.books || []);
       } else if (activeMenu === 'Current Affairs') {
-        const caRes = await fetch('/api/current-affairs');
+        const [caRes, subRes] = await Promise.all([
+          fetch('/api/current-affairs'),
+          fetch('/api/newsletter/subscribers')
+        ]);
         const caData = await caRes.json();
         setCurrentAffairsList(caData.articles || []);
+        if (subRes.ok) {
+          const subData = await subRes.json();
+          setNewsletterSubscribers(subData.subscribers || []);
+        }
+      } else if (activeMenu === 'Community & Rules') {
+        const [cRes, gRes, sRes, naRes, subRes] = await Promise.all([
+          fetch('/api/community'),
+          fetch('/api/community/groups'),
+          fetch('/api/admin/settings'),
+          fetch('/api/admin/ncert-attempts'),
+          fetch('/api/newsletter/subscribers')
+        ]);
+        const cData = await cRes.json();
+        const gData = await gRes.json();
+        const sData = await sRes.json();
+        const naData = await naRes.json();
+        const subData = await subRes.json();
+        setCommunityPostsList(cData.discussions || []);
+        setStudyGroupsList(gData.groups || []);
+        setSystemSettings(sData.settings || {});
+        setNcertAttemptsList(naData.attempts || []);
+        setNewsletterSubscribers(subData.subscribers || []);
       } else if (activeMenu === 'PYQs') {
         const pRes = await fetch('/api/pyqs');
         const pData = await pRes.json();
@@ -1057,6 +1086,7 @@ export default function AdminDashboardPage({ standalone = false }) {
     { title: 'Notes & Resources', icon: FileText },
     { title: 'NCERT Books', icon: BookOpen },
     { title: 'Current Affairs', icon: Calendar },
+    { title: 'Community & Rules', icon: Users },
     { title: 'PYQs', icon: HelpCircle },
     { title: 'Study Materials', icon: FolderOpen },
     { title: 'Orders & Sales', icon: ShoppingCart },
@@ -2739,6 +2769,158 @@ export default function AdminDashboardPage({ standalone = false }) {
             </div>
           )}
 
+          {/* SECTION 8B: COMMUNITY, STUDY GROUPS, NCERT PROGRESS & PLATFORM RULES */}
+          {activeMenu === 'Community & Rules' && (
+            <div className="space-y-6 animate-in fade-in">
+              {/* Platform Rules Control */}
+              <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-4">
+                <div>
+                  <h2 className="text-xl font-bold text-slate-900">Admin Feature Controls &amp; Platform Rules</h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Control what students and visitors can post across Doubts, Study Groups, and News &amp; Media.
+                  </p>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+                  {[
+                    { key: 'allow_student_doubts', label: 'Allow Posting Doubts', desc: 'Students can post public doubts in Study Community' },
+                    { key: 'allow_student_study_groups', label: 'Allow Study Groups & Chat', desc: 'Students can create & chat in study groups' },
+                    { key: 'allow_student_news_post', label: 'Allow Public News & Media Posts', desc: 'Students & mentors can publish to News & Media' }
+                  ].map(rule => {
+                    const enabled = systemSettings[rule.key] !== 'false';
+                    return (
+                      <div key={rule.key} className="p-4 rounded-2xl border border-slate-200 bg-slate-50/70 flex flex-col justify-between gap-3">
+                        <div>
+                          <div className="font-bold text-slate-900">{rule.label}</div>
+                          <p className="text-[11px] text-slate-500 mt-1">{rule.desc}</p>
+                        </div>
+                        <button
+                          onClick={async () => {
+                            const nextVal = enabled ? 'false' : 'true';
+                            await fetch('/api/admin/settings', {
+                              method: 'PUT',
+                              headers: { 'Content-Type': 'application/json' },
+                              body: JSON.stringify({ [rule.key]: nextVal })
+                            });
+                            setSystemSettings(prev => ({ ...prev, [rule.key]: nextVal }));
+                            showToast(`${rule.label} ${nextVal === 'true' ? 'enabled' : 'disabled'}`);
+                          }}
+                          className={`px-3.5 py-2 rounded-xl font-bold transition ${
+                            enabled ? 'bg-[#0F766E] text-white' : 'bg-rose-600 text-white'
+                          }`}
+                        >
+                          {enabled ? 'Enabled (Click to Pause)' : 'Paused (Click to Enable)'}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Study Groups & Public Doubts Moderation */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-4">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-base font-bold text-slate-900">Student Study Groups ({studyGroupsList.length})</h3>
+                  </div>
+                  {studyGroupsList.length === 0 ? (
+                    <div className="py-8 text-center text-xs text-slate-400">No study groups created yet.</div>
+                  ) : (
+                    <div className="divide-y divide-slate-100 text-xs max-h-80 overflow-y-auto">
+                      {studyGroupsList.map(g => (
+                        <div key={g.id} className="py-3 flex items-center justify-between gap-3">
+                          <div>
+                            <div className="font-bold text-slate-900">{g.name}</div>
+                            <div className="text-[11px] text-slate-500">{g.subject} • {g.members_count || 1} members • {g.messagesCount || 0} msgs</div>
+                          </div>
+                          <button
+                            onClick={async () => {
+                              await fetch(`/api/community/groups/${g.id}`, { method: 'DELETE' });
+                              setStudyGroupsList(prev => prev.filter(x => x.id !== g.id));
+                              showToast('Study group deleted');
+                            }}
+                            className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg"
+                            title="Delete Group"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-4">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-base font-bold text-slate-900">Public Doubts Feed ({communityPostsList.length})</h3>
+                  </div>
+                  {communityPostsList.length === 0 ? (
+                    <div className="py-8 text-center text-xs text-slate-400">No doubts posted yet.</div>
+                  ) : (
+                    <div className="divide-y divide-slate-100 text-xs max-h-80 overflow-y-auto">
+                      {communityPostsList.map(p => (
+                        <div key={p.id} className="py-3 flex items-center justify-between gap-3">
+                          <div className="min-w-0">
+                            <div className="font-bold text-slate-900 truncate">{p.title}</div>
+                            <div className="text-[11px] text-slate-500">{p.subject} • By {p.author} • {p.repliesCount || 0} replies</div>
+                          </div>
+                          <button
+                            onClick={async () => {
+                              await fetch(`/api/community/${p.id}`, { method: 'DELETE' });
+                              setCommunityPostsList(prev => prev.filter(x => x.id !== p.id));
+                              showToast('Doubt post removed');
+                            }}
+                            className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg shrink-0"
+                            title="Delete Doubt"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Recent NCERT Test Attempts & Newsletter Subscribers */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-4">
+                  <h3 className="text-base font-bold text-slate-900">Recent Student NCERT Test Attempts ({ncertAttemptsList.length})</h3>
+                  {ncertAttemptsList.length === 0 ? (
+                    <div className="py-8 text-center text-xs text-slate-400">No NCERT chapter tests submitted yet.</div>
+                  ) : (
+                    <div className="divide-y divide-slate-100 text-xs max-h-72 overflow-y-auto">
+                      {ncertAttemptsList.slice(0, 20).map(att => (
+                        <div key={att.id} className="py-2.5 flex items-center justify-between gap-2">
+                          <div>
+                            <div className="font-bold text-slate-900">{att.user_name || att.user_email} • Class {att.class_num} {att.subject}</div>
+                            <div className="text-[11px] text-slate-500">{att.chapter_title} ({att.level.toUpperCase()})</div>
+                          </div>
+                          <span className="font-extrabold text-[#0F766E]">{att.score}/{att.total_questions} ({att.accuracy_pct}%)</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-4">
+                  <h3 className="text-base font-bold text-slate-900">Newsletter Subscribers ({newsletterSubscribers.length})</h3>
+                  {newsletterSubscribers.length === 0 ? (
+                    <div className="py-8 text-center text-xs text-slate-400">No subscribers yet.</div>
+                  ) : (
+                    <div className="divide-y divide-slate-100 text-xs max-h-72 overflow-y-auto">
+                      {newsletterSubscribers.map(sub => (
+                        <div key={sub.id} className="py-2.5 flex items-center justify-between">
+                          <span className="font-bold text-slate-800">{sub.email}</span>
+                          <span className="text-[11px] text-slate-400">{String(sub.created_at || '').split(' ')[0]}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* SECTION 7: NCERT BOOKS */}
           {activeMenu === 'NCERT Books' && (
             <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-6 animate-in fade-in">
@@ -2815,6 +2997,158 @@ export default function AdminDashboardPage({ standalone = false }) {
             </div>
           )}
 
+          {/* SECTION 8B: COMMUNITY, STUDY GROUPS, NCERT PROGRESS & PLATFORM RULES */}
+          {activeMenu === 'Community & Rules' && (
+            <div className="space-y-6 animate-in fade-in">
+              {/* Platform Rules Control */}
+              <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-4">
+                <div>
+                  <h2 className="text-xl font-bold text-slate-900">Admin Feature Controls &amp; Platform Rules</h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Control what students and visitors can post across Doubts, Study Groups, and News &amp; Media.
+                  </p>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+                  {[
+                    { key: 'allow_student_doubts', label: 'Allow Posting Doubts', desc: 'Students can post public doubts in Study Community' },
+                    { key: 'allow_student_study_groups', label: 'Allow Study Groups & Chat', desc: 'Students can create & chat in study groups' },
+                    { key: 'allow_student_news_post', label: 'Allow Public News & Media Posts', desc: 'Students & mentors can publish to News & Media' }
+                  ].map(rule => {
+                    const enabled = systemSettings[rule.key] !== 'false';
+                    return (
+                      <div key={rule.key} className="p-4 rounded-2xl border border-slate-200 bg-slate-50/70 flex flex-col justify-between gap-3">
+                        <div>
+                          <div className="font-bold text-slate-900">{rule.label}</div>
+                          <p className="text-[11px] text-slate-500 mt-1">{rule.desc}</p>
+                        </div>
+                        <button
+                          onClick={async () => {
+                            const nextVal = enabled ? 'false' : 'true';
+                            await fetch('/api/admin/settings', {
+                              method: 'PUT',
+                              headers: { 'Content-Type': 'application/json' },
+                              body: JSON.stringify({ [rule.key]: nextVal })
+                            });
+                            setSystemSettings(prev => ({ ...prev, [rule.key]: nextVal }));
+                            showToast(`${rule.label} ${nextVal === 'true' ? 'enabled' : 'disabled'}`);
+                          }}
+                          className={`px-3.5 py-2 rounded-xl font-bold transition ${
+                            enabled ? 'bg-[#0F766E] text-white' : 'bg-rose-600 text-white'
+                          }`}
+                        >
+                          {enabled ? 'Enabled (Click to Pause)' : 'Paused (Click to Enable)'}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Study Groups & Public Doubts Moderation */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-4">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-base font-bold text-slate-900">Student Study Groups ({studyGroupsList.length})</h3>
+                  </div>
+                  {studyGroupsList.length === 0 ? (
+                    <div className="py-8 text-center text-xs text-slate-400">No study groups created yet.</div>
+                  ) : (
+                    <div className="divide-y divide-slate-100 text-xs max-h-80 overflow-y-auto">
+                      {studyGroupsList.map(g => (
+                        <div key={g.id} className="py-3 flex items-center justify-between gap-3">
+                          <div>
+                            <div className="font-bold text-slate-900">{g.name}</div>
+                            <div className="text-[11px] text-slate-500">{g.subject} • {g.members_count || 1} members • {g.messagesCount || 0} msgs</div>
+                          </div>
+                          <button
+                            onClick={async () => {
+                              await fetch(`/api/community/groups/${g.id}`, { method: 'DELETE' });
+                              setStudyGroupsList(prev => prev.filter(x => x.id !== g.id));
+                              showToast('Study group deleted');
+                            }}
+                            className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg"
+                            title="Delete Group"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-4">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-base font-bold text-slate-900">Public Doubts Feed ({communityPostsList.length})</h3>
+                  </div>
+                  {communityPostsList.length === 0 ? (
+                    <div className="py-8 text-center text-xs text-slate-400">No doubts posted yet.</div>
+                  ) : (
+                    <div className="divide-y divide-slate-100 text-xs max-h-80 overflow-y-auto">
+                      {communityPostsList.map(p => (
+                        <div key={p.id} className="py-3 flex items-center justify-between gap-3">
+                          <div className="min-w-0">
+                            <div className="font-bold text-slate-900 truncate">{p.title}</div>
+                            <div className="text-[11px] text-slate-500">{p.subject} • By {p.author} • {p.repliesCount || 0} replies</div>
+                          </div>
+                          <button
+                            onClick={async () => {
+                              await fetch(`/api/community/${p.id}`, { method: 'DELETE' });
+                              setCommunityPostsList(prev => prev.filter(x => x.id !== p.id));
+                              showToast('Doubt post removed');
+                            }}
+                            className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg shrink-0"
+                            title="Delete Doubt"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Recent NCERT Test Attempts & Newsletter Subscribers */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-4">
+                  <h3 className="text-base font-bold text-slate-900">Recent Student NCERT Test Attempts ({ncertAttemptsList.length})</h3>
+                  {ncertAttemptsList.length === 0 ? (
+                    <div className="py-8 text-center text-xs text-slate-400">No NCERT chapter tests submitted yet.</div>
+                  ) : (
+                    <div className="divide-y divide-slate-100 text-xs max-h-72 overflow-y-auto">
+                      {ncertAttemptsList.slice(0, 20).map(att => (
+                        <div key={att.id} className="py-2.5 flex items-center justify-between gap-2">
+                          <div>
+                            <div className="font-bold text-slate-900">{att.user_name || att.user_email} • Class {att.class_num} {att.subject}</div>
+                            <div className="text-[11px] text-slate-500">{att.chapter_title} ({att.level.toUpperCase()})</div>
+                          </div>
+                          <span className="font-extrabold text-[#0F766E]">{att.score}/{att.total_questions} ({att.accuracy_pct}%)</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-4">
+                  <h3 className="text-base font-bold text-slate-900">Newsletter Subscribers ({newsletterSubscribers.length})</h3>
+                  {newsletterSubscribers.length === 0 ? (
+                    <div className="py-8 text-center text-xs text-slate-400">No subscribers yet.</div>
+                  ) : (
+                    <div className="divide-y divide-slate-100 text-xs max-h-72 overflow-y-auto">
+                      {newsletterSubscribers.map(sub => (
+                        <div key={sub.id} className="py-2.5 flex items-center justify-between">
+                          <span className="font-bold text-slate-800">{sub.email}</span>
+                          <span className="text-[11px] text-slate-400">{String(sub.created_at || '').split(' ')[0]}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* SECTION 8: CURRENT AFFAIRS */}
           {activeMenu === 'Current Affairs' && (
             <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-6 animate-in fade-in">
@@ -2862,6 +3196,158 @@ export default function AdminDashboardPage({ standalone = false }) {
                   ))}
                 </div>
               )}
+            </div>
+          )}
+
+          {/* SECTION 8B: COMMUNITY, STUDY GROUPS, NCERT PROGRESS & PLATFORM RULES */}
+          {activeMenu === 'Community & Rules' && (
+            <div className="space-y-6 animate-in fade-in">
+              {/* Platform Rules Control */}
+              <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-4">
+                <div>
+                  <h2 className="text-xl font-bold text-slate-900">Admin Feature Controls &amp; Platform Rules</h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Control what students and visitors can post across Doubts, Study Groups, and News &amp; Media.
+                  </p>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+                  {[
+                    { key: 'allow_student_doubts', label: 'Allow Posting Doubts', desc: 'Students can post public doubts in Study Community' },
+                    { key: 'allow_student_study_groups', label: 'Allow Study Groups & Chat', desc: 'Students can create & chat in study groups' },
+                    { key: 'allow_student_news_post', label: 'Allow Public News & Media Posts', desc: 'Students & mentors can publish to News & Media' }
+                  ].map(rule => {
+                    const enabled = systemSettings[rule.key] !== 'false';
+                    return (
+                      <div key={rule.key} className="p-4 rounded-2xl border border-slate-200 bg-slate-50/70 flex flex-col justify-between gap-3">
+                        <div>
+                          <div className="font-bold text-slate-900">{rule.label}</div>
+                          <p className="text-[11px] text-slate-500 mt-1">{rule.desc}</p>
+                        </div>
+                        <button
+                          onClick={async () => {
+                            const nextVal = enabled ? 'false' : 'true';
+                            await fetch('/api/admin/settings', {
+                              method: 'PUT',
+                              headers: { 'Content-Type': 'application/json' },
+                              body: JSON.stringify({ [rule.key]: nextVal })
+                            });
+                            setSystemSettings(prev => ({ ...prev, [rule.key]: nextVal }));
+                            showToast(`${rule.label} ${nextVal === 'true' ? 'enabled' : 'disabled'}`);
+                          }}
+                          className={`px-3.5 py-2 rounded-xl font-bold transition ${
+                            enabled ? 'bg-[#0F766E] text-white' : 'bg-rose-600 text-white'
+                          }`}
+                        >
+                          {enabled ? 'Enabled (Click to Pause)' : 'Paused (Click to Enable)'}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Study Groups & Public Doubts Moderation */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-4">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-base font-bold text-slate-900">Student Study Groups ({studyGroupsList.length})</h3>
+                  </div>
+                  {studyGroupsList.length === 0 ? (
+                    <div className="py-8 text-center text-xs text-slate-400">No study groups created yet.</div>
+                  ) : (
+                    <div className="divide-y divide-slate-100 text-xs max-h-80 overflow-y-auto">
+                      {studyGroupsList.map(g => (
+                        <div key={g.id} className="py-3 flex items-center justify-between gap-3">
+                          <div>
+                            <div className="font-bold text-slate-900">{g.name}</div>
+                            <div className="text-[11px] text-slate-500">{g.subject} • {g.members_count || 1} members • {g.messagesCount || 0} msgs</div>
+                          </div>
+                          <button
+                            onClick={async () => {
+                              await fetch(`/api/community/groups/${g.id}`, { method: 'DELETE' });
+                              setStudyGroupsList(prev => prev.filter(x => x.id !== g.id));
+                              showToast('Study group deleted');
+                            }}
+                            className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg"
+                            title="Delete Group"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-4">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-base font-bold text-slate-900">Public Doubts Feed ({communityPostsList.length})</h3>
+                  </div>
+                  {communityPostsList.length === 0 ? (
+                    <div className="py-8 text-center text-xs text-slate-400">No doubts posted yet.</div>
+                  ) : (
+                    <div className="divide-y divide-slate-100 text-xs max-h-80 overflow-y-auto">
+                      {communityPostsList.map(p => (
+                        <div key={p.id} className="py-3 flex items-center justify-between gap-3">
+                          <div className="min-w-0">
+                            <div className="font-bold text-slate-900 truncate">{p.title}</div>
+                            <div className="text-[11px] text-slate-500">{p.subject} • By {p.author} • {p.repliesCount || 0} replies</div>
+                          </div>
+                          <button
+                            onClick={async () => {
+                              await fetch(`/api/community/${p.id}`, { method: 'DELETE' });
+                              setCommunityPostsList(prev => prev.filter(x => x.id !== p.id));
+                              showToast('Doubt post removed');
+                            }}
+                            className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg shrink-0"
+                            title="Delete Doubt"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Recent NCERT Test Attempts & Newsletter Subscribers */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-4">
+                  <h3 className="text-base font-bold text-slate-900">Recent Student NCERT Test Attempts ({ncertAttemptsList.length})</h3>
+                  {ncertAttemptsList.length === 0 ? (
+                    <div className="py-8 text-center text-xs text-slate-400">No NCERT chapter tests submitted yet.</div>
+                  ) : (
+                    <div className="divide-y divide-slate-100 text-xs max-h-72 overflow-y-auto">
+                      {ncertAttemptsList.slice(0, 20).map(att => (
+                        <div key={att.id} className="py-2.5 flex items-center justify-between gap-2">
+                          <div>
+                            <div className="font-bold text-slate-900">{att.user_name || att.user_email} • Class {att.class_num} {att.subject}</div>
+                            <div className="text-[11px] text-slate-500">{att.chapter_title} ({att.level.toUpperCase()})</div>
+                          </div>
+                          <span className="font-extrabold text-[#0F766E]">{att.score}/{att.total_questions} ({att.accuracy_pct}%)</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-4">
+                  <h3 className="text-base font-bold text-slate-900">Newsletter Subscribers ({newsletterSubscribers.length})</h3>
+                  {newsletterSubscribers.length === 0 ? (
+                    <div className="py-8 text-center text-xs text-slate-400">No subscribers yet.</div>
+                  ) : (
+                    <div className="divide-y divide-slate-100 text-xs max-h-72 overflow-y-auto">
+                      {newsletterSubscribers.map(sub => (
+                        <div key={sub.id} className="py-2.5 flex items-center justify-between">
+                          <span className="font-bold text-slate-800">{sub.email}</span>
+                          <span className="text-[11px] text-slate-400">{String(sub.created_at || '').split(' ')[0]}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
             </div>
           )}
 
@@ -2919,6 +3405,158 @@ export default function AdminDashboardPage({ standalone = false }) {
                   ))}
                 </div>
               )}
+            </div>
+          )}
+
+          {/* SECTION 8B: COMMUNITY, STUDY GROUPS, NCERT PROGRESS & PLATFORM RULES */}
+          {activeMenu === 'Community & Rules' && (
+            <div className="space-y-6 animate-in fade-in">
+              {/* Platform Rules Control */}
+              <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-4">
+                <div>
+                  <h2 className="text-xl font-bold text-slate-900">Admin Feature Controls &amp; Platform Rules</h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Control what students and visitors can post across Doubts, Study Groups, and News &amp; Media.
+                  </p>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+                  {[
+                    { key: 'allow_student_doubts', label: 'Allow Posting Doubts', desc: 'Students can post public doubts in Study Community' },
+                    { key: 'allow_student_study_groups', label: 'Allow Study Groups & Chat', desc: 'Students can create & chat in study groups' },
+                    { key: 'allow_student_news_post', label: 'Allow Public News & Media Posts', desc: 'Students & mentors can publish to News & Media' }
+                  ].map(rule => {
+                    const enabled = systemSettings[rule.key] !== 'false';
+                    return (
+                      <div key={rule.key} className="p-4 rounded-2xl border border-slate-200 bg-slate-50/70 flex flex-col justify-between gap-3">
+                        <div>
+                          <div className="font-bold text-slate-900">{rule.label}</div>
+                          <p className="text-[11px] text-slate-500 mt-1">{rule.desc}</p>
+                        </div>
+                        <button
+                          onClick={async () => {
+                            const nextVal = enabled ? 'false' : 'true';
+                            await fetch('/api/admin/settings', {
+                              method: 'PUT',
+                              headers: { 'Content-Type': 'application/json' },
+                              body: JSON.stringify({ [rule.key]: nextVal })
+                            });
+                            setSystemSettings(prev => ({ ...prev, [rule.key]: nextVal }));
+                            showToast(`${rule.label} ${nextVal === 'true' ? 'enabled' : 'disabled'}`);
+                          }}
+                          className={`px-3.5 py-2 rounded-xl font-bold transition ${
+                            enabled ? 'bg-[#0F766E] text-white' : 'bg-rose-600 text-white'
+                          }`}
+                        >
+                          {enabled ? 'Enabled (Click to Pause)' : 'Paused (Click to Enable)'}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Study Groups & Public Doubts Moderation */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-4">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-base font-bold text-slate-900">Student Study Groups ({studyGroupsList.length})</h3>
+                  </div>
+                  {studyGroupsList.length === 0 ? (
+                    <div className="py-8 text-center text-xs text-slate-400">No study groups created yet.</div>
+                  ) : (
+                    <div className="divide-y divide-slate-100 text-xs max-h-80 overflow-y-auto">
+                      {studyGroupsList.map(g => (
+                        <div key={g.id} className="py-3 flex items-center justify-between gap-3">
+                          <div>
+                            <div className="font-bold text-slate-900">{g.name}</div>
+                            <div className="text-[11px] text-slate-500">{g.subject} • {g.members_count || 1} members • {g.messagesCount || 0} msgs</div>
+                          </div>
+                          <button
+                            onClick={async () => {
+                              await fetch(`/api/community/groups/${g.id}`, { method: 'DELETE' });
+                              setStudyGroupsList(prev => prev.filter(x => x.id !== g.id));
+                              showToast('Study group deleted');
+                            }}
+                            className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg"
+                            title="Delete Group"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-4">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-base font-bold text-slate-900">Public Doubts Feed ({communityPostsList.length})</h3>
+                  </div>
+                  {communityPostsList.length === 0 ? (
+                    <div className="py-8 text-center text-xs text-slate-400">No doubts posted yet.</div>
+                  ) : (
+                    <div className="divide-y divide-slate-100 text-xs max-h-80 overflow-y-auto">
+                      {communityPostsList.map(p => (
+                        <div key={p.id} className="py-3 flex items-center justify-between gap-3">
+                          <div className="min-w-0">
+                            <div className="font-bold text-slate-900 truncate">{p.title}</div>
+                            <div className="text-[11px] text-slate-500">{p.subject} • By {p.author} • {p.repliesCount || 0} replies</div>
+                          </div>
+                          <button
+                            onClick={async () => {
+                              await fetch(`/api/community/${p.id}`, { method: 'DELETE' });
+                              setCommunityPostsList(prev => prev.filter(x => x.id !== p.id));
+                              showToast('Doubt post removed');
+                            }}
+                            className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg shrink-0"
+                            title="Delete Doubt"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Recent NCERT Test Attempts & Newsletter Subscribers */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-4">
+                  <h3 className="text-base font-bold text-slate-900">Recent Student NCERT Test Attempts ({ncertAttemptsList.length})</h3>
+                  {ncertAttemptsList.length === 0 ? (
+                    <div className="py-8 text-center text-xs text-slate-400">No NCERT chapter tests submitted yet.</div>
+                  ) : (
+                    <div className="divide-y divide-slate-100 text-xs max-h-72 overflow-y-auto">
+                      {ncertAttemptsList.slice(0, 20).map(att => (
+                        <div key={att.id} className="py-2.5 flex items-center justify-between gap-2">
+                          <div>
+                            <div className="font-bold text-slate-900">{att.user_name || att.user_email} • Class {att.class_num} {att.subject}</div>
+                            <div className="text-[11px] text-slate-500">{att.chapter_title} ({att.level.toUpperCase()})</div>
+                          </div>
+                          <span className="font-extrabold text-[#0F766E]">{att.score}/{att.total_questions} ({att.accuracy_pct}%)</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-4">
+                  <h3 className="text-base font-bold text-slate-900">Newsletter Subscribers ({newsletterSubscribers.length})</h3>
+                  {newsletterSubscribers.length === 0 ? (
+                    <div className="py-8 text-center text-xs text-slate-400">No subscribers yet.</div>
+                  ) : (
+                    <div className="divide-y divide-slate-100 text-xs max-h-72 overflow-y-auto">
+                      {newsletterSubscribers.map(sub => (
+                        <div key={sub.id} className="py-2.5 flex items-center justify-between">
+                          <span className="font-bold text-slate-800">{sub.email}</span>
+                          <span className="text-[11px] text-slate-400">{String(sub.created_at || '').split(' ')[0]}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
             </div>
           )}
 
@@ -3120,6 +3758,158 @@ export default function AdminDashboardPage({ standalone = false }) {
                   ))}
                 </div>
               )}
+            </div>
+          )}
+
+          {/* SECTION 8B: COMMUNITY, STUDY GROUPS, NCERT PROGRESS & PLATFORM RULES */}
+          {activeMenu === 'Community & Rules' && (
+            <div className="space-y-6 animate-in fade-in">
+              {/* Platform Rules Control */}
+              <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-4">
+                <div>
+                  <h2 className="text-xl font-bold text-slate-900">Admin Feature Controls &amp; Platform Rules</h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Control what students and visitors can post across Doubts, Study Groups, and News &amp; Media.
+                  </p>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+                  {[
+                    { key: 'allow_student_doubts', label: 'Allow Posting Doubts', desc: 'Students can post public doubts in Study Community' },
+                    { key: 'allow_student_study_groups', label: 'Allow Study Groups & Chat', desc: 'Students can create & chat in study groups' },
+                    { key: 'allow_student_news_post', label: 'Allow Public News & Media Posts', desc: 'Students & mentors can publish to News & Media' }
+                  ].map(rule => {
+                    const enabled = systemSettings[rule.key] !== 'false';
+                    return (
+                      <div key={rule.key} className="p-4 rounded-2xl border border-slate-200 bg-slate-50/70 flex flex-col justify-between gap-3">
+                        <div>
+                          <div className="font-bold text-slate-900">{rule.label}</div>
+                          <p className="text-[11px] text-slate-500 mt-1">{rule.desc}</p>
+                        </div>
+                        <button
+                          onClick={async () => {
+                            const nextVal = enabled ? 'false' : 'true';
+                            await fetch('/api/admin/settings', {
+                              method: 'PUT',
+                              headers: { 'Content-Type': 'application/json' },
+                              body: JSON.stringify({ [rule.key]: nextVal })
+                            });
+                            setSystemSettings(prev => ({ ...prev, [rule.key]: nextVal }));
+                            showToast(`${rule.label} ${nextVal === 'true' ? 'enabled' : 'disabled'}`);
+                          }}
+                          className={`px-3.5 py-2 rounded-xl font-bold transition ${
+                            enabled ? 'bg-[#0F766E] text-white' : 'bg-rose-600 text-white'
+                          }`}
+                        >
+                          {enabled ? 'Enabled (Click to Pause)' : 'Paused (Click to Enable)'}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Study Groups & Public Doubts Moderation */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-4">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-base font-bold text-slate-900">Student Study Groups ({studyGroupsList.length})</h3>
+                  </div>
+                  {studyGroupsList.length === 0 ? (
+                    <div className="py-8 text-center text-xs text-slate-400">No study groups created yet.</div>
+                  ) : (
+                    <div className="divide-y divide-slate-100 text-xs max-h-80 overflow-y-auto">
+                      {studyGroupsList.map(g => (
+                        <div key={g.id} className="py-3 flex items-center justify-between gap-3">
+                          <div>
+                            <div className="font-bold text-slate-900">{g.name}</div>
+                            <div className="text-[11px] text-slate-500">{g.subject} • {g.members_count || 1} members • {g.messagesCount || 0} msgs</div>
+                          </div>
+                          <button
+                            onClick={async () => {
+                              await fetch(`/api/community/groups/${g.id}`, { method: 'DELETE' });
+                              setStudyGroupsList(prev => prev.filter(x => x.id !== g.id));
+                              showToast('Study group deleted');
+                            }}
+                            className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg"
+                            title="Delete Group"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-4">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-base font-bold text-slate-900">Public Doubts Feed ({communityPostsList.length})</h3>
+                  </div>
+                  {communityPostsList.length === 0 ? (
+                    <div className="py-8 text-center text-xs text-slate-400">No doubts posted yet.</div>
+                  ) : (
+                    <div className="divide-y divide-slate-100 text-xs max-h-80 overflow-y-auto">
+                      {communityPostsList.map(p => (
+                        <div key={p.id} className="py-3 flex items-center justify-between gap-3">
+                          <div className="min-w-0">
+                            <div className="font-bold text-slate-900 truncate">{p.title}</div>
+                            <div className="text-[11px] text-slate-500">{p.subject} • By {p.author} • {p.repliesCount || 0} replies</div>
+                          </div>
+                          <button
+                            onClick={async () => {
+                              await fetch(`/api/community/${p.id}`, { method: 'DELETE' });
+                              setCommunityPostsList(prev => prev.filter(x => x.id !== p.id));
+                              showToast('Doubt post removed');
+                            }}
+                            className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg shrink-0"
+                            title="Delete Doubt"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Recent NCERT Test Attempts & Newsletter Subscribers */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-4">
+                  <h3 className="text-base font-bold text-slate-900">Recent Student NCERT Test Attempts ({ncertAttemptsList.length})</h3>
+                  {ncertAttemptsList.length === 0 ? (
+                    <div className="py-8 text-center text-xs text-slate-400">No NCERT chapter tests submitted yet.</div>
+                  ) : (
+                    <div className="divide-y divide-slate-100 text-xs max-h-72 overflow-y-auto">
+                      {ncertAttemptsList.slice(0, 20).map(att => (
+                        <div key={att.id} className="py-2.5 flex items-center justify-between gap-2">
+                          <div>
+                            <div className="font-bold text-slate-900">{att.user_name || att.user_email} • Class {att.class_num} {att.subject}</div>
+                            <div className="text-[11px] text-slate-500">{att.chapter_title} ({att.level.toUpperCase()})</div>
+                          </div>
+                          <span className="font-extrabold text-[#0F766E]">{att.score}/{att.total_questions} ({att.accuracy_pct}%)</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-4">
+                  <h3 className="text-base font-bold text-slate-900">Newsletter Subscribers ({newsletterSubscribers.length})</h3>
+                  {newsletterSubscribers.length === 0 ? (
+                    <div className="py-8 text-center text-xs text-slate-400">No subscribers yet.</div>
+                  ) : (
+                    <div className="divide-y divide-slate-100 text-xs max-h-72 overflow-y-auto">
+                      {newsletterSubscribers.map(sub => (
+                        <div key={sub.id} className="py-2.5 flex items-center justify-between">
+                          <span className="font-bold text-slate-800">{sub.email}</span>
+                          <span className="text-[11px] text-slate-400">{String(sub.created_at || '').split(' ')[0]}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
             </div>
           )}
 
