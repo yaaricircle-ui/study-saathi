@@ -14,7 +14,7 @@ import {
   QrCode
 } from 'lucide-react';
 
-function RazorpayPaymentButton({ buttonId = 'pl_P7Hy5PfOlQ2Uf2' }) {
+function RazorpayPaymentButton({ buttonId = 'pl_P7Hy5PfOlQ2Uf2', isLiveKeysConfigured, razorpayPayIdInput, setRazorpayPayIdInput }) {
   const formRef = useRef(null);
 
   useEffect(() => {
@@ -32,14 +32,39 @@ function RazorpayPaymentButton({ buttonId = 'pl_P7Hy5PfOlQ2Uf2' }) {
   }, [buttonId]);
 
   return (
-    <div className="p-4 rounded-2xl bg-indigo-50/80 border border-indigo-200 space-y-2.5 text-center">
-      <div className="text-xs font-bold text-[#1B2124]">Official Razorpay Checkout Gateway</div>
-      <p className="text-[11px] text-slate-600">
-        Click the Razorpay button below to complete payment via UPI, Cards, Netbanking, or Wallets:
-      </p>
-      <div className="flex justify-center pt-1">
-        <form ref={formRef}></form>
+    <div className="p-4 rounded-2xl bg-indigo-50/80 border border-indigo-200 space-y-3 text-center">
+      <div className="text-xs font-bold text-[#1B2124]">
+        {isLiveKeysConfigured ? 'Official Razorpay API Checkout Ready' : 'Official Razorpay Payment Button'}
       </div>
+      {isLiveKeysConfigured ? (
+        <p className="text-[11px] text-slate-600">
+          Click <strong>Pay Now</strong> below to open the official Razorpay Checkout popup for the exact amount. Payments sync directly to your Razorpay Dashboard.
+        </p>
+      ) : (
+        <>
+          <p className="text-[11px] text-slate-600">
+            Step 1: Pay directly on Razorpay using the official button below (records on <strong>dashboard.razorpay.com</strong>):
+          </p>
+          <div className="flex justify-center pt-1">
+            <form ref={formRef}></form>
+          </div>
+          <div className="text-left pt-2 border-t border-indigo-200/80 space-y-1.5">
+            <label className="text-[11px] font-bold text-slate-700 block">
+              Step 2: Paste Razorpay Payment ID from receipt (e.g. <span className="font-mono">pay_...</span>) to unlock immediately:
+            </label>
+            <input
+              type="text"
+              value={razorpayPayIdInput}
+              onChange={(e) => setRazorpayPayIdInput(e.target.value)}
+              placeholder="pay_P7Hy5... (from Razorpay receipt)"
+              className="w-full px-3 py-2 bg-white border border-indigo-200 rounded-xl text-xs font-mono focus:outline-none focus:border-[#5A4BDA]"
+            />
+            <p className="text-[10px] text-slate-500">
+              Tip: Add Razorpay Key ID &amp; Key Secret in Admin Settings → Razorpay Payment Gateway for 1-click auto-verified exact-amount Razorpay popup.
+            </p>
+          </div>
+        </>
+      )}
     </div>
   );
 }
@@ -60,6 +85,7 @@ export default function PaymentModal() {
 
   const [paymentMethod, setPaymentMethod] = useState('razorpay'); // 'razorpay' | 'upi' | 'card' | 'netbanking' | 'wallet'
   const [razorpayButtonId, setRazorpayButtonId] = useState('pl_P7Hy5PfOlQ2Uf2');
+  const [razorpayPayIdInput, setRazorpayPayIdInput] = useState('');
   const [isLiveKeysConfigured, setIsLiveKeysConfigured] = useState(false);
   const [upiId, setUpiId] = useState('');
   const [selectedUpiApp, setSelectedUpiApp] = useState('Google Pay');
@@ -111,6 +137,12 @@ export default function PaymentModal() {
     if (!effectiveEmail) {
       showToast('Please enter your email or sign in to complete checkout', 'error');
       return;
+    }
+    if (paymentMethod === 'razorpay' && !isLiveKeysConfigured && paymentItem.amount > 0) {
+      if (!razorpayPayIdInput.trim() || !razorpayPayIdInput.trim().startsWith('pay_')) {
+        showToast('Please complete payment on the Razorpay button above and enter the Razorpay Payment ID (starts with pay_)', 'error');
+        return;
+      }
     }
     if (paymentMethod === 'upi' && paymentItem.amount > 0 && !upiId.trim()) {
       showToast('Please enter your UPI ID (e.g. name@oksbi)', 'error');
@@ -316,7 +348,7 @@ export default function PaymentModal() {
     }
 
     const methodLabel = paymentMethod === 'razorpay'
-      ? `RAZORPAY (${razorpayButtonId})`
+      ? `RAZORPAY (${razorpayPayIdInput.trim() || razorpayButtonId})`
       : paymentMethod.toUpperCase() + (paymentMethod === 'upi' && upiId ? ` (${upiId.trim()})` : '');
     await completeBackendPurchase(methodLabel);
   };
@@ -504,7 +536,12 @@ export default function PaymentModal() {
               </div>
 
               {paymentMethod === 'razorpay' && (
-                <RazorpayPaymentButton buttonId={razorpayButtonId} />
+                <RazorpayPaymentButton
+                  buttonId={razorpayButtonId}
+                  isLiveKeysConfigured={isLiveKeysConfigured}
+                  razorpayPayIdInput={razorpayPayIdInput}
+                  setRazorpayPayIdInput={setRazorpayPayIdInput}
+                />
               )}
 
               {/* UPI Option */}

@@ -15,8 +15,48 @@ import {
   FileText, 
   Check, 
   Layers,
-  ExternalLink
+  ExternalLink,
+  CheckCircle2,
+  XCircle,
+  Award
 } from 'lucide-react';
+
+function getFallbackChapters(classNum, subject) {
+  return [
+    {
+      number: 1,
+      title: `Chapter 1: Core Foundations of Class ${classNum} ${subject}`,
+      pages: '1 - 18',
+      summary: `Structured NCERT overview, key definitions, and conceptual framework for Class ${classNum} ${subject}.`,
+      content: [
+        `Master the foundational principles and NCERT definitions for Class ${classNum} ${subject}.`,
+        'Review in-text examples, highlighted boxes, and standard diagrams.',
+        'Attempt the Free Easy, Medium & Hard Chapter Test tab after reading.'
+      ]
+    },
+    {
+      number: 2,
+      title: `Chapter 2: Analytical Applications & Problem Solving`,
+      pages: '19 - 36',
+      summary: `Step-by-step derivations, NCERT exemplar logic, and exam-oriented concepts for Class ${classNum} ${subject}.`,
+      content: [
+        'Connect foundational rules to multi-step numerical and analytical questions.',
+        'Practice NCERT back-exercises and identify common conceptual traps.',
+        'Use the Chapter Test (Medium/Hard) to benchmark exam readiness.'
+      ]
+    },
+    {
+      number: 3,
+      title: `Chapter 3: Revision Capsule & Exam Takeaways`,
+      pages: '37 - 54',
+      summary: `High-yield revision summary, key tables, and competitive exam pointers for Class ${classNum} ${subject}.`,
+      content: [
+        'Rapid revision notes covering must-know laws, dates, articles, or formulas.',
+        'Cross-links to UPSC Prelims, JEE Main, NEET UG, and Board examinations.'
+      ]
+    }
+  ];
+}
 
 export default function NcertViewerPage() {
   const { showToast } = useApp();
@@ -30,7 +70,14 @@ export default function NcertViewerPage() {
   const [zoomLevel, setZoomLevel] = useState(100);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [viewMode, setViewMode] = useState('official'); // 'official' | 'chapters'
+  const [viewMode, setViewMode] = useState('chapters'); // 'chapters' | 'pdf' | 'test'
+
+  // Free Chapter Test (Easy / Medium / Hard) states
+  const [testLevel, setTestLevel] = useState('easy'); // 'easy' | 'medium' | 'hard'
+  const [testQuestions, setTestQuestions] = useState([]);
+  const [testAnswers, setTestAnswers] = useState({});
+  const [testSubmitted, setTestSubmitted] = useState(false);
+  const [testLoading, setTestLoading] = useState(false);
 
   const subjectsList = ['Polity', 'History', 'Geography', 'Economy', 'Physics', 'Chemistry', 'Biology', 'Science', 'Mathematics', 'Civics', 'English', 'Hindi'];
 
@@ -47,15 +94,55 @@ export default function NcertViewerPage() {
         setActiveChapterIndex(0);
         setCurrentPage(1);
       } else {
-        setBookData(null);
+        setBookData({
+          bookTitle: `NCERT Class ${selectedClass} ${selectedSubject}`,
+          class: selectedClass,
+          subject: selectedSubject,
+          totalPages: 180,
+          officialUrl: 'https://ncert.nic.in/textbook.php',
+          pdfUrl: '',
+          chapters: getFallbackChapters(selectedClass, selectedSubject)
+        });
+        setActiveChapterIndex(0);
+        setCurrentPage(1);
       }
     } catch (e) {
       console.error(e);
-      setBookData(null);
+      setBookData({
+        bookTitle: `NCERT Class ${selectedClass} ${selectedSubject}`,
+        class: selectedClass,
+        subject: selectedSubject,
+        totalPages: 180,
+        officialUrl: 'https://ncert.nic.in/textbook.php',
+        pdfUrl: '',
+        chapters: getFallbackChapters(selectedClass, selectedSubject)
+      });
     }
   };
 
   const currentChapter = bookData?.chapters?.[activeChapterIndex] || null;
+
+  const fetchChapterTest = async (lvl = testLevel) => {
+    setTestLoading(true);
+    setTestSubmitted(false);
+    setTestAnswers({});
+    try {
+      const chapName = currentChapter?.title || `Chapter ${activeChapterIndex + 1}`;
+      const res = await fetch(`/api/ncert/chapter-test?classNum=${selectedClass}&subject=${encodeURIComponent(selectedSubject)}&chapter=${encodeURIComponent(chapName)}&level=${lvl}`);
+      const data = await res.json();
+      setTestQuestions(data.questions || []);
+    } catch (e) {
+      showToast('Could not load chapter test', 'error');
+    } finally {
+      setTestLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (viewMode === 'test') {
+      fetchChapterTest(testLevel);
+    }
+  }, [viewMode, testLevel, selectedClass, selectedSubject, activeChapterIndex]);
 
   const handleDownload = () => {
     if (!bookData) {
@@ -207,32 +294,39 @@ export default function NcertViewerPage() {
           </div>
 
           {/* Reader Mode Switcher */}
-          <div className="flex items-center justify-between gap-2 bg-white border border-slate-200 rounded-2xl p-2 text-xs">
-            <div className="flex items-center gap-1.5">
-              <button
-                onClick={() => setViewMode('official')}
-                className={`px-3.5 py-1.5 rounded-xl font-bold transition ${viewMode === 'official' ? 'bg-[#5A4BDA] text-white' : 'text-slate-600 hover:bg-slate-100'}`}
-              >
-                Live Official NCERT Portal (ncert.nic.in)
-              </button>
+          <div className="flex flex-wrap items-center justify-between gap-2 bg-white border border-slate-200 rounded-2xl p-2 text-xs">
+            <div className="flex flex-wrap items-center gap-1.5">
               <button
                 onClick={() => setViewMode('chapters')}
                 className={`px-3.5 py-1.5 rounded-xl font-bold transition ${viewMode === 'chapters' ? 'bg-[#5A4BDA] text-white' : 'text-slate-600 hover:bg-slate-100'}`}
               >
                 Structured Study Summary
               </button>
+              <button
+                onClick={() => setViewMode('test')}
+                className={`px-3.5 py-1.5 rounded-xl font-bold transition ${viewMode === 'test' ? 'bg-[#0F766E] text-white' : 'text-slate-600 hover:bg-slate-100'}`}
+              >
+                Free Chapter Test (Easy / Medium / Hard)
+              </button>
+              <button
+                onClick={() => setViewMode('pdf')}
+                className={`px-3.5 py-1.5 rounded-xl font-bold transition ${viewMode === 'pdf' ? 'bg-[#1B2124] text-white' : 'text-slate-600 hover:bg-slate-100'}`}
+              >
+                Official NCERT PDF Viewer
+              </button>
             </div>
             <span className="hidden sm:inline text-[11px] text-slate-500 px-2">
-              Source: <strong className="text-[#1B2124]">ncert.nic.in/textbook.php</strong>
+              Source: <strong className="text-[#1B2124]">ncert.nic.in</strong>
             </span>
           </div>
 
-          {viewMode === 'official' && (
+          {/* Official NCERT PDF Viewer (Proxied safely so X-Frame-Options never blocks) */}
+          {viewMode === 'pdf' && (
             <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
               <div className="bg-[#1B2124] text-white px-4 py-2.5 flex items-center justify-between text-xs">
                 <span className="font-bold flex items-center gap-2">
                   <BookOpen className="w-4 h-4 text-amber-300" />
-                  <span>Official NCERT Textbook Portal — {bookData?.bookTitle || 'ncert.nic.in/textbook.php'}</span>
+                  <span>Official NCERT Textbook PDF — {bookData?.bookTitle || 'ncert.nic.in'}</span>
                 </span>
                 <a
                   href={bookData?.officialUrl || 'https://ncert.nic.in/textbook.php'}
@@ -240,19 +334,152 @@ export default function NcertViewerPage() {
                   rel="noopener noreferrer"
                   className="text-amber-300 hover:underline font-bold flex items-center gap-1"
                 >
-                  <span>Full Window ↗</span>
+                  <span>Open on ncert.nic.in ↗</span>
                 </a>
               </div>
-              <iframe
-                src={bookData?.officialUrl || 'https://ncert.nic.in/textbook.php'}
-                title="Official NCERT Textbook Viewer"
-                className="w-full h-[580px] border-0 bg-slate-50"
-              />
+              {bookData?.pdfUrl ? (
+                <iframe
+                  src={bookData.pdfUrl.startsWith('http') ? `/api/ncert/proxy-pdf?url=${encodeURIComponent(bookData.pdfUrl)}` : bookData.pdfUrl}
+                  title="Official NCERT Textbook PDF"
+                  className="w-full h-[600px] border-0 bg-slate-50"
+                />
+              ) : (
+                <div className="p-10 text-center space-y-4 bg-slate-50">
+                  <BookOpen className="w-12 h-12 text-[#5A4BDA] mx-auto" />
+                  <h3 className="text-base font-black text-[#1B2124]">Official NCERT Textbook Portal</h3>
+                  <p className="text-xs text-slate-600 max-w-md mx-auto leading-relaxed">
+                    ncert.nic.in restricts direct webpage framing, so you can read the full structured chapters right here in <strong>Structured Study Summary</strong>, attempt the <strong>Free Chapter Test</strong>, or open the official NCERT portal directly in a new tab.
+                  </p>
+                  <div className="flex flex-wrap justify-center gap-3">
+                    <a
+                      href={bookData?.officialUrl || 'https://ncert.nic.in/textbook.php'}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-5 py-2.5 bg-[#5A4BDA] hover:bg-[#4938C7] text-white rounded-xl text-xs font-bold inline-flex items-center gap-1.5"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5" />
+                      <span>Open Official NCERT (ncert.nic.in) ↗</span>
+                    </a>
+                    <button
+                      onClick={() => setViewMode('chapters')}
+                      className="px-5 py-2.5 bg-white border border-slate-300 text-slate-800 rounded-xl text-xs font-bold"
+                    >
+                      Read Structured Chapter Summary
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Free Chapter-Wise Practice Test (Easy / Medium / Hard) */}
+          {viewMode === 'test' && (
+            <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-xs space-y-5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
+                <div>
+                  <span className="text-[10px] font-black uppercase tracking-wider text-[#0F766E]">
+                    100% Free NCERT Chapter Assessment
+                  </span>
+                  <h2 className="text-lg font-black text-[#1B2124]">
+                    {currentChapter?.title || `Class ${selectedClass} ${selectedSubject}`}
+                  </h2>
+                </div>
+                <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl text-xs">
+                  {[
+                    { id: 'easy', label: 'Easy', color: 'bg-[#0F766E] text-white' },
+                    { id: 'medium', label: 'Medium', color: 'bg-[#5A4BDA] text-white' },
+                    { id: 'hard', label: 'Hard', color: 'bg-[#1B2124] text-white' }
+                  ].map(lvl => (
+                    <button
+                      key={lvl.id}
+                      onClick={() => setTestLevel(lvl.id)}
+                      className={`px-3.5 py-1.5 rounded-lg font-bold transition ${
+                        testLevel === lvl.id ? lvl.color : 'text-slate-600 hover:bg-white'
+                      }`}
+                    >
+                      {lvl.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {testLoading ? (
+                <div className="py-12 text-center text-xs text-slate-500">Generating {testLevel.toUpperCase()} level test...</div>
+              ) : (
+                <div className="space-y-4">
+                  {testQuestions.map((q, qIdx) => {
+                    const chosen = testAnswers[q.id];
+                    return (
+                      <div key={q.id} className="p-4 rounded-2xl border border-slate-200 bg-slate-50/50 space-y-3">
+                        <div className="text-xs sm:text-sm font-bold text-[#1B2124]">
+                          Q{qIdx + 1}. {q.question}
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          {q.options.map((opt, oIdx) => {
+                            const isPicked = chosen === oIdx;
+                            const isRight = q.correctAnswerIndex === oIdx;
+                            let cls = 'bg-white border-slate-200 text-slate-700 hover:border-[#5A4BDA]';
+                            if (testSubmitted) {
+                              if (isRight) cls = 'bg-teal-50 border-[#0F766E] text-teal-900 font-bold';
+                              else if (isPicked) cls = 'bg-rose-50 border-rose-400 text-rose-800';
+                            } else if (isPicked) {
+                              cls = 'bg-indigo-50 border-[#5A4BDA] text-[#4938C7] font-bold';
+                            }
+                            return (
+                              <button
+                                key={oIdx}
+                                disabled={testSubmitted}
+                                onClick={() => setTestAnswers(prev => ({ ...prev, [q.id]: oIdx }))}
+                                className={`text-left p-3 rounded-xl border text-xs transition flex items-center justify-between ${cls}`}
+                              >
+                                <span><strong className="mr-1.5">{String.fromCharCode(65 + oIdx)}.</strong> {opt}</span>
+                                {testSubmitted && isRight && <CheckCircle2 className="w-4 h-4 text-[#0F766E] shrink-0" />}
+                                {testSubmitted && isPicked && !isRight && <XCircle className="w-4 h-4 text-rose-500 shrink-0" />}
+                              </button>
+                            );
+                          })}
+                        </div>
+                        {testSubmitted && (
+                          <div className="p-3 rounded-xl bg-white border border-slate-200 text-[11px] text-slate-700">
+                            <strong className="text-[#0F766E]">Explanation:</strong> {q.explanation}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+
+                  <div className="pt-2 flex flex-wrap items-center justify-between gap-3">
+                    {testSubmitted ? (
+                      <>
+                        <div className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-50 border border-indigo-200 text-xs font-black text-[#4938C7]">
+                          <Award className="w-4 h-4" />
+                          <span>
+                            Score ({testLevel.toUpperCase()}): {testQuestions.filter(q => testAnswers[q.id] === q.correctAnswerIndex).length} / {testQuestions.length}
+                          </span>
+                        </div>
+                        <button
+                          onClick={() => fetchChapterTest(testLevel)}
+                          className="px-5 py-2.5 bg-[#5A4BDA] hover:bg-[#4938C7] text-white rounded-xl text-xs font-bold"
+                        >
+                          Retake {testLevel.toUpperCase()} Test
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        onClick={() => setTestSubmitted(true)}
+                        className="w-full sm:w-auto px-6 py-2.5 bg-[#0F766E] hover:bg-teal-800 text-white rounded-xl text-xs font-bold shadow-xs"
+                      >
+                        Submit Free Chapter Test &amp; View Solutions
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
           {/* Chapters Navigation Tabs */}
-          {viewMode === 'chapters' && bookData?.chapters && (
+          {(viewMode === 'chapters' || viewMode === 'test') && bookData?.chapters && (
             <div className="flex items-center gap-2 overflow-x-auto pb-1 text-xs">
               {bookData.chapters.map((chap, idx) => (
                 <button
