@@ -62,6 +62,7 @@ export default function PaymentModal() {
   const [razorpayButtonId, setRazorpayButtonId] = useState('pl_P7Hy5PfOlQ2Uf2');
   const [isLiveKeysConfigured, setIsLiveKeysConfigured] = useState(false);
   const [upiId, setUpiId] = useState('');
+  const [selectedUpiApp, setSelectedUpiApp] = useState('Google Pay');
   const [buyerName, setBuyerName] = useState(user?.name || '');
   const [buyerEmail, setBuyerEmail] = useState(user?.email || '');
   const [cardNumber, setCardNumber] = useState('');
@@ -104,7 +105,11 @@ export default function PaymentModal() {
       return;
     }
     if (paymentMethod === 'upi' && paymentItem.amount > 0 && !upiId.trim()) {
-      showToast('Please enter your UPI ID (e.g. name@okaxis)', 'error');
+      showToast('Please enter your UPI ID (e.g. name@oksbi)', 'error');
+      return;
+    }
+    if (paymentMethod === 'card' && paymentItem.amount > 0 && (cardNumber.replace(/\s+/g, '').length < 12 || !cardExpiry.trim() || cardCvv.length < 3)) {
+      showToast('Please enter valid Card Number, Expiry (MM/YY), and CVV', 'error');
       return;
     }
 
@@ -337,7 +342,7 @@ export default function PaymentModal() {
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-[60] overflow-y-auto bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
       <div className="relative bg-white rounded-3xl max-w-lg w-full shadow-2xl border border-zinc-200 overflow-hidden animate-in fade-in zoom-in-95">
         
         {/* Header */}
@@ -522,18 +527,33 @@ export default function PaymentModal() {
               {paymentMethod === 'upi' && (
                 <div className="ml-4 pl-6 border-l-2 border-black py-2 space-y-3 animate-in fade-in">
                   <div className="flex gap-2">
-                    <button type="button" className="text-xs px-3 py-1.5 rounded-lg border border-zinc-200 bg-white font-semibold hover:border-zinc-900">
-                      Google Pay
-                    </button>
-                    <button type="button" className="text-xs px-3 py-1.5 rounded-lg border border-zinc-200 bg-white font-semibold hover:border-zinc-900">
-                      PhonePe
-                    </button>
-                    <button type="button" className="text-xs px-3 py-1.5 rounded-lg border border-zinc-200 bg-white font-semibold hover:border-zinc-900">
-                      Paytm
-                    </button>
+                    {[
+                      { name: 'Google Pay', suffix: '@okaxis' },
+                      { name: 'PhonePe', suffix: '@ybl' },
+                      { name: 'Paytm', suffix: '@paytm' }
+                    ].map(app => (
+                      <button
+                        key={app.name}
+                        type="button"
+                        onClick={() => {
+                          setSelectedUpiApp(app.name);
+                          if (!upiId.trim() || upiId.includes('@')) {
+                            const handle = (upiId.split('@')[0] || (effectiveEmail ? effectiveEmail.split('@')[0] : 'aspirant')).replace(/[^a-zA-Z0-9._-]/g, '');
+                            setUpiId(`${handle}${app.suffix}`);
+                          }
+                        }}
+                        className={`text-xs px-3 py-1.5 rounded-lg border font-semibold transition ${
+                          selectedUpiApp === app.name
+                            ? 'bg-[#5A4BDA] text-white border-[#5A4BDA]'
+                            : 'border-zinc-200 bg-white text-zinc-800 hover:border-zinc-900'
+                        }`}
+                      >
+                        {app.name}
+                      </button>
+                    ))}
                   </div>
                   <div>
-                    <label className="text-[11px] text-zinc-600 font-bold block mb-1">Enter UPI VPA ID</label>
+                    <label className="text-[11px] text-zinc-600 font-bold block mb-1">Enter {selectedUpiApp} UPI VPA ID</label>
                     <input
                       type="text"
                       value={upiId}
@@ -631,6 +651,8 @@ export default function PaymentModal() {
               </div>
 
               {/* Wallets */}
+              {/* Wallet Option (Hidden for Wallet Top-Up) */}
+              {paymentItem.type !== 'wallet_topup' && (
               <div 
                 onClick={() => setPaymentMethod('wallet')}
                 className={`p-3.5 rounded-2xl border cursor-pointer transition flex items-center justify-between ${
@@ -656,6 +678,7 @@ export default function PaymentModal() {
                   className="w-4 h-4 accent-black"
                 />
               </div>
+              )}
             </div>
 
             {/* Pay Button */}

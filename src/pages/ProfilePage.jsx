@@ -34,7 +34,7 @@ import {
 } from 'lucide-react';
 
 export default function ProfilePage() {
-  const { user, setUser, authToken, setAuthSession, navigate, showToast, openPaymentModal } = useApp();
+  const { user, setUser, authToken, setAuthSession, navigate, showToast, openPaymentModal, paymentModalOpen } = useApp();
 
   const [activeTab, setActiveTab] = useState('profile'); // 'dashboard' | 'my-notes' | 'orders' | 'sales' | 'wallet' | 'profile' | 'settings'
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
@@ -85,8 +85,10 @@ export default function ProfilePage() {
       setEditBio(user.bio || '');
       if (user.avatar) setSelectedAvatar(user.avatar);
     }
-    fetchOrdersAndNotes();
-  }, [activeTab, user?.email]);
+    if (!paymentModalOpen) {
+      fetchOrdersAndNotes();
+    }
+  }, [activeTab, user?.email, paymentModalOpen]);
 
   const fetchOrdersAndNotes = async () => {
     if (!user) return;
@@ -882,7 +884,7 @@ export default function ProfilePage() {
                           <div>
                             <div className="font-bold text-zinc-900">{o.resourceTitle}</div>
                             <div className="text-[11px] text-zinc-400">
-                              {o.id} • {o.paymentMethod || 'Gateway'} • {o.date}
+                              {o.id} • {o.paymentMethod || 'Gateway'} • {o.status || 'Completed'} • {o.date}
                             </div>
                           </div>
                           <span className={`font-bold ${isCredit ? 'text-[#0F766E]' : 'text-zinc-900'}`}>
@@ -1224,11 +1226,12 @@ export default function ProfilePage() {
 
             <form onSubmit={handleAddWalletMoney} className="space-y-4 text-xs">
               <div>
-                <label className="font-bold text-zinc-700 block mb-1">Amount to Add (₹)</label>
+                <label className="font-bold text-zinc-700 block mb-1">Amount to Add (Min ₹1)</label>
                 <input
                   type="number"
-                  min="50"
-                  step="50"
+                  min="1"
+                  step="1"
+                  required
                   value={walletAmount}
                   onChange={(e) => setWalletAmount(e.target.value)}
                   className="w-full px-3.5 py-2.5 bg-zinc-50 border border-zinc-200 rounded-xl text-base font-black text-zinc-900 focus:outline-none focus:border-[#5A4BDA]"
@@ -1236,7 +1239,7 @@ export default function ProfilePage() {
               </div>
 
               <div className="flex gap-2">
-                {['200', '500', '1000'].map(amt => (
+                {['1', '10', '100', '500'].map(amt => (
                   <button
                     type="button"
                     key={amt}
@@ -1264,7 +1267,10 @@ export default function ProfilePage() {
         <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-zinc-200 space-y-4">
             <div className="flex items-center justify-between pb-2 border-b border-zinc-100">
-              <h3 className="font-black text-zinc-900 text-base">Withdraw Funds</h3>
+              <div>
+                <h3 className="font-black text-zinc-900 text-base">Withdraw Funds</h3>
+                <p className="text-[11px] text-zinc-500">Available Balance: ₹{(user?.walletBalance || 0).toLocaleString('en-IN')}</p>
+              </div>
               <button onClick={() => setIsWithdrawModalOpen(false)} className="text-zinc-400 hover:text-zinc-600">
                 <X className="w-5 h-5" />
               </button>
@@ -1284,11 +1290,12 @@ export default function ProfilePage() {
               </div>
 
               <div>
-                <label className="font-bold text-zinc-700 block mb-1">Amount (₹)</label>
+                <label className="font-bold text-zinc-700 block mb-1">Amount (₹ • Min ₹1)</label>
                 <input
                   type="number"
-                  min="100"
-                  max={user?.walletBalance || 0}
+                  min="1"
+                  step="1"
+                  required
                   value={withdrawAmount}
                   onChange={(e) => setWithdrawAmount(e.target.value)}
                   className="w-full px-3.5 py-2.5 bg-zinc-50 border border-zinc-200 rounded-xl text-base font-black text-zinc-900 focus:outline-none focus:border-[#5A4BDA]"

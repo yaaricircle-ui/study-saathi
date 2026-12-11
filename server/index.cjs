@@ -522,7 +522,7 @@ app.get('/api/auth/me', (req, res) => {
 app.post('/api/auth/wallet', (req, res) => {
   const { userId, amount, action, bankUpi, transactionId, paymentMethod } = req.body;
   const num = Number(amount);
-  if (!userId || !num || num <= 0) return res.status(400).json({ error: 'Invalid wallet request' });
+  if (!userId || !num || num < 1) return res.status(400).json({ error: 'Minimum amount is ₹1' });
 
   const user = db.prepare('SELECT * FROM users WHERE id = ?').get(userId);
   if (!user) return res.status(404).json({ error: 'User not found' });
@@ -530,7 +530,7 @@ app.post('/api/auth/wallet', (req, res) => {
   let newBalance = user.wallet_balance || 0;
   if (action === 'withdraw') {
     if (newBalance < num) {
-      return res.status(400).json({ error: 'Insufficient wallet balance for withdrawal' });
+      return res.status(400).json({ error: `Insufficient wallet balance (₹${newBalance}) for ₹${num} withdrawal` });
     }
     newBalance -= num;
     const payoutId = 'PAY-' + Date.now().toString().slice(-6);
@@ -538,6 +538,18 @@ app.post('/api/auth/wallet', (req, res) => {
       INSERT INTO payouts (id, creator_name, creator_email, amount, status, bank_upi, created_at)
       VALUES (?, ?, ?, ?, 'Pending', ?, date('now'))
     `).run(payoutId, user.name, user.email, num, bankUpi || 'UPI Transfer');
+
+    const wdrOrderId = 'ORD-WDR-' + Date.now().toString().slice(-6);
+    db.prepare(`
+      INSERT INTO orders (id, user_id, user_name, user_email, resource_id, resource_title, amount, status, payment_method, created_at)
+      VALUES (?, ?, ?, ?, 'withdraw', ?, ?, 'Pending', 'UPI Payout', date('now'))
+    `).run(wdrOrderId, user.id, user.name, user.email, `Withdrawal to ${bankUpi || 'UPI'}`, num);
+
+    createNotification({
+      targetRole: 'admin',
+      message: `New ₹${num} payout request (${payoutId}) from ${user.name} (${bankUpi || 'UPI'})`,
+      linkPage: 'admin'
+    });
   } else {
     newBalance += num;
     const orderId = 'ORD-WLT-' + Date.now().toString().slice(-6);
