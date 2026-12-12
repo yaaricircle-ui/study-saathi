@@ -479,7 +479,7 @@ export default function ClassesPage() {
                       </p>
                     </div>
 
-                    {b.status !== 'Cancelled' && (
+                    {b.status !== 'Cancelled' && b.status !== 'Completed' ? (
                       <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center gap-2">
                         <button
                           onClick={() => setActiveRoom(b)}
@@ -497,33 +497,53 @@ export default function ClassesPage() {
                           <ExternalLink className="w-3.5 h-3.5" />
                           <span>Live Video Room ↗</span>
                         </a>
-                        {b.status === 'Completed' ? (
+                        <button
+                          onClick={() => {
+                            setRescheduleTarget(b);
+                            setNewDate(b.date);
+                            setNewTimeSlot(b.time_slot);
+                          }}
+                          className="py-2 px-3 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition"
+                        >
+                          Reschedule
+                        </button>
+                        <button
+                          onClick={() => handleCancelBooking(b.id)}
+                          className="py-2 px-3 text-xs font-semibold text-slate-500 hover:text-rose-600 transition"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    ) : b.status === 'Completed' ? (
+                      <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-[#0F766E] flex items-center gap-1.5">
+                          <CheckCircle className="w-4 h-4" />
+                          <span>Session Completed</span>
+                        </span>
+                        <div className="flex items-center gap-2">
                           <button
                             onClick={() => setReviewTarget(b)}
-                            className="py-2 px-3 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-xl text-xs font-bold transition"
+                            className="py-2 px-3.5 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-xl text-xs font-bold transition"
                           >
                             ★ Rate Mentor
                           </button>
-                        ) : (
-                          <>
-                            <button
-                              onClick={() => {
-                                setRescheduleTarget(b);
-                                setNewDate(b.date);
-                                setNewTimeSlot(b.time_slot);
-                              }}
-                              className="py-2 px-3 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition"
-                            >
-                              Reschedule
-                            </button>
-                            <button
-                              onClick={() => handleCancelBooking(b.id)}
-                              className="py-2 px-3 text-xs font-semibold text-slate-500 hover:text-rose-600 transition"
-                            >
-                              Cancel
-                            </button>
-                          </>
-                        )}
+                          <button
+                            onClick={() => navigate('mentors')}
+                            className="py-2 px-3.5 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-xl text-xs font-bold transition"
+                          >
+                            Book Again
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+                        <span className="text-xs font-semibold text-slate-400">Session Cancelled</span>
+                        <button
+                          onClick={() => navigate('mentors')}
+                          className="py-2 px-3.5 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-xl text-xs font-bold transition"
+                        >
+                          Book Another Slot
+                        </button>
                       </div>
                     )}
                   </div>

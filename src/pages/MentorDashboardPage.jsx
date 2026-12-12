@@ -807,7 +807,7 @@ export default function MentorDashboardPage() {
 
                     {/* Actions & Google Meet Sync */}
                     <div className="flex flex-col items-stretch gap-2 w-full md:w-72 shrink-0">
-                      {booking.status !== 'Completed' && (
+                      {booking.status !== 'Completed' && booking.status !== 'Cancelled' && (
                         <>
                           <div className="flex gap-2">
                             <button

@@ -790,7 +790,7 @@ export default function ProfilePage() {
                         <p className="text-[11px] text-zinc-500">Topic: {b.topic_doubt}</p>
                       </div>
 
-                      {b.status !== 'Cancelled' && (
+                      {b.status !== 'Cancelled' && b.status !== 'Completed' ? (
                         <div className="flex flex-wrap items-center gap-2 shrink-0">
                           <button
                             onClick={() => navigate('classes')}
@@ -800,15 +800,22 @@ export default function ProfilePage() {
                             <span>Join Live Class</span>
                           </button>
                           <a
-                            href={b.meeting_link || 'https://meet.google.com/new'}
+                            href={b.meeting_link && !b.meeting_link.endsWith('/new') ? b.meeting_link : `https://meet.jit.si/StudySaathi-${b.id}`}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="px-3.5 py-2 bg-[#0F766E] hover:bg-teal-800 text-white rounded-xl text-xs font-bold flex items-center gap-1"
                           >
                             <ExternalLink className="w-3.5 h-3.5" />
-                            <span>Google Meet ↗</span>
+                            <span>Live Room ↗</span>
                           </a>
                         </div>
+                      ) : (
+                        <button
+                          onClick={() => navigate('classes')}
+                          className="px-3.5 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-800 rounded-xl text-xs font-bold shrink-0"
+                        >
+                          {b.status === 'Completed' ? 'Completed • View Details' : 'Cancelled'}
+                        </button>
                       )}
                     </div>
                   ))}

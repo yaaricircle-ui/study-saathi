@@ -496,7 +496,7 @@ export default function HomePage() {
       </section>
 
       {/* SCHEDULED ONLINE CLASSES SECTION (Live for Signed-In Students) */}
-      {myClasses.length > 0 && (
+      {myClasses.filter(cls => cls.status !== 'Completed' && cls.status !== 'Cancelled').length > 0 && (
         <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-4">
           <div className="bg-white rounded-3xl border border-indigo-200 p-5 sm:p-6 shadow-xs space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -513,7 +513,7 @@ export default function HomePage() {
               </button>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {myClasses.slice(0, 2).map(cls => (
+              {myClasses.filter(cls => cls.status !== 'Completed' && cls.status !== 'Cancelled').slice(0, 2).map(cls => (
                 <div key={cls.id} className="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="space-y-1">
                     <div className="flex items-center gap-2">

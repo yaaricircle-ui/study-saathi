@@ -2817,14 +2817,16 @@ export default function AdminDashboardPage({ standalone = false }) {
                             <option value="Completed">Completed</option>
                             <option value="Cancelled">Cancelled</option>
                           </select>
-                          <a
-                            href={b.meeting_link && !b.meeting_link.endsWith('/new') ? b.meeting_link : `https://meet.jit.si/StudySaathi-${b.id}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="px-3 py-1.5 rounded-xl bg-[#5A4BDA] text-white font-bold hover:bg-[#4938C7] transition"
-                          >
-                            Monitor Room ↗
-                          </a>
+                          {b.status !== 'Completed' && b.status !== 'Cancelled' && (
+                            <a
+                              href={b.meeting_link && !b.meeting_link.endsWith('/new') ? b.meeting_link : `https://meet.jit.si/StudySaathi-${b.id}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="px-3 py-1.5 rounded-xl bg-[#5A4BDA] text-white font-bold hover:bg-[#4938C7] transition"
+                            >
+                              Monitor Room ↗
+                            </a>
+                          )}
                         </div>
                       </div>
                     ))
