@@ -42,6 +42,20 @@ function signSessionToken(user) {
   return `${payload}.${sig}`;
 }
 
+function verifySessionToken(token) {
+  try {
+    if (!token || typeof token !== 'string' || !token.includes('.')) return null;
+    const [payload, sig] = token.split('.');
+    if (!payload || !sig) return null;
+    const expected = crypto.createHmac('sha256', TOKEN_SECRET).update(payload).digest('base64url');
+    if (sig.length !== expected.length) return null;
+    if (!crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) return null;
+    return JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+  } catch {
+    return null;
+  }
+}
+
 function ensureColumn(tableName, columnName, columnDef) {
   const cols = db.prepare(`PRAGMA table_info(${tableName})`).all();
   if (!cols.some(c => c.name === columnName)) {
@@ -516,5 +530,6 @@ db.ensureCoreConfiguration = ensureCoreConfiguration;
 db.hashPassword = hashPassword;
 db.verifyPassword = verifyPassword;
 db.signSessionToken = signSessionToken;
+db.verifySessionToken = verifySessionToken;
 
 module.exports = db;
