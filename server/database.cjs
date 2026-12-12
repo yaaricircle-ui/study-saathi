@@ -563,6 +563,19 @@ function initDatabase() {
       is_active INTEGER DEFAULT 1,
       created_at TEXT
     );
+
+    CREATE TABLE IF NOT EXISTS coupons (
+      id TEXT PRIMARY KEY,
+      code TEXT NOT NULL UNIQUE,
+      discount_type TEXT NOT NULL DEFAULT 'percent',
+      discount_value INTEGER NOT NULL DEFAULT 10,
+      min_amount INTEGER DEFAULT 0,
+      max_uses INTEGER DEFAULT 1000,
+      used_count INTEGER DEFAULT 0,
+      applicable_to TEXT DEFAULT 'all',
+      is_active INTEGER DEFAULT 1,
+      created_at TEXT
+    );
   `);
 
   // Safe schema migrations for existing SQLite databases

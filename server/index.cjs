@@ -3787,6 +3787,68 @@ app.post('/api/test-papers/:id/submit', (req, res) => {
   res.json({ success: true, correct, wrong, skipped, score, totalMarks, accuracy });
 });
 
+// Coupons & Promo Offers APIs
+app.get('/api/admin/coupons', (req, res) => {
+  const coupons = db.prepare('SELECT * FROM coupons ORDER BY rowid DESC').all();
+  res.json({ coupons });
+});
+
+app.post('/api/admin/coupons', (req, res) => {
+  const { code, discountType, discountValue, minAmount, maxUses, applicableTo } = req.body || {};
+  const cleanCode = String(code || '').trim().toUpperCase();
+  if (!cleanCode) return res.status(400).json({ error: 'Coupon code is required' });
+  const id = 'CPN-' + Date.now();
+  try {
+    db.prepare(`
+      INSERT INTO coupons (id, code, discount_type, discount_value, min_amount, max_uses, used_count, applicable_to, is_active, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, 0, ?, 1, datetime('now'))
+    `).run(
+      id,
+      cleanCode,
+      discountType === 'flat' ? 'flat' : 'percent',
+      Math.max(1, Math.round(Number(discountValue) || 10)),
+      Math.max(0, Math.round(Number(minAmount) || 0)),
+      Math.max(1, Math.round(Number(maxUses) || 500)),
+      (applicableTo || 'all').trim()
+    );
+    const created = db.prepare('SELECT * FROM coupons WHERE id = ?').get(id);
+    res.status(201).json({ success: true, coupon: created });
+  } catch (err) {
+    res.status(400).json({ error: 'Coupon code already exists' });
+  }
+});
+
+app.put('/api/admin/coupons/:id', (req, res) => {
+  const existing = db.prepare('SELECT * FROM coupons WHERE id = ?').get(req.params.id);
+  if (!existing) return res.status(404).json({ error: 'Coupon not found' });
+  const { isActive } = req.body || {};
+  db.prepare('UPDATE coupons SET is_active = ? WHERE id = ?').run(isActive ? 1 : 0, req.params.id);
+  res.json({ success: true });
+});
+
+app.delete('/api/admin/coupons/:id', (req, res) => {
+  db.prepare('DELETE FROM coupons WHERE id = ?').run(req.params.id);
+  res.json({ success: true });
+});
+
+app.post('/api/coupons/validate', (req, res) => {
+  const { code, amount } = req.body || {};
+  const cleanCode = String(code || '').trim().toUpperCase();
+  const numAmount = Math.max(0, Number(amount) || 0);
+  if (!cleanCode) return res.status(400).json({ valid: false, error: 'Enter a coupon code' });
+  const cpn = db.prepare('SELECT * FROM coupons WHERE UPPER(code) = ? AND is_active = 1').get(cleanCode);
+  if (!cpn) return res.status(404).json({ valid: false, error: 'Invalid or inactive coupon code' });
+  if (cpn.used_count >= cpn.max_uses) return res.status(400).json({ valid: false, error: 'Coupon usage limit reached' });
+  if (numAmount < (cpn.min_amount || 0)) {
+    return res.status(400).json({ valid: false, error: `Minimum order of ₹${cpn.min_amount} required for ${cpn.code}` });
+  }
+  const discountAmount = cpn.discount_type === 'flat'
+    ? Math.min(numAmount, cpn.discount_value)
+    : Math.min(numAmount, Math.round((numAmount * cpn.discount_value) / 100));
+  const finalAmount = Math.max(0, numAmount - discountAmount);
+  res.json({ valid: true, discountAmount, finalAmount, coupon: cpn });
+});
+
 // Serve static compiled frontends for production hosting (Student at / and Admin at /admin)
 const distAdminPath = path.join(__dirname, '..', 'dist-admin');
 if (fs.existsSync(distAdminPath)) {

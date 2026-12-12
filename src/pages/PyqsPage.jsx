@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useApp } from '../context/AppContext';
 import CompactFilterBar from '../components/CompactFilterBar';
-import { ALL_EXAMS_FLAT, SUBJECT_FILTERS, matchesTrack } from '../constants/exams';
+import { ALL_EXAMS_FLAT, getSubjectsForExam, matchesTrack } from '../constants/exams';
 import {
   Folder,
   Download,
@@ -179,13 +179,16 @@ export default function PyqsPage() {
           onExamChange={(val) => {
             setSelectedFolderExam(val === 'All Exams' ? null : val);
             setExamFilter(val);
+            if (!getSubjectsForExam(val).includes(subjectFilter)) {
+              setSubjectFilter('All Subjects');
+            }
           }}
           extraFilters={[
             {
               label: 'Subject',
               value: subjectFilter,
               onChange: setSubjectFilter,
-              options: SUBJECT_FILTERS.map((s) => ({ value: s, label: s }))
+              options: getSubjectsForExam(activeExam).map((s) => ({ value: s, label: s }))
             },
             {
               label: 'Pricing',

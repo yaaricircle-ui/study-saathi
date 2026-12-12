@@ -31,6 +31,7 @@ export default function CommunityPage() {
 
   // Study Groups & Group Chat states
   const [groups, setGroups] = useState([]);
+  const [groupSearch, setGroupSearch] = useState('');
   const [activeGroup, setActiveGroup] = useState(null);
   const [groupMessages, setGroupMessages] = useState([]);
   const [groupMsgInput, setGroupMsgInput] = useState('');
@@ -296,105 +297,156 @@ export default function CommunityPage() {
               <h2 className="text-sm font-extrabold text-slate-900">Student Study Groups</h2>
               <button
                 onClick={() => setIsCreateGroupOpen(true)}
-                className="text-xs font-bold text-[#5A4BDA] hover:underline"
+                className="text-xs font-bold text-[#075E54] hover:underline"
               >
                 + New Group
               </button>
             </div>
-            {groups.length === 0 ? (
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                placeholder="Search study groups..."
+                value={groupSearch}
+                onChange={(e) => setGroupSearch(e.target.value)}
+                className="w-full pl-8 pr-3 py-2 bg-white border border-slate-200 rounded-xl text-xs outline-none focus:border-[#075E54]"
+              />
+            </div>
+            {groups.filter(g => !groupSearch.trim() || String(g.name + ' ' + g.subject).toLowerCase().includes(groupSearch.toLowerCase())).length === 0 ? (
               <div className="bg-white rounded-3xl border border-dashed border-slate-300 p-8 text-center space-y-2">
                 <Users className="w-9 h-9 text-slate-400 mx-auto" />
-                <div className="text-sm font-bold text-slate-800">No study groups yet</div>
-                <p className="text-xs text-slate-500">Create the first study group to discuss doubts and chat with peers!</p>
+                <div className="text-sm font-bold text-slate-800">No study groups found</div>
+                <p className="text-xs text-slate-500">Create a WhatsApp-style study group to discuss doubts and chat with peers!</p>
                 <button
                   onClick={() => setIsCreateGroupOpen(true)}
-                  className="px-4 py-2 bg-[#5A4BDA] text-white rounded-xl text-xs font-bold"
+                  className="px-4 py-2 bg-[#075E54] text-white rounded-xl text-xs font-bold"
                 >
                   Create Study Group
                 </button>
               </div>
             ) : (
-              groups.map(grp => (
+              groups
+                .filter(g => !groupSearch.trim() || String(g.name + ' ' + g.subject).toLowerCase().includes(groupSearch.toLowerCase()))
+                .map(grp => (
                 <div
                   key={grp.id}
                   onClick={() => handleJoinGroup(grp)}
-                  className={`p-4 rounded-2xl border cursor-pointer transition space-y-1.5 ${
+                  className={`p-3.5 rounded-2xl border cursor-pointer transition flex items-center gap-3 ${
                     activeGroup?.id === grp.id
-                      ? 'bg-indigo-50/80 border-[#5A4BDA] ring-1 ring-[#5A4BDA]'
-                      : 'bg-white border-slate-200 hover:border-indigo-300'
+                      ? 'bg-[#E7FCEB] border-[#075E54] ring-1 ring-[#075E54]'
+                      : 'bg-white border-slate-200 hover:border-emerald-400'
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-zinc-900 text-white">
-                      {grp.subject}
-                    </span>
-                    <span className="text-[11px] font-semibold text-slate-500">
-                      {grp.members_count || 1} members • {grp.messagesCount || 0} msgs
-                    </span>
+                  <div className="w-10 h-10 rounded-full bg-[#075E54] text-white font-black text-sm flex items-center justify-center shrink-0">
+                    {String(grp.name || 'G').charAt(0).toUpperCase()}
                   </div>
-                  <div className="text-sm font-extrabold text-slate-900">{grp.name}</div>
-                  {grp.description && <p className="text-xs text-slate-500 line-clamp-2">{grp.description}</p>}
-                  <div className="text-[11px] text-slate-400 pt-1">Created by {grp.creator_name}</div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="text-sm font-extrabold text-slate-900 truncate">{grp.name}</div>
+                      <span className="text-[10px] font-bold text-slate-400 shrink-0">{grp.messagesCount || 0} msgs</span>
+                    </div>
+                    <div className="flex items-center gap-2 mt-0.5 text-[11px] text-slate-500">
+                      <span className="font-bold text-[#075E54]">{grp.subject}</span>
+                      <span>•</span>
+                      <span>{grp.members_count || 1} members</span>
+                    </div>
+                  </div>
                 </div>
               ))
             )}
           </div>
 
-          {/* Live Group Chat Panel */}
-          <div className="lg:col-span-7 bg-white rounded-3xl border border-slate-200 shadow-xs overflow-hidden flex flex-col min-h-[460px] max-h-[560px]">
+          {/* WhatsApp-Style Live Group Chat Panel */}
+          <div className="lg:col-span-7 bg-white rounded-3xl border border-slate-200 shadow-xs overflow-hidden flex flex-col min-h-[480px] max-h-[580px]">
             {!activeGroup ? (
-              <div className="flex-1 flex flex-col items-center justify-center p-10 text-center space-y-2 text-slate-400">
-                <MessageSquare className="w-10 h-10 text-slate-300" />
+              <div className="flex-1 flex flex-col items-center justify-center p-10 text-center space-y-2 text-slate-400 bg-[#EFEAE2]/50">
+                <MessageSquare className="w-10 h-10 text-[#075E54]" />
                 <p className="text-sm font-bold text-slate-700">Select or Create a Study Group</p>
-                <p className="text-xs max-w-xs">Click any group on the left to join the live chat room and discuss doubts with peers.</p>
+                <p className="text-xs max-w-xs">Click any group on the left to open the WhatsApp-style live chat room and discuss doubts with peers.</p>
               </div>
             ) : (
               <>
-                <div className="bg-zinc-950 text-white px-5 py-3.5 flex items-center justify-between">
-                  <div>
-                    <div className="text-sm font-extrabold">{activeGroup.name}</div>
-                    <div className="text-[11px] text-zinc-400">{activeGroup.subject} • Live Group Doubt Chat</div>
+                <div className="bg-[#075E54] text-white px-5 py-3 flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-9 h-9 rounded-full bg-white/20 text-white font-black text-sm flex items-center justify-center shrink-0">
+                      {String(activeGroup.name || 'G').charAt(0).toUpperCase()}
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-sm font-extrabold truncate">{activeGroup.name}</div>
+                      <div className="text-[11px] text-emerald-100 truncate">
+                        {activeGroup.subject} • {activeGroup.members_count || 1} participants • Live Group
+                      </div>
+                    </div>
                   </div>
-                  <span className="text-[10px] font-bold bg-[#0F766E] px-2.5 py-1 rounded-full">LIVE CHAT</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard?.writeText(`${window.location.origin}/?group=${activeGroup.id}`);
+                      showToast('Group invite link copied!');
+                    }}
+                    className="text-[11px] font-bold bg-white/15 hover:bg-white/25 px-3 py-1.5 rounded-xl flex items-center gap-1 shrink-0 transition"
+                  >
+                    <Share2 className="w-3.5 h-3.5" />
+                    <span>Invite</span>
+                  </button>
                 </div>
 
-                <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-slate-50/70">
-                  {groupMessages.map(m => (
-                    <div key={m.id} className="bg-white border border-slate-200 rounded-2xl p-3 space-y-1 shadow-2xs">
-                      <div className="flex items-center justify-between text-[11px]">
-                        <span className="font-extrabold text-slate-900">
-                          {m.sender_name}{' '}
-                          <span className="text-[10px] font-semibold text-[#5A4BDA] bg-indigo-50 px-1.5 py-0.5 rounded ml-1">
-                            {m.sender_role}
-                          </span>
-                        </span>
-                        <span className="text-slate-400">{String(m.created_at || '').slice(11, 16) || 'Now'}</span>
+                <div className="flex-1 overflow-y-auto p-4 space-y-2.5 bg-[#EFEAE2]">
+                  {groupMessages.map(m => {
+                    const isMine = user && (m.sender_name === user.name || m.sender_email === user.email);
+                    return (
+                      <div key={m.id} className={`flex ${isMine ? 'justify-end' : 'justify-start'}`}>
+                        <div className={`max-w-[82%] rounded-2xl px-3.5 py-2 shadow-xs space-y-1 ${
+                          isMine ? 'bg-[#D9FDD3] text-slate-900 rounded-tr-xs' : 'bg-white text-slate-900 rounded-tl-xs'
+                        }`}>
+                          {!isMine && (
+                            <div className="flex items-center gap-1.5 text-[10px]">
+                              <span className="font-extrabold text-[#075E54]">{m.sender_name}</span>
+                              <span className="text-[9px] font-bold text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded">{m.sender_role}</span>
+                            </div>
+                          )}
+                          <p className="text-xs leading-relaxed break-words">{m.message}</p>
+                          <div className="text-[9px] text-slate-500 text-right">
+                            {String(m.created_at || '').slice(11, 16) || 'Now'} {isMine ? '✓✓' : ''}
+                          </div>
+                        </div>
                       </div>
-                      <p className="text-xs text-slate-700 leading-relaxed">{m.message}</p>
-                    </div>
+                    );
+                  })}
+                </div>
+
+                <div className="px-3 pt-2 bg-[#F0F2F5] flex items-center gap-1.5">
+                  {['👍', '🔥', '🎯', '💡', '✅'].map((em) => (
+                    <button
+                      key={em}
+                      type="button"
+                      onClick={() => setGroupMsgInput((prev) => prev + em)}
+                      className="px-2 py-0.5 rounded-lg bg-white hover:bg-slate-100 text-xs border border-slate-200 transition"
+                    >
+                      {em}
+                    </button>
                   ))}
                 </div>
-
-                <form onSubmit={handleSendGroupMessage} className="p-3 bg-white border-t border-slate-200 flex gap-2">
+                <form onSubmit={handleSendGroupMessage} className="p-3 bg-[#F0F2F5] flex gap-2">
                   {!user && (
                     <input
                       type="text"
                       placeholder="Your Name"
                       value={guestName}
                       onChange={(e) => setGuestName(e.target.value)}
-                      className="w-28 text-xs px-3 py-2 border border-slate-200 rounded-xl bg-slate-50"
+                      className="w-28 text-xs px-3 py-2 border border-slate-200 rounded-xl bg-white"
                     />
                   )}
                   <input
                     type="text"
-                    placeholder="Type a doubt or message in this group..."
+                    placeholder="Type a message..."
                     value={groupMsgInput}
                     onChange={(e) => setGroupMsgInput(e.target.value)}
-                    className="flex-1 text-xs px-3.5 py-2.5 border border-slate-200 rounded-xl bg-slate-50 focus:outline-none focus:border-[#5A4BDA]"
+                    className="flex-1 text-xs px-3.5 py-2.5 border border-slate-200 rounded-xl bg-white focus:outline-none focus:border-[#075E54]"
                   />
                   <button
                     type="submit"
-                    className="bg-[#5A4BDA] hover:bg-[#4938C7] text-white font-bold text-xs px-4 py-2.5 rounded-xl flex items-center gap-1.5"
+                    className="bg-[#075E54] hover:bg-[#054c44] text-white font-bold text-xs px-4 py-2.5 rounded-xl flex items-center gap-1.5"
                   >
                     <Send className="w-3.5 h-3.5" />
                     <span>Send</span>

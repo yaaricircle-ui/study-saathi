@@ -94,12 +94,18 @@ export default function PaymentModal() {
   const [buyerEmail, setBuyerEmail] = useState(user?.email || '');
   const [cardNumber, setCardNumber] = useState('');
   const [liveWalletBalance, setLiveWalletBalance] = useState(Number(user?.walletBalance || 0));
+  const [couponCode, setCouponCode] = useState('');
+  const [appliedCoupon, setAppliedCoupon] = useState(null);
+  const [couponDiscount, setCouponDiscount] = useState(0);
 
   useEffect(() => {
     if (paymentModalOpen) {
       setIsSuccess(false);
       setIsProcessing(false);
       setCompletedOrder(null);
+      setCouponCode('');
+      setAppliedCoupon(null);
+      setCouponDiscount(0);
       setPaymentMethod('razorpay');
       fetch('/api/config/payment')
         .then(r => r.json())
@@ -146,6 +152,7 @@ export default function PaymentModal() {
 
   const effectiveName = user?.name || buyerName.trim();
   const effectiveEmail = user?.email || buyerEmail.trim();
+  const payableAmount = Math.max(0, Number(paymentItem.amount || 0) - couponDiscount);
 
   const handlePay = async () => {
     if (!effectiveEmail) {
@@ -157,8 +164,8 @@ export default function PaymentModal() {
         showToast('Please sign in to pay using StudySaathi Wallet', 'error');
         return;
       }
-      if (liveWalletBalance < Number(paymentItem.amount || 0)) {
-        const shortfall = Math.ceil(Number(paymentItem.amount || 0) - liveWalletBalance);
+      if (liveWalletBalance < payableAmount) {
+        const shortfall = Math.ceil(payableAmount - liveWalletBalance);
         showToast(`Insufficient wallet balance (₹${liveWalletBalance}). Top up ₹${shortfall} more to pay via Wallet.`, 'error');
         return;
       }
@@ -678,8 +685,13 @@ export default function PaymentModal() {
             <div className="bg-black text-white rounded-2xl p-5 border border-zinc-800 mb-6 flex items-center justify-between">
               <div>
                 <span className="text-[10px] text-zinc-400 font-bold uppercase tracking-wider block">Total Payable</span>
-                <div className="text-3xl font-black text-white mt-0.5">
-                  ₹{paymentItem.amount}
+                <div className="flex items-baseline gap-2 mt-0.5">
+                  <div className="text-3xl font-black text-white">
+                    ₹{payableAmount}
+                  </div>
+                  {couponDiscount > 0 && (
+                    <span className="text-xs line-through text-zinc-400">₹{paymentItem.amount}</span>
+                  )}
                 </div>
                 <div className="text-xs text-zinc-300 font-medium mt-1 truncate max-w-xs">
                   {paymentItem.title}
@@ -712,6 +724,56 @@ export default function PaymentModal() {
                     onChange={(e) => setBuyerEmail(e.target.value)}
                     className="px-3 py-2 bg-white border border-zinc-200 rounded-xl focus:outline-none focus:border-zinc-900"
                   />
+                </div>
+              </div>
+            )}
+
+            {/* Coupon Code Box (hidden for Wallet Top-up) */}
+            {paymentItem.type !== 'wallet_topup' && Number(paymentItem.amount || 0) > 0 && (
+              <div className="mb-4 p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2 text-xs">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-slate-700">Have a Promo / Coupon Code?</span>
+                  {appliedCoupon && (
+                    <span className="text-[11px] font-extrabold text-emerald-700">
+                      Applied {appliedCoupon.code} (-₹{couponDiscount})
+                    </span>
+                  )}
+                </div>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={couponCode}
+                    onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
+                    placeholder="Enter code (e.g. SAATHI20)"
+                    className="flex-1 px-3 py-2 bg-white border border-slate-200 rounded-xl font-mono uppercase text-xs outline-none focus:border-[#5A4BDA]"
+                  />
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      try {
+                        const res = await fetch('/api/coupons/validate', {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({ code: couponCode, amount: paymentItem.amount })
+                        });
+                        const data = await res.json();
+                        if (res.ok && data.valid) {
+                          setAppliedCoupon(data.coupon);
+                          setCouponDiscount(data.discountAmount);
+                          showToast(`Coupon ${data.coupon.code} applied! Saved ₹${data.discountAmount}`);
+                        } else {
+                          setAppliedCoupon(null);
+                          setCouponDiscount(0);
+                          showToast(data.error || 'Invalid coupon', 'error');
+                        }
+                      } catch {
+                        showToast('Could not validate coupon', 'error');
+                      }
+                    }}
+                    className="px-4 py-2 rounded-xl bg-black text-white font-bold text-xs hover:bg-zinc-800 transition"
+                  >
+                    Apply
+                  </button>
                 </div>
               </div>
             )}
@@ -940,12 +1002,12 @@ export default function PaymentModal() {
                   className="w-4 h-4 accent-black"
                 />
               </div>
-              {paymentMethod === 'wallet' && (!user || liveWalletBalance < Number(paymentItem.amount || 0)) && (
+              {paymentMethod === 'wallet' && (!user || liveWalletBalance < payableAmount) && (
                 <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex flex-wrap items-center justify-between gap-2">
                   <span>
                     {!user
                       ? 'Sign in to check your wallet balance.'
-                      : `Insufficient balance (₹${liveWalletBalance}). Need ₹${Math.ceil(Number(paymentItem.amount || 0) - liveWalletBalance)} more.`}
+                      : `Insufficient balance (₹${liveWalletBalance}). Need ₹${Math.ceil(payableAmount - liveWalletBalance)} more.`}
                   </span>
                   <button
                     type="button"
@@ -966,7 +1028,7 @@ export default function PaymentModal() {
             {/* Pay Button */}
             <button
               onClick={handlePay}
-              disabled={isProcessing || (paymentMethod === 'wallet' && (!user || liveWalletBalance < Number(paymentItem.amount || 0)))}
+              disabled={isProcessing || (paymentMethod === 'wallet' && (!user || liveWalletBalance < payableAmount))}
               className="w-full bg-[#5A4BDA] hover:bg-[#4938C7] disabled:opacity-50 disabled:cursor-not-allowed text-white font-black py-3.5 px-6 rounded-2xl text-base shadow-lg shadow-[#5A4BDA]/30 transition flex items-center justify-center gap-2"
             >
               {isProcessing ? (
@@ -976,7 +1038,7 @@ export default function PaymentModal() {
                 </>
               ) : (
                 <>
-                  <span>Pay Now ₹{paymentItem.amount}</span>
+                  <span>Pay Now ₹{payableAmount}</span>
                   <ArrowRight className="w-5 h-5" />
                 </>
               )}

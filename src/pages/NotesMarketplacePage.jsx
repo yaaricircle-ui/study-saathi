@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useApp } from '../context/AppContext';
-import { ACADEMIC_EXAM_GROUPS, SUBJECT_FILTERS, matchesTrack } from '../constants/exams';
+import { ACADEMIC_EXAM_GROUPS, getSubjectsForExam, matchesTrack } from '../constants/exams';
 import { 
   Home, 
   BookOpen, 
@@ -212,7 +212,13 @@ export default function NotesMarketplacePage() {
                 <label className="text-[11px] font-bold text-zinc-600 block mb-1">Target Exam</label>
                 <select
                   value={selectedExam}
-                  onChange={(e) => setSelectedExam(e.target.value)}
+                  onChange={(e) => {
+                    const nextEx = e.target.value;
+                    setSelectedExam(nextEx);
+                    if (!getSubjectsForExam(nextEx).includes(selectedSubject)) {
+                      setSelectedSubject('All Subjects');
+                    }
+                  }}
                   className="w-full py-2 px-3 bg-zinc-50 border border-zinc-200 rounded-xl font-semibold text-zinc-800 focus:outline-none focus:border-[#5A4BDA]"
                 >
                   <option value="All Exams">All Levels &amp; Exams</option>
@@ -234,7 +240,7 @@ export default function NotesMarketplacePage() {
                   onChange={(e) => setSelectedSubject(e.target.value)}
                   className="w-full py-2 px-3 bg-zinc-50 border border-zinc-200 rounded-xl font-semibold text-zinc-800 focus:outline-none focus:border-[#5A4BDA]"
                 >
-                  {SUBJECT_FILTERS.map(s => <option key={s} value={s}>{s}</option>)}
+                  {getSubjectsForExam(selectedExam).map(s => <option key={s} value={s}>{s}</option>)}
                 </select>
               </div>
 

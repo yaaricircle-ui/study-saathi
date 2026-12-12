@@ -100,6 +100,9 @@ export default function AdminDashboardPage({ standalone = false }) {
   const [adminSubscriptions, setAdminSubscriptions] = useState([]);
   const [adminPlans, setAdminPlans] = useState([]);
   const [adminStudentSubs, setAdminStudentSubs] = useState([]);
+  const [adminCoupons, setAdminCoupons] = useState([]);
+  const [newCoupon, setNewCoupon] = useState({ code: '', discountType: 'percent', discountValue: 20, minAmount: 99, maxUses: 500 });
+  const [newHeroAd, setNewHeroAd] = useState({ title: '', subtitle: '', badge: 'SPONSORED AD', ctaText: 'Explore Now', ctaLink: 'test-series', imageUrl: '' });
   const [testSeriesList, setTestSeriesList] = useState([]);
   const [selectedSeriesForPapers, setSelectedSeriesForPapers] = useState('');
   const [seriesPapersList, setSeriesPapersList] = useState([]);
@@ -375,9 +378,23 @@ export default function AdminDashboardPage({ standalone = false }) {
         const sData = await sRes.json();
         setSystemSettings(sData.settings || {});
       } else if (activeMenu === 'Content Management') {
-        const annRes = await fetch('/api/admin/announcements');
-        const annData = await annRes.json();
+        const [annRes, cpnRes, heroRes, grpRes, commRes, setRes] = await Promise.all([
+          fetch('/api/admin/announcements'),
+          fetch('/api/admin/coupons'),
+          fetch('/api/hero-banners'),
+          fetch('/api/community/groups'),
+          fetch('/api/community'),
+          fetch('/api/admin/settings')
+        ]);
+        const [annData, cpnData, heroData, grpData, commData, setData] = await Promise.all([
+          annRes.json(), cpnRes.json(), heroRes.json(), grpRes.json(), commRes.json(), setRes.json()
+        ]);
         setAnnouncementsList(annData.announcements || []);
+        setAdminCoupons(cpnData.coupons || []);
+        setHeroBannersList(heroData.banners || []);
+        setStudyGroupsList(grpData.groups || []);
+        setCommunityPostsList(commData.posts || []);
+        setSystemSettings(setData.settings || {});
       } else if (activeMenu === 'Support & Complaints') {
         const tRes = await fetch('/api/admin/tickets');
         const tData = await tRes.json();
@@ -7132,7 +7149,8 @@ export default function AdminDashboardPage({ standalone = false }) {
 
           {/* SECTION 10: CONTENT MANAGEMENT (ANNOUNCEMENTS & BANNERS) */}
           {activeMenu === 'Content Management' && (
-            <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-6 animate-in fade-in">
+            <div className="space-y-6 animate-in fade-in">
+            <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-6">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
                   <h2 className="text-xl font-bold text-slate-900">Platform Announcements &amp; Student Notifications</h2>
@@ -7181,6 +7199,279 @@ export default function AdminDashboardPage({ standalone = false }) {
                   </div>
                 ))}
               </div>
+            </div>
+
+            {/* COUPONS & PROMO OFFERS MANAGER */}
+            <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-4">
+              <div>
+                <h2 className="text-xl font-bold text-slate-900">Coupons &amp; Promo Offers Control</h2>
+                <p className="text-xs text-slate-500 mt-0.5">Create percentage or flat discount coupons usable at checkout across Notes, Mentors, Test Series, PYQs &amp; Subscriptions.</p>
+              </div>
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  if (!newCoupon.code.trim()) return;
+                  const res = await fetch('/api/admin/coupons', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(newCoupon)
+                  });
+                  const data = await res.json();
+                  if (res.ok && data.success) {
+                    showToast(`Coupon ${data.coupon.code} created!`);
+                    setNewCoupon({ code: '', discountType: 'percent', discountValue: 20, minAmount: 99, maxUses: 500 });
+                    loadAllAdminData();
+                  } else {
+                    showToast(data.error || 'Could not create coupon', 'error');
+                  }
+                }}
+                className="grid grid-cols-2 sm:grid-cols-6 gap-2 text-xs"
+              >
+                <input
+                  type="text"
+                  required
+                  placeholder="Code (SAATHI20)"
+                  value={newCoupon.code}
+                  onChange={(e) => setNewCoupon({ ...newCoupon, code: e.target.value.toUpperCase() })}
+                  className="col-span-2 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-mono uppercase outline-none"
+                />
+                <select
+                  value={newCoupon.discountType}
+                  onChange={(e) => setNewCoupon({ ...newCoupon, discountType: e.target.value })}
+                  className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-bold outline-none"
+                >
+                  <option value="percent">% Off</option>
+                  <option value="flat">Flat ₹ Off</option>
+                </select>
+                <input
+                  type="number"
+                  min="1"
+                  placeholder="Value"
+                  value={newCoupon.discountValue}
+                  onChange={(e) => setNewCoupon({ ...newCoupon, discountValue: Number(e.target.value) })}
+                  className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl outline-none"
+                />
+                <input
+                  type="number"
+                  min="0"
+                  placeholder="Min ₹"
+                  value={newCoupon.minAmount}
+                  onChange={(e) => setNewCoupon({ ...newCoupon, minAmount: Number(e.target.value) })}
+                  className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl outline-none"
+                />
+                <button type="submit" className="px-4 py-2 bg-[#5A4BDA] text-white font-bold rounded-xl hover:bg-[#4938C7] transition">
+                  + Create
+                </button>
+              </form>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+                {adminCoupons.map((cpn) => (
+                  <div key={cpn.id} className="p-3.5 rounded-2xl border border-slate-200 bg-slate-50/70 flex items-center justify-between gap-2">
+                    <div>
+                      <div className="font-mono font-black text-sm text-slate-900">{cpn.code}</div>
+                      <div className="text-[11px] text-slate-500">
+                        {cpn.discount_type === 'flat' ? `₹${cpn.discount_value} OFF` : `${cpn.discount_value}% OFF`} • Min ₹{cpn.min_amount}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await fetch(`/api/admin/coupons/${cpn.id}`, {
+                            method: 'PUT',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ isActive: !cpn.is_active })
+                          });
+                          loadAllAdminData();
+                        }}
+                        className={`px-2.5 py-1 rounded-lg text-[10px] font-bold ${cpn.is_active ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600'}`}
+                      >
+                        {cpn.is_active ? 'Active' : 'Paused'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await fetch(`/api/admin/coupons/${cpn.id}`, { method: 'DELETE' });
+                          loadAllAdminData();
+                        }}
+                        className="p-1 text-slate-400 hover:text-red-600"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* HERO SECTION ADVERTISEMENTS & BANNERS */}
+            <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-4">
+              <div>
+                <h2 className="text-xl font-bold text-slate-900">Homepage Hero Advertisements &amp; Carousel Banners</h2>
+                <p className="text-xs text-slate-500 mt-0.5">Publish promotional ads or featured exam banners directly into the Student Homepage Hero Carousel.</p>
+              </div>
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  if (!newHeroAd.title.trim()) return;
+                  const res = await fetch('/api/admin/hero-banners', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(newHeroAd)
+                  });
+                  if (res.ok) {
+                    showToast('Hero Advertisement Banner published!');
+                    setNewHeroAd({ title: '', subtitle: '', badge: 'SPONSORED AD', ctaText: 'Explore Now', ctaLink: 'test-series', imageUrl: '' });
+                    loadAllAdminData();
+                  }
+                }}
+                className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs"
+              >
+                <input
+                  type="text"
+                  required
+                  placeholder="Ad / Banner Headline (e.g. Mega Scholarship Test 2026)"
+                  value={newHeroAd.title}
+                  onChange={(e) => setNewHeroAd({ ...newHeroAd, title: e.target.value })}
+                  className="sm:col-span-2 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl outline-none"
+                />
+                <input
+                  type="text"
+                  placeholder="Badge (e.g. NEW OFFER / AD)"
+                  value={newHeroAd.badge}
+                  onChange={(e) => setNewHeroAd({ ...newHeroAd, badge: e.target.value })}
+                  className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl outline-none"
+                />
+                <input
+                  type="text"
+                  placeholder="Subtitle / Offer Details"
+                  value={newHeroAd.subtitle}
+                  onChange={(e) => setNewHeroAd({ ...newHeroAd, subtitle: e.target.value })}
+                  className="sm:col-span-2 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl outline-none"
+                />
+                <select
+                  value={newHeroAd.ctaLink}
+                  onChange={(e) => setNewHeroAd({ ...newHeroAd, ctaLink: e.target.value })}
+                  className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-bold outline-none"
+                >
+                  <option value="test-series">Link to: Test Series</option>
+                  <option value="mentors">Link to: 1-on-1 Mentors</option>
+                  <option value="notes">Link to: Notes Marketplace</option>
+                  <option value="pyqs">Link to: PYQ Portal</option>
+                  <option value="store">Link to: Saathi Store</option>
+                </select>
+                <input
+                  type="url"
+                  placeholder="Optional Ad Banner Image URL..."
+                  value={newHeroAd.imageUrl}
+                  onChange={(e) => setNewHeroAd({ ...newHeroAd, imageUrl: e.target.value })}
+                  className="sm:col-span-2 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl outline-none"
+                />
+                <button type="submit" className="px-4 py-2 bg-black text-white font-bold rounded-xl hover:bg-zinc-800 transition">
+                  + Publish Hero Ad
+                </button>
+              </form>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                {heroBannersList.map((b) => (
+                  <div key={b.id} className="p-3.5 rounded-2xl border border-slate-200 bg-slate-50/70 flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded bg-indigo-100 text-[#5A4BDA]">{b.badge || 'AD'}</span>
+                      <div className="font-bold text-slate-900 truncate mt-1">{b.title}</div>
+                      <div className="text-[11px] text-slate-500 truncate">{b.subtitle}</div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await fetch(`/api/admin/hero-banners/${b.id}`, { method: 'DELETE' });
+                        loadAllAdminData();
+                      }}
+                      className="p-1.5 text-slate-400 hover:text-red-600 shrink-0"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* COMMUNITY GROUPS & MODERATION CONTROL */}
+            <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-4">
+              <div>
+                <h2 className="text-xl font-bold text-slate-900">Community Groups, Chat &amp; Moderation Controls</h2>
+                <p className="text-xs text-slate-500 mt-0.5">Control student group creation, public doubts, and delete inappropriate groups or posts.</p>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                {[
+                  { key: 'allow_student_groups', label: 'Allow Study Group Creation' },
+                  { key: 'allow_student_doubts', label: 'Allow Public Doubt Posting' },
+                  { key: 'allow_student_news_post', label: 'Allow Public News Posts' }
+                ].map((rule) => {
+                  const isOn = systemSettings[rule.key] !== '0';
+                  return (
+                    <div key={rule.key} className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200">
+                      <span className="font-bold text-slate-800">{rule.label}</span>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const nextVal = isOn ? '0' : '1';
+                          setSystemSettings((prev) => ({ ...prev, [rule.key]: nextVal }));
+                          await fetch('/api/admin/settings', {
+                            method: 'PUT',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ [rule.key]: nextVal })
+                          });
+                          showToast('Community rule updated');
+                        }}
+                        className={`px-2.5 py-1 rounded-lg font-bold text-[10px] ${isOn ? 'bg-emerald-600 text-white' : 'bg-slate-300 text-slate-700'}`}
+                      >
+                        {isOn ? 'Allowed' : 'Locked'}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+                <div className="space-y-2">
+                  <div className="font-bold text-slate-800">Active Study Groups ({studyGroupsList.length})</div>
+                  <div className="space-y-1.5 max-h-48 overflow-y-auto">
+                    {studyGroupsList.map((g) => (
+                      <div key={g.id} className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+                        <span className="font-bold text-slate-900 truncate">{g.name} ({g.subject})</span>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await fetch(`/api/community/groups/${g.id}`, { method: 'DELETE' });
+                            loadAllAdminData();
+                          }}
+                          className="text-red-500 hover:text-red-700 font-bold"
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  <div className="font-bold text-slate-800">Public Doubts ({communityPostsList.length})</div>
+                  <div className="space-y-1.5 max-h-48 overflow-y-auto">
+                    {communityPostsList.map((p) => (
+                      <div key={p.id} className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+                        <span className="font-bold text-slate-900 truncate">{p.title}</span>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await fetch(`/api/community/${p.id}`, { method: 'DELETE' });
+                            loadAllAdminData();
+                          }}
+                          className="text-red-500 hover:text-red-700 font-bold"
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
             </div>
           )}
 

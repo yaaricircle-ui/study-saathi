@@ -36,6 +36,42 @@ export const SUBJECT_FILTERS = [
   'Research Methodology'
 ];
 
+export const EXAM_SUBJECT_MAP = {
+  'JEE Main & Adv': ['Physics', 'Chemistry', 'Mathematics'],
+  'NEET UG': ['Physics', 'Chemistry', 'Biology'],
+  'CUET UG': ['English & Comprehension', 'General Test', 'Physics', 'Chemistry', 'Mathematics', 'Biology', 'Economics', 'Accountancy', 'History & Polity'],
+  'CLAT / Law': ['Legal Reasoning', 'Logical Reasoning', 'English Language', 'Current Affairs & GK', 'Quantitative Techniques'],
+  'NDA / Defense': ['Mathematics', 'General Ability (GAT)', 'English', 'Physics & Chemistry', 'History & Polity', 'Geography', 'Current Affairs'],
+  'UPSC CSE': ['Polity & Governance', 'History & Culture', 'Geography', 'Economy & Finance', 'Science & Tech', 'Environment & Ecology', 'Ethics & Essay', 'CSAT'],
+  'State PCS': ['Polity & Governance', 'History & Culture', 'Geography', 'Economy & Finance', 'State GK', 'CSAT & Aptitude'],
+  'SSC CGL': ['Quantitative Aptitude', 'General Intelligence & Reasoning', 'English Comprehension', 'General Awareness'],
+  'Banking': ['Quantitative Aptitude', 'Reasoning Ability', 'English Language', 'Banking & Financial Awareness', 'Computer Knowledge'],
+  'Railways / Teaching': ['Mathematics', 'General Intelligence & Reasoning', 'General Science', 'General Awareness', 'Pedagogy & Child Development'],
+  'GATE': ['Engineering Mathematics', 'General Aptitude', 'Computer Science & IT', 'Mechanical Engineering', 'Electrical & ECE', 'Civil Engineering'],
+  'IIT JAM': ['Physics', 'Chemistry', 'Mathematics', 'Biotechnology', 'Mathematical Statistics', 'Geology'],
+  'CAT / MBA': ['VARC (Verbal & Reading)', 'DILR (Data & Logic)', 'Quantitative Ability (QA)'],
+  'UGC NET': ['Paper 1 (Teaching & Research)', 'Commerce & Management', 'Computer Science', 'Political Science', 'History', 'Economics', 'English'],
+  'CSIR NET': ['Life Sciences', 'Chemical Sciences', 'Physical Sciences', 'Mathematical Sciences', 'Earth Sciences'],
+  'CUET PG': ['Research Methodology', 'Computer Science & AI', 'Physics', 'Chemistry', 'Mathematics', 'Life Sciences', 'Management & Commerce'],
+  'M.Tech / M.Sc / MA': ['Core Specialization', 'Research Methodology', 'Mathematics & Stats', 'Computer Science & AI', 'Literature & Humanities'],
+  'PhD & Research': ['Research Methodology', 'Literature Review & Synopsis', 'Quantitative & Qualitative Methods', 'Academic Writing'],
+  'Boards & Foundation': ['Mathematics', 'Science', 'Physics', 'Chemistry', 'Biology', 'Social Science', 'English', 'Hindi', 'Computer Science'],
+  'Class 10 Boards': ['Mathematics', 'Science', 'Social Science', 'English', 'Hindi', 'Information Technology'],
+  'Class 12 Boards': ['Physics', 'Chemistry', 'Mathematics', 'Biology', 'Accountancy', 'Business Studies', 'Economics', 'English', 'Computer Science'],
+  'CBSE / ICSE / State Boards': ['Mathematics', 'Science', 'Physics', 'Chemistry', 'Biology', 'Social Science', 'English', 'Hindi']
+};
+
+export function getSubjectsForExam(examName) {
+  if (!examName || examName === 'All Exams') return SUBJECT_FILTERS;
+  const exact = EXAM_SUBJECT_MAP[examName];
+  if (exact) return ['All Subjects', ...exact];
+  const lower = String(examName).toLowerCase();
+  const matchedKey = Object.keys(EXAM_SUBJECT_MAP).find(
+    (k) => k.toLowerCase().includes(lower) || lower.includes(k.toLowerCase())
+  );
+  return matchedKey ? ['All Subjects', ...EXAM_SUBJECT_MAP[matchedKey]] : SUBJECT_FILTERS;
+}
+
 export const TARGET_TRACKS = [
   {
     id: 'boards',

@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useApp } from '../context/AppContext';
 import CompactFilterBar from '../components/CompactFilterBar';
-import { SUBJECT_FILTERS, matchesTrack } from '../constants/exams';
+import { getSubjectsForExam, matchesTrack } from '../constants/exams';
 import { 
   Users, 
   Search, 
@@ -283,13 +283,18 @@ export default function MentorsPage() {
             onSearchChange={setSearchQuery}
             searchPlaceholder="Search mentors by name, rank (e.g. AIR 142), exam (Boards, JEE, NEET, UPSC, GATE), or subject..."
             exam={selectedExam}
-            onExamChange={setSelectedExam}
+            onExamChange={(nextEx) => {
+              setSelectedExam(nextEx);
+              if (!getSubjectsForExam(nextEx).includes(selectedSubject)) {
+                setSelectedSubject('All Subjects');
+              }
+            }}
             extraFilters={[
               {
                 label: 'Subject',
                 value: selectedSubject,
                 onChange: setSelectedSubject,
-                options: SUBJECT_FILTERS.map((s) => ({ value: s, label: s }))
+                options: getSubjectsForExam(selectedExam).map((s) => ({ value: s, label: s }))
               }
             ]}
             sort={sortBy}

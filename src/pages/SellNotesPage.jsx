@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
-import { ACADEMIC_EXAM_GROUPS, SUBJECT_FILTERS } from '../constants/exams';
+import { ACADEMIC_EXAM_GROUPS, getSubjectsForExam } from '../constants/exams';
 import { 
   Home, 
   FileText, 
@@ -337,7 +337,7 @@ export default function SellNotesPage() {
                       className="w-full px-3 py-2.5 bg-zinc-50 border border-zinc-200 rounded-xl text-xs sm:text-sm font-semibold text-zinc-800 focus:outline-none focus:border-[#5A4BDA]"
                     >
                       <option value="">Select subject</option>
-                      {SUBJECT_FILTERS.filter(s => s !== 'All Subjects').map(s => (
+                      {getSubjectsForExam(exam || 'All Exams').filter(s => s !== 'All Subjects').map(s => (
                         <option key={s} value={s}>{s}</option>
                       ))}
                     </select>
@@ -350,7 +350,13 @@ export default function SellNotesPage() {
                     <select
                       required
                       value={exam}
-                      onChange={(e) => setExam(e.target.value)}
+                      onChange={(e) => {
+                        const nextEx = e.target.value;
+                        setExam(nextEx);
+                        if (subject && !getSubjectsForExam(nextEx).includes(subject)) {
+                          setSubject('');
+                        }
+                      }}
                       className="w-full px-3 py-2.5 bg-zinc-50 border border-zinc-200 rounded-xl text-xs sm:text-sm font-semibold text-zinc-800 focus:outline-none focus:border-[#5A4BDA]"
                     >
                       <option value="">Select exam or degree</option>
