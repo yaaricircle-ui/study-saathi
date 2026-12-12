@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
+import { ACADEMIC_EXAM_GROUPS, SUBJECT_FILTERS } from '../constants/exams';
 import { 
   Home, 
   BookOpen, 
@@ -57,8 +58,6 @@ export default function NotesMarketplacePage() {
     }
   };
 
-  const exams = ['All Exams', 'UPSC CSE', 'JEE Main & Adv', 'NEET UG', 'SSC CGL', 'Banking', 'Defense'];
-  const subjects = ['All Subjects', 'Physics', 'Chemistry', 'Mathematics', 'Biology', 'Polity', 'History', 'Geography', 'Economy', 'Quantitative Aptitude', 'Reasoning'];
   const sortOptions = ['Latest', 'Highest Rated', 'Price: Low to High', 'Price: High to Low'];
 
   return (
@@ -116,7 +115,7 @@ export default function NotesMarketplacePage() {
             className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold text-zinc-600 hover:text-black hover:bg-zinc-50 transition"
           >
             <Calendar className="w-4 h-4 text-zinc-400" />
-            <span>Current Affairs</span>
+            <span>News</span>
           </button>
 
           <button
@@ -212,7 +211,14 @@ export default function NotesMarketplacePage() {
                   onChange={(e) => setSelectedExam(e.target.value)}
                   className="w-full py-2 px-3 bg-zinc-50 border border-zinc-200 rounded-xl font-semibold text-zinc-800 focus:outline-none focus:border-[#5A4BDA]"
                 >
-                  {exams.map(e => <option key={e} value={e}>{e}</option>)}
+                  <option value="All Exams">All Levels &amp; Exams</option>
+                  {ACADEMIC_EXAM_GROUPS.map((grp) => (
+                    <optgroup key={grp.group} label={grp.group}>
+                      {grp.exams.map((ex) => (
+                        <option key={ex} value={ex}>{ex}</option>
+                      ))}
+                    </optgroup>
+                  ))}
                 </select>
               </div>
 
@@ -224,7 +230,7 @@ export default function NotesMarketplacePage() {
                   onChange={(e) => setSelectedSubject(e.target.value)}
                   className="w-full py-2 px-3 bg-zinc-50 border border-zinc-200 rounded-xl font-semibold text-zinc-800 focus:outline-none focus:border-[#5A4BDA]"
                 >
-                  {subjects.map(s => <option key={s} value={s}>{s}</option>)}
+                  {SUBJECT_FILTERS.map(s => <option key={s} value={s}>{s}</option>)}
                 </select>
               </div>
 

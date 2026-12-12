@@ -197,7 +197,7 @@ export default function Navbar() {
                   : 'text-slate-700 hover:text-[#5A4BDA] hover:bg-slate-50'
               }`}
             >
-              News &amp; Media
+              News
             </button>
             <button
               onClick={() => navigate('pyqs')}
@@ -558,7 +558,7 @@ export default function Navbar() {
             { id: 'notes', label: 'Notes Marketplace' },
             { id: 'mentors', label: '1-on-1 Mentors' },
             { id: 'ncert', label: 'NCERT Hub & Tests' },
-            { id: 'current-affairs', label: 'News & Media' },
+            { id: 'current-affairs', label: 'News' },
             { id: 'pyqs', label: 'PYQs' },
             { id: 'test-series', label: 'Test Series' },
             { id: 'store', label: 'Saathi Store (New & Used Stationery)' },

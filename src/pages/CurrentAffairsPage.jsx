@@ -187,7 +187,7 @@ export default function CurrentAffairsPage() {
       });
       const data = await res.json();
       if (!res.ok || !data.success) {
-        showToast(data.error || 'Could not publish to NEWS & MEDIA', 'error');
+        showToast(data.error || 'Could not publish to News', 'error');
         return;
       }
       if (data.article) {
@@ -195,7 +195,7 @@ export default function CurrentAffairsPage() {
       } else {
         fetchNewsMedia();
       }
-      showToast('Published live to NEWS & MEDIA!');
+      showToast('Published live to News!');
       setIsPublishOpen(false);
       setPostTitle('');
       setPostExcerpt('');
@@ -227,7 +227,7 @@ export default function CurrentAffairsPage() {
       });
       const data = await res.json();
       if (res.ok && data.success) {
-        showToast(data.message || 'Subscribed to StudySaathi NEWS & MEDIA!');
+        showToast(data.message || 'Subscribed to StudySaathi News!');
       } else {
         showToast(data.error || 'Subscription failed', 'error');
       }
@@ -262,7 +262,7 @@ export default function CurrentAffairsPage() {
       return;
     }
     const text = [
-      'STUDYSAATHI NEWS & MEDIA DIGEST',
+      'STUDYSAATHI NEWS DIGEST',
       `Generated: ${new Date().toLocaleDateString('en-IN')}`,
       '========================================',
       ...list.map(a => [
@@ -280,7 +280,7 @@ export default function CurrentAffairsPage() {
     link.download = `StudySaathi_News_Media_${activeTab}.txt`;
     link.click();
     URL.revokeObjectURL(url);
-    showToast('Downloaded NEWS & MEDIA Digest!');
+    showToast('Downloaded News Digest!');
   };
 
   return (
@@ -291,10 +291,10 @@ export default function CurrentAffairsPage() {
         <div>
           <div className="flex items-center gap-2 text-[#5A4BDA] text-xs font-bold uppercase tracking-wider mb-1">
             <Newspaper className="w-4 h-4" />
-            <span>StudySaathi NEWS &amp; MEDIA</span>
+            <span>StudySaathi News</span>
           </div>
           <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900">
-            NEWS &amp; MEDIA • Newsletter &amp; Multimedia Desk
+            News • Newsletter &amp; Multimedia Desk
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
             Post descriptive news, photos, videos, or audio briefs — open for Students, Mentors, and Admin with live discussion messaging.
@@ -323,7 +323,7 @@ export default function CurrentAffairsPage() {
             className="bg-[#5A4BDA] hover:bg-[#4938C7] text-white font-bold text-xs px-4 py-2.5 rounded-xl shadow-xs transition flex items-center gap-1.5"
           >
             <Plus className="w-4 h-4" />
-            <span>Post to News &amp; Media</span>
+            <span>Post to News</span>
           </button>
         </div>
       </div>
@@ -350,7 +350,7 @@ export default function CurrentAffairsPage() {
           {loading ? (
             <div className="py-12 text-center text-slate-400">
               <div className="w-8 h-8 border-2 border-[#5A4BDA] border-t-transparent rounded-full animate-spin mx-auto mb-2" />
-              <span className="text-xs">Loading NEWS &amp; MEDIA feed...</span>
+              <span className="text-xs">Loading News feed...</span>
             </div>
           ) : filteredArticles.length === 0 ? (
             <div className="bg-white rounded-3xl border border-dashed border-slate-300 p-10 text-center space-y-3">
@@ -361,7 +361,7 @@ export default function CurrentAffairsPage() {
                 onClick={() => setIsPublishOpen(true)}
                 className="px-4 py-2 bg-[#5A4BDA] text-white rounded-xl text-xs font-bold"
               >
-                + Post to News &amp; Media
+                + Post to News
               </button>
             </div>
           ) : (
@@ -463,7 +463,7 @@ export default function CurrentAffairsPage() {
                 className="w-full bg-slate-900 hover:bg-black text-white text-xs font-bold py-2.5 rounded-xl transition flex items-center justify-center gap-1.5 shadow-xs"
               >
                 <Download className="w-3.5 h-3.5" />
-                <span>Download News &amp; Media Digest</span>
+                <span>Download News Digest</span>
               </button>
             </div>
           </div>
@@ -473,7 +473,7 @@ export default function CurrentAffairsPage() {
               <Mail className="w-5 h-5" />
             </div>
             <div>
-              <h4 className="text-sm font-bold text-white">Subscribe to NEWS &amp; MEDIA</h4>
+              <h4 className="text-sm font-bold text-white">Subscribe to News</h4>
               <p className="text-xs text-zinc-400 mt-1 leading-relaxed">
                 Receive curated exam newsletters, multimedia briefs, and community highlights directly.
               </p>
@@ -504,7 +504,7 @@ export default function CurrentAffairsPage() {
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <h3 className="text-lg font-extrabold text-slate-900 flex items-center gap-2">
                 <Sparkles className="w-5 h-5 text-[#5A4BDA]" />
-                <span>Post to NEWS &amp; MEDIA</span>
+                <span>Post to News</span>
               </h3>
               <button onClick={() => setIsPublishOpen(false)} className="p-1.5 rounded-full hover:bg-slate-100 text-slate-400">
                 <X className="w-5 h-5" />
@@ -640,7 +640,7 @@ export default function CurrentAffairsPage() {
                 className="w-full py-3 bg-[#5A4BDA] hover:bg-[#4938C7] text-white font-bold rounded-xl transition flex items-center justify-center gap-1.5"
               >
                 <Send className="w-3.5 h-3.5" />
-                <span>{publishing ? 'Publishing...' : 'Publish to NEWS & MEDIA'}</span>
+                <span>{publishing ? 'Publishing...' : 'Publish to News'}</span>
               </button>
             </form>
           </div>

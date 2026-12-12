@@ -1,5 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useApp } from '../context/AppContext';
+import CompactFilterBar from '../components/CompactFilterBar';
+import { SUBJECT_FILTERS } from '../constants/exams';
 import { 
   Users, 
   Search, 
@@ -23,30 +25,6 @@ import {
   GraduationCap
 } from 'lucide-react';
 
-const EXAM_CATEGORIES = [
-  'All Exams',
-  'JEE Main & Adv',
-  'NEET UG',
-  'UPSC CSE',
-  'SSC CGL',
-  'Banking',
-  'Defense (NDA/CDS)'
-];
-
-const SUBJECT_FILTERS = [
-  'All Subjects',
-  'Physics',
-  'Chemistry',
-  'Mathematics',
-  'Biology',
-  'Indian Polity',
-  'Economy',
-  'Modern History',
-  'Quantitative Aptitude',
-  'Reasoning',
-  'SSB Interview'
-];
-
 export default function MentorsPage() {
   const { navigate, goBack, user, showToast, openCheckout } = useApp();
   const [mentors, setMentors] = useState([]);
@@ -54,6 +32,7 @@ export default function MentorsPage() {
   const [selectedExam, setSelectedExam] = useState('All Exams');
   const [selectedSubject, setSelectedSubject] = useState('All Subjects');
   const [searchQuery, setSearchQuery] = useState('');
+  const [sortBy, setSortBy] = useState('rating');
 
   // Booking Modal State
   const [bookingModalOpen, setBookingModalOpen] = useState(false);
@@ -288,72 +267,37 @@ export default function MentorsPage() {
         {/* Filter Bar & Search */}
         <div className="bg-white rounded-2xl p-6 shadow-sm border border-zinc-200/90 space-y-5">
           
-          {/* Search Box */}
-          <form onSubmit={handleSearchSubmit} className="flex gap-2">
-            <div className="relative flex-1">
-              <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-zinc-400">
-                <Search className="w-4 h-4" />
-              </div>
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search mentors by name, rank (e.g. AIR 142), exam (JEE, NEET, UPSC), or subject..."
-                className="w-full pl-10 pr-4 py-2.5 bg-zinc-50 border border-zinc-200 rounded-xl text-sm focus:bg-white focus:border-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-200 transition text-zinc-950 font-medium"
-              />
-            </div>
-            <button
-              type="submit"
-              className="px-5 py-2.5 bg-zinc-950 hover:bg-black text-white rounded-xl text-xs font-bold transition shadow-xs flex items-center gap-1.5"
-            >
-              <Search className="w-4 h-4" />
-              <span className="hidden sm:inline">Search Mentors</span>
-            </button>
-          </form>
-
-          {/* Exam Category Pills in Black & Grey */}
-          <div>
-            <div className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest mb-2.5">
-              Target Examination:
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {EXAM_CATEGORIES.map((cat) => (
-                <button
-                  key={cat}
-                  onClick={() => setSelectedExam(cat)}
-                  className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition ${
-                    selectedExam === cat
-                      ? 'bg-black text-white shadow-xs'
-                      : 'bg-zinc-100 text-zinc-700 hover:bg-zinc-200'
-                  }`}
-                >
-                  {cat}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Subject Pills */}
-          <div>
-            <div className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest mb-2.5">
-              Subject Focus:
-            </div>
-            <div className="flex flex-wrap gap-1.5">
-              {SUBJECT_FILTERS.map((sub) => (
-                <button
-                  key={sub}
-                  onClick={() => setSelectedSubject(sub)}
-                  className={`px-3 py-1 rounded-lg text-xs font-semibold transition ${
-                    selectedSubject === sub
-                      ? 'bg-black text-white border border-black'
-                      : 'bg-zinc-50 text-zinc-700 hover:bg-zinc-100 border border-zinc-200'
-                  }`}
-                >
-                  {sub}
-                </button>
-              ))}
-            </div>
-          </div>
+          {/* Compact Filter & Sort Toolbar */}
+          <CompactFilterBar
+            search={searchQuery}
+            onSearchChange={setSearchQuery}
+            searchPlaceholder="Search mentors by name, rank (e.g. AIR 142), exam (Boards, JEE, NEET, UPSC, GATE), or subject..."
+            exam={selectedExam}
+            onExamChange={setSelectedExam}
+            extraFilters={[
+              {
+                label: 'Subject',
+                value: selectedSubject,
+                onChange: setSelectedSubject,
+                options: SUBJECT_FILTERS.map((s) => ({ value: s, label: s }))
+              }
+            ]}
+            sort={sortBy}
+            onSortChange={setSortBy}
+            sortOptions={[
+              { value: 'rating', label: 'Sort: Top Rated' },
+              { value: 'fee-asc', label: 'Fee: Low to High' },
+              { value: 'fee-desc', label: 'Fee: High to Low' },
+              { value: 'experience', label: 'Most Experienced' }
+            ]}
+            hasActiveFilters={selectedExam !== 'All Exams' || selectedSubject !== 'All Subjects' || searchQuery.trim() !== '' || sortBy !== 'rating'}
+            onReset={() => {
+              setSelectedExam('All Exams');
+              setSelectedSubject('All Subjects');
+              setSearchQuery('');
+              setSortBy('rating');
+            }}
+          />
 
         </div>
 
@@ -389,7 +333,14 @@ export default function MentorsPage() {
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {mentors.map((mentor) => (
+              {[...mentors]
+                .sort((a, b) => {
+                  if (sortBy === 'fee-asc') return Number(a.hourly_rate || 0) - Number(b.hourly_rate || 0);
+                  if (sortBy === 'fee-desc') return Number(b.hourly_rate || 0) - Number(a.hourly_rate || 0);
+                  if (sortBy === 'experience') return parseInt(b.experience || '0', 10) - parseInt(a.experience || '0', 10);
+                  return Number(b.rating || 0) - Number(a.rating || 0);
+                })
+                .map((mentor) => (
                 <div
                   key={mentor.id}
                   className="bg-white rounded-2xl p-6 shadow-xs border border-zinc-200/90 hover:border-zinc-400 transition flex flex-col justify-between"

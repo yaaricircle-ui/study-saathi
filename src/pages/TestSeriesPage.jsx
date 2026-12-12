@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useApp } from '../context/AppContext';
+import CompactFilterBar from '../components/CompactFilterBar';
 import {
   FileText,
   Clock,
@@ -30,6 +31,9 @@ export default function TestSeriesPage() {
   const { user, openCheckout, paymentModalOpen, navigate, showToast } = useApp();
 
   const [selectedExam, setSelectedExam] = useState('All Exams');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [priceFilter, setPriceFilter] = useState('all');
+  const [sortBy, setSortBy] = useState('newest');
   const [seriesList, setSeriesList] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -65,6 +69,24 @@ export default function TestSeriesPage() {
       fetchSeries();
     }
   }, [selectedExam, user?.email, paymentModalOpen]);
+
+  const filteredSeries = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    let list = seriesList.filter((s) => {
+      if (priceFilter === 'free' && Number(s.price) > 0) return false;
+      if (priceFilter === 'paid' && Number(s.price) === 0) return false;
+      if (!q) return true;
+      return (
+        String(s.title || '').toLowerCase().includes(q) ||
+        String(s.exam || '').toLowerCase().includes(q) ||
+        String(s.description || '').toLowerCase().includes(q)
+      );
+    });
+    if (sortBy === 'price-asc') list = [...list].sort((a, b) => Number(a.price) - Number(b.price));
+    else if (sortBy === 'price-desc') list = [...list].sort((a, b) => Number(b.price) - Number(a.price));
+    else if (sortBy === 'papers') list = [...list].sort((a, b) => Number(b.papersCount || 0) - Number(a.papersCount || 0));
+    return list;
+  }, [seriesList, searchQuery, priceFilter, sortBy]);
 
   const handleOpenSeries = async (series) => {
     if (!series.isPurchased) {
@@ -315,34 +337,53 @@ export default function TestSeriesPage() {
               </p>
             </div>
 
-            {/* Exam Category Filter Pills */}
-            <div className="flex items-center gap-2 overflow-x-auto pb-1">
-              {EXAM_FILTERS.map((ex) => (
-                <button
-                  key={ex}
-                  onClick={() => setSelectedExam(ex)}
-                  className={`px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition ${
-                    selectedExam === ex
-                      ? 'bg-zinc-950 text-white shadow-xs'
-                      : 'bg-white border border-slate-200 text-slate-700 hover:border-indigo-300'
-                  }`}
-                >
-                  {ex}
-                </button>
-              ))}
-            </div>
+            {/* Compact Filter & Sort Toolbar */}
+            <CompactFilterBar
+              search={searchQuery}
+              onSearchChange={setSearchQuery}
+              searchPlaceholder="Search test series by title, exam (Boards, JEE, NEET, UPSC, GATE)..."
+              exam={selectedExam}
+              onExamChange={setSelectedExam}
+              extraFilters={[
+                {
+                  label: 'Pricing',
+                  value: priceFilter,
+                  onChange: setPriceFilter,
+                  options: [
+                    { value: 'all', label: 'All Pricing' },
+                    { value: 'free', label: 'Free Series' },
+                    { value: 'paid', label: 'Paid Series' }
+                  ]
+                }
+              ]}
+              sort={sortBy}
+              onSortChange={setSortBy}
+              sortOptions={[
+                { value: 'newest', label: 'Sort: Newest' },
+                { value: 'price-asc', label: 'Price: Low to High' },
+                { value: 'price-desc', label: 'Price: High to Low' },
+                { value: 'papers', label: 'Most Papers' }
+              ]}
+              hasActiveFilters={selectedExam !== 'All Exams' || searchQuery.trim() !== '' || priceFilter !== 'all' || sortBy !== 'newest'}
+              onReset={() => {
+                setSelectedExam('All Exams');
+                setSearchQuery('');
+                setPriceFilter('all');
+                setSortBy('newest');
+              }}
+            />
 
             {loading ? (
               <div className="py-16 text-center text-xs text-slate-500">Loading Test Series...</div>
-            ) : seriesList.length === 0 ? (
+            ) : filteredSeries.length === 0 ? (
               <div className="bg-white rounded-3xl border border-dashed border-slate-300 p-12 text-center space-y-2">
                 <FileText className="w-10 h-10 text-slate-300 mx-auto" />
-                <div className="text-sm font-extrabold text-slate-800">No Test Series published for "{selectedExam}" yet</div>
-                <p className="text-xs text-slate-500">Admin can create Test Series and Test Papers from Admin Portal → Test Series.</p>
+                <div className="text-sm font-extrabold text-slate-800">No Test Series found for "{selectedExam}"</div>
+                <p className="text-xs text-slate-500">Try resetting filters or ask Admin to publish new Test Series.</p>
               </div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-                {seriesList.map((series) => (
+                {filteredSeries.map((series) => (
                   <div
                     key={series.id}
                     className="bg-white rounded-2xl border border-slate-200 hover:border-[#5A4BDA] hover:shadow-md transition overflow-hidden flex flex-col justify-between"

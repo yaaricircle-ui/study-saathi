@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useApp } from '../context/AppContext';
+import CompactFilterBar from '../components/CompactFilterBar';
 import {
   ShoppingBag,
   Plus,
@@ -32,6 +33,7 @@ export default function SaathiStorePage() {
   const [conditionTab, setConditionTab] = useState('NEW'); // 'NEW' | 'USED'
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
+  const [sortBy, setSortBy] = useState('newest');
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -70,10 +72,20 @@ export default function SaathiStorePage() {
     }
   };
 
-  const handleSearchSubmit = (e) => {
-    e.preventDefault();
-    fetchStoreItems();
-  };
+  const sortedItems = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    let list = items.filter((item) => {
+      if (!q) return true;
+      return (
+        String(item.title || '').toLowerCase().includes(q) ||
+        String(item.description || '').toLowerCase().includes(q) ||
+        String(item.category || '').toLowerCase().includes(q)
+      );
+    });
+    if (sortBy === 'price-asc') list = [...list].sort((a, b) => Number(a.price) - Number(b.price));
+    else if (sortBy === 'price-desc') list = [...list].sort((a, b) => Number(b.price) - Number(a.price));
+    return list;
+  }, [items, searchQuery, sortBy]);
 
   const handleUploadItem = async (e) => {
     e.preventDefault();
@@ -194,53 +206,42 @@ export default function SaathiStorePage() {
               <span>USED ITEMS</span>
             </button>
           </div>
-
-          <form onSubmit={handleSearchSubmit} className="relative flex-1 max-w-md">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder={`Search ${conditionTab === 'NEW' ? 'brand-new' : 'pre-owned'} notebooks, pens, calculators...`}
-              className="w-full pl-10 pr-20 py-2.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#5A4BDA]"
-            />
-            <button
-              type="submit"
-              className="absolute right-1.5 top-1.5 bottom-1.5 px-3.5 bg-zinc-950 text-white rounded-lg text-[11px] font-bold"
-            >
-              Find
-            </button>
-          </form>
         </div>
 
-        {/* PW-Store Style Category Strip */}
-        <div className="flex items-center gap-2.5 overflow-x-auto pb-1">
-          {STORE_CATEGORIES.map((cat) => {
-            const Icon = cat.icon;
-            const active = selectedCategory === cat.id;
-            return (
-              <button
-                key={cat.id}
-                onClick={() => setSelectedCategory(cat.id)}
-                className={`px-4 py-2.5 rounded-2xl border text-xs font-bold whitespace-nowrap flex items-center gap-2 transition shrink-0 ${
-                  active
-                    ? 'bg-zinc-950 text-white border-zinc-950 shadow-xs'
-                    : 'bg-white text-slate-700 border-slate-200 hover:border-indigo-300'
-                }`}
-              >
-                <Icon className="w-3.5 h-3.5" />
-                <span>{cat.label}</span>
-              </button>
-            );
-          })}
-        </div>
+        {/* Compact Filter & Sort Toolbar */}
+        <CompactFilterBar
+          search={searchQuery}
+          onSearchChange={setSearchQuery}
+          searchPlaceholder={`Search ${conditionTab === 'NEW' ? 'brand-new' : 'pre-owned'} notebooks, pens, calculators...`}
+          extraFilters={[
+            {
+              label: 'Category',
+              value: selectedCategory,
+              onChange: setSelectedCategory,
+              options: STORE_CATEGORIES.map((c) => ({ value: c.id, label: c.label }))
+            }
+          ]}
+          sort={sortBy}
+          onSortChange={setSortBy}
+          sortOptions={[
+            { value: 'newest', label: 'Sort: Newest' },
+            { value: 'price-asc', label: 'Price: Low to High' },
+            { value: 'price-desc', label: 'Price: High to Low' }
+          ]}
+          hasActiveFilters={selectedCategory !== 'All' || searchQuery.trim() !== '' || sortBy !== 'newest'}
+          onReset={() => {
+            setSelectedCategory('All');
+            setSearchQuery('');
+            setSortBy('newest');
+          }}
+        />
 
         {/* Products Grid */}
         {loading ? (
           <div className="py-16 text-center text-xs text-slate-500">
             Loading {conditionTab} ITEMS from Saathi Store...
           </div>
-        ) : items.length === 0 ? (
+        ) : sortedItems.length === 0 ? (
           <div className="bg-white rounded-3xl border border-dashed border-slate-300 p-12 text-center space-y-3">
             <ShoppingBag className="w-12 h-12 text-slate-300 mx-auto" />
             <h3 className="text-base font-extrabold text-slate-900">
@@ -261,7 +262,7 @@ export default function SaathiStorePage() {
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-            {items.map((item) => (
+            {sortedItems.map((item) => (
               <div
                 key={item.id}
                 className="bg-white rounded-2xl border border-slate-200/90 hover:border-[#5A4BDA] hover:shadow-md transition overflow-hidden flex flex-col justify-between group"

@@ -3388,6 +3388,40 @@ app.post('/api/student/subscription/upgrade', (req, res) => {
   res.status(201).json({ success: true, plan, message: `Activated ${plan.name}!` });
 });
 
+app.post('/api/student/subscription/cancel', (req, res) => {
+  const { email } = req.body || {};
+  if (!email) return res.status(400).json({ error: 'Student email is required' });
+  const cleanEmail = String(email).trim().toLowerCase();
+  db.prepare("UPDATE student_subscriptions SET status = 'cancelled' WHERE LOWER(student_email) = ? AND status = 'active'").run(cleanEmail);
+  createNotification({
+    targetEmail: cleanEmail,
+    message: 'Your Student Class Pass subscription has been cancelled.',
+    linkPage: 'profile'
+  });
+  res.json({ success: true, message: 'Student subscription cancelled.' });
+});
+
+app.post('/api/mentors/subscription/cancel', (req, res) => {
+  const { email } = req.body || {};
+  if (!email) return res.status(400).json({ error: 'Mentor email is required' });
+  const cleanEmail = String(email).trim().toLowerCase();
+  db.prepare("UPDATE mentor_subscriptions SET status = 'cancelled' WHERE LOWER(mentor_email) = ? AND status = 'active'").run(cleanEmail);
+  createNotification({
+    targetEmail: cleanEmail,
+    message: 'Your Mentor Lead Subscription has been cancelled.',
+    linkPage: 'profile'
+  });
+  res.json({ success: true, message: 'Mentor subscription cancelled.' });
+});
+
+app.get('/api/student/subscription/history', (req, res) => {
+  const email = String(req.query.email || '').trim().toLowerCase();
+  if (!email) return res.json({ studentHistory: [], mentorHistory: [] });
+  const studentHistory = db.prepare('SELECT * FROM student_subscriptions WHERE LOWER(student_email) = ? ORDER BY rowid DESC').all(email);
+  const mentorHistory = db.prepare('SELECT * FROM mentor_subscriptions WHERE LOWER(mentor_email) = ? ORDER BY rowid DESC').all(email);
+  res.json({ studentHistory, mentorHistory });
+});
+
 // Admin Subscription Plans & Subscriber Management APIs
 app.get('/api/admin/subscription-plans', (req, res) => {
   const plans = db.prepare('SELECT * FROM subscription_plans ORDER BY audience ASC, price ASC').all().map(mapPlanRow);

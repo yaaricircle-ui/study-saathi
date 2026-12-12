@@ -62,7 +62,7 @@ export default function Footer() {
               <li><button onClick={() => navigate('study-materials')} className="hover:text-white transition">Study Materials Library</button></li>
               <li><button onClick={() => navigate('ncert')} className="hover:text-white transition">NCERT Digital Books</button></li>
               <li><button onClick={() => navigate('pyqs')} className="hover:text-white transition">Previous Year Questions</button></li>
-              <li><button onClick={() => navigate('current-affairs')} className="hover:text-white transition">Daily Current Affairs</button></li>
+              <li><button onClick={() => navigate('current-affairs')} className="hover:text-white transition">Daily News</button></li>
               <li><button onClick={() => navigate('support')} className="hover:text-white text-indigo-300 transition font-semibold">Support &amp; Complaint Chat</button></li>
             </ul>
           </div>

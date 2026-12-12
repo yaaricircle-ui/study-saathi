@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useApp } from '../context/AppContext';
+import CompactFilterBar from '../components/CompactFilterBar';
 import {
   FileText,
   Download,
@@ -29,6 +30,7 @@ export default function StudyMaterialsPage() {
   const [selectedExam, setSelectedExam] = useState('All Exams');
   const [selectedCategory, setSelectedCategory] = useState('All Categories');
   const [searchQuery, setSearchQuery] = useState('');
+  const [sortBy, setSortBy] = useState('newest');
 
   const fetchMaterials = async () => {
     try {
@@ -94,68 +96,36 @@ export default function StudyMaterialsPage() {
           </div>
         </div>
 
-        {/* Search & Filter Panel */}
-        <div className="bg-white rounded-2xl border border-zinc-200 p-5 shadow-2xs space-y-4">
-          <form
-            onSubmit={(e) => { e.preventDefault(); fetchMaterials(); }}
-            className="flex flex-col sm:flex-row gap-3"
-          >
-            <div className="relative flex-1">
-              <Search className="w-4 h-4 text-zinc-400 absolute left-3.5 top-3" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search study materials by topic, exam, or file title..."
-                className="w-full pl-10 pr-4 py-2.5 bg-zinc-50 border border-zinc-200 rounded-xl text-xs font-medium focus:bg-white focus:border-[#5A4BDA] focus:outline-none"
-              />
-            </div>
-            <button
-              type="submit"
-              className="px-5 py-2.5 bg-[#5A4BDA] hover:bg-[#4938C7] text-white rounded-xl text-xs font-bold transition shrink-0"
-            >
-              Filter Materials
-            </button>
-          </form>
-
-          <div className="flex flex-wrap gap-1.5 items-center">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 mr-1 flex items-center gap-1">
-              <Filter className="w-3 h-3" /> Exam:
-            </span>
-            {EXAMS.map(ex => (
-              <button
-                key={ex}
-                onClick={() => setSelectedExam(ex)}
-                className={`px-3 py-1 rounded-lg text-xs font-bold transition ${
-                  selectedExam === ex
-                    ? 'bg-black text-white'
-                    : 'bg-zinc-100 text-zinc-700 hover:bg-zinc-200'
-                }`}
-              >
-                {ex}
-              </button>
-            ))}
-          </div>
-
-          <div className="flex flex-wrap gap-1.5 items-center">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 mr-1">
-              Category:
-            </span>
-            {CATEGORIES.map(cat => (
-              <button
-                key={cat}
-                onClick={() => setSelectedCategory(cat)}
-                className={`px-3 py-1 rounded-lg text-xs font-semibold transition ${
-                  selectedCategory === cat
-                    ? 'bg-[#5A4BDA] text-white'
-                    : 'bg-zinc-50 border border-zinc-200 text-zinc-700 hover:bg-zinc-100'
-                }`}
-              >
-                {cat}
-              </button>
-            ))}
-          </div>
-        </div>
+        {/* Compact Filter & Sort Toolbar */}
+        <CompactFilterBar
+          search={searchQuery}
+          onSearchChange={setSearchQuery}
+          searchPlaceholder="Search study materials by topic, exam (Boards, UG, UPSC, GATE), or file title..."
+          exam={selectedExam}
+          onExamChange={setSelectedExam}
+          extraFilters={[
+            {
+              label: 'Category',
+              value: selectedCategory,
+              onChange: setSelectedCategory,
+              options: CATEGORIES.map((c) => ({ value: c, label: c }))
+            }
+          ]}
+          sort={sortBy}
+          onSortChange={setSortBy}
+          sortOptions={[
+            { value: 'newest', label: 'Sort: Newest' },
+            { value: 'downloads', label: 'Most Downloaded' },
+            { value: 'title', label: 'Title A–Z' }
+          ]}
+          hasActiveFilters={selectedExam !== 'All Exams' || selectedCategory !== 'All Categories' || searchQuery.trim() !== '' || sortBy !== 'newest'}
+          onReset={() => {
+            setSelectedExam('All Exams');
+            setSelectedCategory('All Categories');
+            setSearchQuery('');
+            setSortBy('newest');
+          }}
+        />
 
         {/* Materials Grid */}
         {loading ? (
@@ -187,7 +157,13 @@ export default function StudyMaterialsPage() {
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-            {materials.map(mat => (
+            {[...materials]
+              .sort((a, b) => {
+                if (sortBy === 'downloads') return Number(b.downloads || 0) - Number(a.downloads || 0);
+                if (sortBy === 'title') return String(a.title || '').localeCompare(String(b.title || ''));
+                return 0;
+              })
+              .map(mat => (
               <div
                 key={mat.id}
                 className="bg-white rounded-2xl border border-zinc-200 hover:border-[#5A4BDA] p-5 shadow-2xs flex flex-col justify-between space-y-4 transition"

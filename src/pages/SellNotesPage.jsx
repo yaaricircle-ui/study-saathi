@@ -146,7 +146,7 @@ export default function SellNotesPage() {
             className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold text-zinc-600 hover:text-black hover:bg-zinc-50 transition"
           >
             <Calendar className="w-4 h-4 text-zinc-400" />
-            <span>Current Affairs</span>
+            <span>News</span>
           </button>
 
           <button

@@ -486,7 +486,7 @@ export default function HomePage() {
                 <div className="w-10 h-10 rounded-xl bg-slate-100 text-[#1B2124] flex items-center justify-center">
                   <Calendar className="w-5 h-5" />
                 </div>
-                <div className="text-sm font-extrabold text-[#1B2124] group-hover:text-[#5A4BDA] transition">News &amp; Media + Groups</div>
+                <div className="text-sm font-extrabold text-[#1B2124] group-hover:text-[#5A4BDA] transition">News &amp; Groups</div>
                 <p className="text-[11px] text-slate-500 leading-relaxed">Multimedia exam briefs, study groups &amp; peer doubt discussions.</p>
               </div>
             </div>

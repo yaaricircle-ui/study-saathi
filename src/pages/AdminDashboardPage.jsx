@@ -281,7 +281,7 @@ export default function AdminDashboardPage({ standalone = false }) {
         const ncRes = await fetch('/api/ncert');
         const ncData = await ncRes.json();
         setNcertList(ncData.books || []);
-      } else if (activeMenu === 'Current Affairs') {
+      } else if (activeMenu === 'News') {
         const [caRes, subRes] = await Promise.all([
           fetch('/api/current-affairs'),
           fetch('/api/newsletter/subscribers')
@@ -853,7 +853,7 @@ export default function AdminDashboardPage({ standalone = false }) {
   };
 
   const handleDeleteCa = async (id) => {
-    if (!confirm('Delete this Current Affairs article?')) return;
+    if (!confirm('Delete this News article?')) return;
     await fetch(`/api/current-affairs/${id}`, { method: 'DELETE' });
     showToast('Article deleted');
     loadAllAdminData();
@@ -938,7 +938,7 @@ export default function AdminDashboardPage({ standalone = false }) {
           mainsQuestion: `Analyze the critical impacts of ${caTitle} on Indian administrative governance.`
         })
       });
-      showToast('Current affairs article published');
+      showToast('News article published');
       setActiveModal(null);
       setCaTitle('');
       setCaExcerpt('');
@@ -1161,7 +1161,7 @@ export default function AdminDashboardPage({ standalone = false }) {
     { title: 'Mentors & Faculty', icon: Award },
     { title: 'Notes & Resources', icon: FileText },
     { title: 'NCERT Books', icon: BookOpen },
-    { title: 'Current Affairs', icon: Calendar },
+    { title: 'News', icon: Calendar },
     { title: 'Subscriptions', icon: Award },
     { title: 'PYQs', icon: HelpCircle },
     { title: 'Test Series', icon: FileText },
@@ -2027,7 +2027,7 @@ export default function AdminDashboardPage({ standalone = false }) {
                 </div>
 
                 <div 
-                  onClick={() => setActiveMenu('Current Affairs')}
+                  onClick={() => setActiveMenu('News')}
                   className="bg-white hover:bg-slate-50 hover:border-[#5A4BDA] cursor-pointer rounded-2xl border border-slate-200 p-3.5 transition group flex items-center justify-between"
                 >
                   <div className="flex items-center gap-2.5">
@@ -2035,7 +2035,7 @@ export default function AdminDashboardPage({ standalone = false }) {
                       <Calendar className="w-4 h-4" />
                     </div>
                     <div>
-                      <div className="font-bold text-slate-900 text-xs leading-tight">Manage News &amp; Media</div>
+                      <div className="font-bold text-slate-900 text-xs leading-tight">Manage News</div>
                       <div className="text-[10px] text-slate-400">Daily / Weekly</div>
                     </div>
                   </div>
@@ -2295,7 +2295,7 @@ export default function AdminDashboardPage({ standalone = false }) {
                     <option value="ncert">Link to: NCERT Hub</option>
                     <option value="notes">Link to: Notes Marketplace</option>
                     <option value="pyqs">Link to: PYQs</option>
-                    <option value="current-affairs">Link to: News &amp; Media</option>
+                    <option value="current-affairs">Link to: News</option>
                   </select>
                   <div className="flex gap-2">
                     <input
@@ -2899,7 +2899,7 @@ export default function AdminDashboardPage({ standalone = false }) {
                     <option value="ncert">Link to: NCERT Hub</option>
                     <option value="notes">Link to: Notes Marketplace</option>
                     <option value="pyqs">Link to: PYQs</option>
-                    <option value="current-affairs">Link to: News &amp; Media</option>
+                    <option value="current-affairs">Link to: News</option>
                   </select>
                   <div className="flex gap-2">
                     <input
@@ -3251,7 +3251,7 @@ export default function AdminDashboardPage({ standalone = false }) {
                     <option value="ncert">Link to: NCERT Hub</option>
                     <option value="notes">Link to: Notes Marketplace</option>
                     <option value="pyqs">Link to: PYQs</option>
-                    <option value="current-affairs">Link to: News &amp; Media</option>
+                    <option value="current-affairs">Link to: News</option>
                   </select>
                   <div className="flex gap-2">
                     <input
@@ -4202,14 +4202,14 @@ export default function AdminDashboardPage({ standalone = false }) {
                 <div>
                   <h2 className="text-xl font-bold text-slate-900">Admin Feature Controls &amp; Platform Rules</h2>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    Control what students and visitors can post across Doubts, Study Groups, and News &amp; Media.
+                    Control what students and visitors can post across Doubts, Study Groups, and News.
                   </p>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
                   {[
                     { key: 'allow_student_doubts', label: 'Allow Posting Doubts', desc: 'Students can post public doubts in Study Community' },
                     { key: 'allow_student_study_groups', label: 'Allow Study Groups & Chat', desc: 'Students can create & chat in study groups' },
-                    { key: 'allow_student_news_post', label: 'Allow Public News & Media Posts', desc: 'Students & mentors can publish to News & Media' }
+                    { key: 'allow_student_news_post', label: 'Allow Public News Posts', desc: 'Students & mentors can publish to News' }
                   ].map(rule => {
                     const enabled = systemSettings[rule.key] !== 'false';
                     return (
@@ -4484,7 +4484,7 @@ export default function AdminDashboardPage({ standalone = false }) {
                     <option value="ncert">Link to: NCERT Hub</option>
                     <option value="notes">Link to: Notes Marketplace</option>
                     <option value="pyqs">Link to: PYQs</option>
-                    <option value="current-affairs">Link to: News &amp; Media</option>
+                    <option value="current-affairs">Link to: News</option>
                   </select>
                   <div className="flex gap-2">
                     <input
@@ -4977,14 +4977,14 @@ export default function AdminDashboardPage({ standalone = false }) {
                 <div>
                   <h2 className="text-xl font-bold text-slate-900">Admin Feature Controls &amp; Platform Rules</h2>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    Control what students and visitors can post across Doubts, Study Groups, and News &amp; Media.
+                    Control what students and visitors can post across Doubts, Study Groups, and News.
                   </p>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
                   {[
                     { key: 'allow_student_doubts', label: 'Allow Posting Doubts', desc: 'Students can post public doubts in Study Community' },
                     { key: 'allow_student_study_groups', label: 'Allow Study Groups & Chat', desc: 'Students can create & chat in study groups' },
-                    { key: 'allow_student_news_post', label: 'Allow Public News & Media Posts', desc: 'Students & mentors can publish to News & Media' }
+                    { key: 'allow_student_news_post', label: 'Allow Public News Posts', desc: 'Students & mentors can publish to News' }
                   ].map(rule => {
                     const enabled = systemSettings[rule.key] !== 'false';
                     return (
@@ -5259,7 +5259,7 @@ export default function AdminDashboardPage({ standalone = false }) {
                     <option value="ncert">Link to: NCERT Hub</option>
                     <option value="notes">Link to: Notes Marketplace</option>
                     <option value="pyqs">Link to: PYQs</option>
-                    <option value="current-affairs">Link to: News &amp; Media</option>
+                    <option value="current-affairs">Link to: News</option>
                   </select>
                   <div className="flex gap-2">
                     <input
@@ -5433,12 +5433,12 @@ export default function AdminDashboardPage({ standalone = false }) {
             </div>
           )}
 
-          {/* SECTION 8: CURRENT AFFAIRS */}
-          {activeMenu === 'Current Affairs' && (
+          {/* SECTION 8: NEWS */}
+          {activeMenu === 'News' && (
             <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-6 animate-in fade-in">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
-                  <h2 className="text-xl font-bold text-slate-900">NEWS &amp; MEDIA Publishing Desk</h2>
+                  <h2 className="text-xl font-bold text-slate-900">News Publishing Desk</h2>
                   <p className="text-xs text-slate-500 mt-0.5">Publish official Admin news, media briefs, and manage community posts</p>
                 </div>
                 <button
@@ -5452,7 +5452,7 @@ export default function AdminDashboardPage({ standalone = false }) {
 
               {currentAffairsList.length === 0 ? (
                 <div className="py-12 text-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-2xl">
-                  No Current Affairs articles published yet.
+                  No News articles published yet.
                 </div>
               ) : (
                 <div className="divide-y divide-slate-100 text-xs">
@@ -5726,14 +5726,14 @@ export default function AdminDashboardPage({ standalone = false }) {
                 <div>
                   <h2 className="text-xl font-bold text-slate-900">Admin Feature Controls &amp; Platform Rules</h2>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    Control what students and visitors can post across Doubts, Study Groups, and News &amp; Media.
+                    Control what students and visitors can post across Doubts, Study Groups, and News.
                   </p>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
                   {[
                     { key: 'allow_student_doubts', label: 'Allow Posting Doubts', desc: 'Students can post public doubts in Study Community' },
                     { key: 'allow_student_study_groups', label: 'Allow Study Groups & Chat', desc: 'Students can create & chat in study groups' },
-                    { key: 'allow_student_news_post', label: 'Allow Public News & Media Posts', desc: 'Students & mentors can publish to News & Media' }
+                    { key: 'allow_student_news_post', label: 'Allow Public News Posts', desc: 'Students & mentors can publish to News' }
                   ].map(rule => {
                     const enabled = systemSettings[rule.key] !== 'false';
                     return (
@@ -6008,7 +6008,7 @@ export default function AdminDashboardPage({ standalone = false }) {
                     <option value="ncert">Link to: NCERT Hub</option>
                     <option value="notes">Link to: Notes Marketplace</option>
                     <option value="pyqs">Link to: PYQs</option>
-                    <option value="current-affairs">Link to: News &amp; Media</option>
+                    <option value="current-affairs">Link to: News</option>
                   </select>
                   <div className="flex gap-2">
                     <input
@@ -6482,14 +6482,14 @@ export default function AdminDashboardPage({ standalone = false }) {
                 <div>
                   <h2 className="text-xl font-bold text-slate-900">Admin Feature Controls &amp; Platform Rules</h2>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    Control what students and visitors can post across Doubts, Study Groups, and News &amp; Media.
+                    Control what students and visitors can post across Doubts, Study Groups, and News.
                   </p>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
                   {[
                     { key: 'allow_student_doubts', label: 'Allow Posting Doubts', desc: 'Students can post public doubts in Study Community' },
                     { key: 'allow_student_study_groups', label: 'Allow Study Groups & Chat', desc: 'Students can create & chat in study groups' },
-                    { key: 'allow_student_news_post', label: 'Allow Public News & Media Posts', desc: 'Students & mentors can publish to News & Media' }
+                    { key: 'allow_student_news_post', label: 'Allow Public News Posts', desc: 'Students & mentors can publish to News' }
                   ].map(rule => {
                     const enabled = systemSettings[rule.key] !== 'false';
                     return (
@@ -6764,7 +6764,7 @@ export default function AdminDashboardPage({ standalone = false }) {
                     <option value="ncert">Link to: NCERT Hub</option>
                     <option value="notes">Link to: Notes Marketplace</option>
                     <option value="pyqs">Link to: PYQs</option>
-                    <option value="current-affairs">Link to: News &amp; Media</option>
+                    <option value="current-affairs">Link to: News</option>
                   </select>
                   <div className="flex gap-2">
                     <input
@@ -7070,7 +7070,7 @@ export default function AdminDashboardPage({ standalone = false }) {
                     <option value="ncert">Link to: NCERT Hub</option>
                     <option value="notes">Link to: Notes Marketplace</option>
                     <option value="pyqs">Link to: PYQs</option>
-                    <option value="current-affairs">Link to: News &amp; Media</option>
+                    <option value="current-affairs">Link to: News</option>
                   </select>
                   <div className="flex gap-2">
                     <input
@@ -7379,7 +7379,7 @@ export default function AdminDashboardPage({ standalone = false }) {
                     <option value="ncert">Link to: NCERT Hub</option>
                     <option value="notes">Link to: Notes Marketplace</option>
                     <option value="pyqs">Link to: PYQs</option>
-                    <option value="current-affairs">Link to: News &amp; Media</option>
+                    <option value="current-affairs">Link to: News</option>
                   </select>
                   <div className="flex gap-2">
                     <input
@@ -7886,14 +7886,14 @@ export default function AdminDashboardPage({ standalone = false }) {
                 <div>
                   <h2 className="text-xl font-bold text-slate-900">Admin Feature Controls &amp; Platform Rules</h2>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    Control what students and visitors can post across Doubts, Study Groups, and News &amp; Media.
+                    Control what students and visitors can post across Doubts, Study Groups, and News.
                   </p>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
                   {[
                     { key: 'allow_student_doubts', label: 'Allow Posting Doubts', desc: 'Students can post public doubts in Study Community' },
                     { key: 'allow_student_study_groups', label: 'Allow Study Groups & Chat', desc: 'Students can create & chat in study groups' },
-                    { key: 'allow_student_news_post', label: 'Allow Public News & Media Posts', desc: 'Students & mentors can publish to News & Media' }
+                    { key: 'allow_student_news_post', label: 'Allow Public News Posts', desc: 'Students & mentors can publish to News' }
                   ].map(rule => {
                     const enabled = systemSettings[rule.key] !== 'false';
                     return (
@@ -8168,7 +8168,7 @@ export default function AdminDashboardPage({ standalone = false }) {
                     <option value="ncert">Link to: NCERT Hub</option>
                     <option value="notes">Link to: Notes Marketplace</option>
                     <option value="pyqs">Link to: PYQs</option>
-                    <option value="current-affairs">Link to: News &amp; Media</option>
+                    <option value="current-affairs">Link to: News</option>
                   </select>
                   <div className="flex gap-2">
                     <input
@@ -9060,7 +9060,7 @@ export default function AdminDashboardPage({ standalone = false }) {
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-100 space-y-4">
             <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-              <h3 className="font-bold text-slate-900 text-base">Publish Current Affairs Article</h3>
+              <h3 className="font-bold text-slate-900 text-base">Publish News Article</h3>
               <button onClick={() => setActiveModal(null)} className="text-slate-400 hover:text-slate-600"><X className="w-5 h-5" /></button>
             </div>
             <form onSubmit={handleAddCurrentAffairs} className="space-y-3 text-xs">
