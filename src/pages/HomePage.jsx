@@ -547,6 +547,45 @@ export default function HomePage() {
         </section>
       )}
 
+      {/* ECOSYSTEM HIGHLIGHTS BENTO SECTION */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="bg-gradient-to-br from-[#0F2537] via-[#142D42] to-[#1B2124] rounded-3xl p-6 sm:p-8 text-white shadow-xl border border-slate-800 space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+            <div>
+              <span className="text-[10px] font-black uppercase tracking-widest text-amber-300">Complete Preparation Ecosystem</span>
+              <h2 className="text-xl sm:text-2xl font-black mt-1">Everything You Need — From Boards to PG &amp; Govt Exams</h2>
+            </div>
+            <button
+              onClick={() => navigate('test-series')}
+              className="px-4 py-2 rounded-xl bg-white text-[#0F2537] text-xs font-extrabold hover:bg-slate-100 transition self-start sm:self-auto"
+            >
+              Explore Test Series →
+            </button>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {[
+              { title: '1-on-1 Live Mentors', desc: 'Verified rankers & teachers with live WebRTC classroom, whiteboard & instant booking.', page: 'mentors', badge: 'Live Audio/Video' },
+              { title: 'Test Series & Mocks', desc: 'Timed exam papers with negative marking, instant scorecards & detailed solutions.', page: 'test-series', badge: 'All Exams' },
+              { title: 'PW-Style PYQ Portal', desc: 'Exam folders & alternating PDF bank across Boards, UG, Govt & PG/Masters.', page: 'pyqs', badge: 'Free & Paid' },
+              { title: 'NCERT Hub & Tests', desc: 'Complete Class 6–12 official NCERT chapter links with Easy, Medium & Hard tests.', page: 'ncert', badge: 'Class 6–12' }
+            ].map((card) => (
+              <button
+                key={card.title}
+                type="button"
+                onClick={() => navigate(card.page)}
+                className="p-4 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/15 text-left transition space-y-2 group"
+              >
+                <span className="inline-block px-2 py-0.5 rounded-md bg-amber-400/20 text-amber-300 text-[10px] font-extrabold uppercase">
+                  {card.badge}
+                </span>
+                <div className="text-sm font-extrabold text-white group-hover:text-amber-300 transition">{card.title}</div>
+                <p className="text-[11px] text-slate-300 leading-relaxed">{card.desc}</p>
+              </button>
+            ))}
+          </div>
+        </div>
+      </section>
+
       {/* MULTI-EXAM EXAMINATION CARDS */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">

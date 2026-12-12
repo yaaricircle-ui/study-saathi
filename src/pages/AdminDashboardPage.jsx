@@ -85,7 +85,8 @@ export default function AdminDashboardPage({ standalone = false }) {
   const [announcementsList, setAnnouncementsList] = useState([]);
   const [mentorApplications, setMentorApplications] = useState([]);
   const [mentorsList, setMentorsList] = useState([]);
-  const [mentorSubTab, setMentorSubTab] = useState('active'); // 'active' | 'applications'
+  const [adminBookingsList, setAdminBookingsList] = useState([]);
+  const [mentorSubTab, setMentorSubTab] = useState('active'); // 'active' | 'applications' | 'sessions'
   const [mentorAppFilter, setMentorAppFilter] = useState('all');
   const [systemSettings, setSystemSettings] = useState({});
   const [diagnosticsData, setDiagnosticsData] = useState(null);
@@ -269,12 +270,15 @@ export default function AdminDashboardPage({ standalone = false }) {
         const uData = await uRes.json();
         setUsersList(uData.users || []);
       } else if (activeMenu === 'Mentor Applications' || activeMenu === 'Mentors & Faculty') {
-        const mRes = await fetch('/api/mentors/applications');
-        const mData = await mRes.json();
+        const [mRes, mlRes, bkRes] = await Promise.all([
+          fetch('/api/mentors/applications'),
+          fetch('/api/mentors'),
+          fetch('/api/mentors/bookings')
+        ]);
+        const [mData, mlData, bkData] = await Promise.all([mRes.json(), mlRes.json(), bkRes.json()]);
         setMentorApplications(mData.applications || []);
-        const mlRes = await fetch('/api/mentors');
-        const mlData = await mlRes.json();
         setMentorsList(mlData.mentors || []);
+        setAdminBookingsList(bkData.bookings || []);
       } else if (activeMenu === 'Notes & Resources') {
         const nRes = await fetch('/api/admin/notes');
         const nData = await nRes.json();
@@ -1337,6 +1341,7 @@ export default function AdminDashboardPage({ standalone = false }) {
                   No records matching "{globalSearch}"
                 </div>
               )}
+
             </div>
           )}
         </div>
@@ -2518,6 +2523,12 @@ export default function AdminDashboardPage({ standalone = false }) {
                     >
                       Applications Queue ({mentorApplications.length})
                     </button>
+                    <button 
+                      onClick={() => setMentorSubTab('sessions')}
+                      className={`px-3 py-1.5 rounded-lg transition ${mentorSubTab === 'sessions' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500'}`}
+                    >
+                      Live Sessions ({adminBookingsList.length})
+                    </button>
                   </div>
 
                   <button
@@ -2710,6 +2721,65 @@ export default function AdminDashboardPage({ standalone = false }) {
                               Application Declined
                             </div>
                           )}
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              )}
+
+              {/* SUB-TAB 3: LIVE 1-ON-1 SESSIONS MONITOR */}
+              {mentorSubTab === 'sessions' && (
+                <div className="space-y-3">
+                  {adminBookingsList.length === 0 ? (
+                    <div className="py-12 text-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-2xl">
+                      No 1-on-1 mentor sessions booked yet.
+                    </div>
+                  ) : (
+                    adminBookingsList.map((b) => (
+                      <div key={b.id} className="p-4 rounded-2xl border border-slate-200 bg-slate-50/50 flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs">
+                        <div className="space-y-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-extrabold text-slate-900 text-sm">{b.mentor_name} → {b.student_name}</span>
+                            <span className="px-2 py-0.5 rounded bg-black text-white text-[10px] font-bold">{b.exam} • {b.subject}</span>
+                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                              b.status === 'Live Now' ? 'bg-rose-100 text-rose-700' : b.status === 'Completed' ? 'bg-emerald-100 text-emerald-700' : 'bg-indigo-100 text-[#5A4BDA]'
+                            }`}>
+                              {b.status}
+                            </span>
+                          </div>
+                          <div className="text-slate-500">
+                            {b.date} • {b.time_slot} • Fee: <strong>{Number(b.amount || 0) === 0 ? 'Credit / Free' : `₹${b.amount}`}</strong>
+                          </div>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <select
+                            value={b.status}
+                            onChange={async (e) => {
+                              const nextStatus = e.target.value;
+                              await fetch(`/api/mentors/bookings/${b.id}/status`, {
+                                method: 'PUT',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ status: nextStatus })
+                              });
+                              showToast(`Session status updated to ${nextStatus}`);
+                              loadAllAdminData();
+                            }}
+                            className="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white font-bold text-xs outline-none"
+                          >
+                            <option value="Confirmed">Confirmed</option>
+                            <option value="Live Now">Live Now</option>
+                            <option value="Completed">Completed</option>
+                            <option value="Cancelled">Cancelled</option>
+                          </select>
+                          <a
+                            href={b.meeting_link && !b.meeting_link.endsWith('/new') ? b.meeting_link : `https://meet.jit.si/StudySaathi-${b.id}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="px-3 py-1.5 rounded-xl bg-[#5A4BDA] text-white font-bold hover:bg-[#4938C7] transition"
+                          >
+                            Monitor Room ↗
+                          </a>
                         </div>
                       </div>
                     ))
@@ -3613,6 +3683,7 @@ export default function AdminDashboardPage({ standalone = false }) {
                   ))}
                 </div>
               )}
+
             </div>
           )}
 
@@ -4745,6 +4816,7 @@ export default function AdminDashboardPage({ standalone = false }) {
                   ))}
                 </div>
               )}
+
             </div>
           )}
 
@@ -5494,6 +5566,7 @@ export default function AdminDashboardPage({ standalone = false }) {
                   ))}
                 </div>
               )}
+
             </div>
           )}
 
@@ -7759,6 +7832,7 @@ export default function AdminDashboardPage({ standalone = false }) {
                   ))}
                 </div>
               )}
+
             </div>
           )}
 
@@ -8465,6 +8539,49 @@ export default function AdminDashboardPage({ standalone = false }) {
           {activeMenu === 'Settings' && (
             <div className="space-y-6 animate-in fade-in max-w-3xl">
               
+              {/* Platform Feature Controls */}
+              <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-4">
+                <div>
+                  <h3 className="font-bold text-slate-900 text-base">Platform Module &amp; Feature Controls</h3>
+                  <p className="text-xs text-slate-500">Enable or pause live modules on the Student Website in real time</p>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                  {[
+                    { key: 'feature_mentors', label: '1-on-1 Mentorship Network' },
+                    { key: 'feature_test_series', label: 'Test Series & Exam Runner' },
+                    { key: 'feature_pyqs', label: 'PYQ Portal (Free & Paid)' },
+                    { key: 'feature_store', label: 'Saathi Store (New & Used)' },
+                    { key: 'feature_community', label: 'Community, Groups & News' },
+                    { key: 'feature_ncert', label: 'NCERT Chapter & Test Hub' }
+                  ].map((feat) => {
+                    const isOn = systemSettings[feat.key] !== '0';
+                    return (
+                      <div key={feat.key} className="flex items-center justify-between p-3 rounded-2xl bg-slate-50 border border-slate-200">
+                        <span className="font-bold text-slate-800">{feat.label}</span>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const nextVal = isOn ? '0' : '1';
+                            setSystemSettings((prev) => ({ ...prev, [feat.key]: nextVal }));
+                            await fetch('/api/admin/settings', {
+                              method: 'PUT',
+                              headers: { 'Content-Type': 'application/json' },
+                              body: JSON.stringify({ [feat.key]: nextVal })
+                            });
+                            showToast(`${feat.label} ${nextVal === '1' ? 'enabled' : 'paused'}`);
+                          }}
+                          className={`px-3 py-1 rounded-lg font-extrabold text-[11px] transition ${
+                            isOn ? 'bg-emerald-600 text-white' : 'bg-slate-300 text-slate-700'
+                          }`}
+                        >
+                          {isOn ? 'Enabled' : 'Paused'}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
               {/* SQLite Health Diagnostics Card */}
               <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-4">
                 <div className="flex items-center justify-between">

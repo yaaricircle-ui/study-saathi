@@ -530,8 +530,23 @@ export default function NcertViewerPage() {
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        {chap.chapterPdfUrl && (
+                          <a
+                            href={chap.chapterPdfUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className={`px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 ${
+                              isDarkRow
+                                ? 'bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-400/30'
+                                : 'bg-emerald-50 hover:bg-emerald-100 text-[#0F766E] border border-emerald-200'
+                            }`}
+                          >
+                            <Download className="w-3.5 h-3.5" />
+                            <span>Official PDF</span>
+                          </a>
+                        )}
                         <a
-                          href={bookData?.officialUrl || 'https://ncert.nic.in/textbook.php'}
+                          href={chap.officialChapterUrl || bookData?.officialUrl || 'https://ncert.nic.in/textbook.php'}
                           target="_blank"
                           rel="noopener noreferrer"
                           className={`px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 ${
@@ -541,7 +556,7 @@ export default function NcertViewerPage() {
                           }`}
                         >
                           <ExternalLink className="w-3.5 h-3.5" />
-                          <span>NCERT Link ↗</span>
+                          <span>ncert.nic.in ↗</span>
                         </a>
                         <button
                           type="button"

@@ -26,10 +26,13 @@ export default function ClassesPage() {
   const [loading, setLoading] = useState(true);
   const [filterTab, setFilterTab] = useState('upcoming'); // 'all' | 'upcoming' | 'completed'
 
-  // Reschedule modal
+  // Reschedule & Review modals
   const [rescheduleTarget, setRescheduleTarget] = useState(null);
   const [newDate, setNewDate] = useState('');
   const [newTimeSlot, setNewTimeSlot] = useState('04:00 PM - 05:00 PM');
+  const [reviewTarget, setReviewTarget] = useState(null);
+  const [reviewRating, setReviewRating] = useState(5);
+  const [reviewComment, setReviewComment] = useState('');
 
   // Live Classroom Video/Audio + Chat Modal
   const [activeRoom, setActiveRoom] = useState(null);
@@ -486,15 +489,22 @@ export default function ClassesPage() {
                           <span>Join Live Video Room</span>
                         </button>
                         <a
-                          href={b.meeting_link || 'https://meet.google.com/new'}
+                          href={b.meeting_link && !b.meeting_link.endsWith('/new') ? b.meeting_link : `https://meet.jit.si/StudySaathi-${b.id}`}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="py-2.5 px-3 bg-[#0F766E] hover:bg-teal-800 text-white rounded-xl text-xs font-bold flex items-center gap-1 transition"
                         >
                           <ExternalLink className="w-3.5 h-3.5" />
-                          <span>Google Meet ↗</span>
+                          <span>Live Video Room ↗</span>
                         </a>
-                        {b.status !== 'Completed' && (
+                        {b.status === 'Completed' ? (
+                          <button
+                            onClick={() => setReviewTarget(b)}
+                            className="py-2 px-3 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-xl text-xs font-bold transition"
+                          >
+                            ★ Rate Mentor
+                          </button>
+                        ) : (
                           <>
                             <button
                               onClick={() => {
@@ -523,6 +533,80 @@ export default function ClassesPage() {
           </>
         )}
       </div>
+
+      {/* Rate & Review Mentor Modal */}
+      {reviewTarget && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+            <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+              <h3 className="font-black text-[#1B2124] text-base">Rate Session with {reviewTarget.mentor_name}</h3>
+              <button onClick={() => setReviewTarget(null)} className="text-slate-400 hover:text-slate-700">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                try {
+                  const res = await fetch(`/api/mentors/${reviewTarget.mentor_id}/reviews`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      userName: user?.name || 'Student',
+                      userEmail: user?.email,
+                      rating: reviewRating,
+                      comment: reviewComment.trim() || 'Great 1-on-1 mentorship session!'
+                    })
+                  });
+                  if (res.ok) {
+                    showToast('Thank you! Your mentor review is published.');
+                    setReviewTarget(null);
+                    setReviewComment('');
+                  } else {
+                    showToast('Could not submit review', 'error');
+                  }
+                } catch {
+                  showToast('Network error submitting review', 'error');
+                }
+              }}
+              className="space-y-3 text-xs"
+            >
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Rating</label>
+                <div className="flex gap-2">
+                  {[1, 2, 3, 4, 5].map(num => (
+                    <button
+                      key={num}
+                      type="button"
+                      onClick={() => setReviewRating(num)}
+                      className={`px-3 py-1.5 rounded-xl font-bold border ${
+                        reviewRating >= num ? 'bg-amber-400 border-amber-500 text-black' : 'bg-slate-50 border-slate-200 text-slate-500'
+                      }`}
+                    >
+                      {num} ★
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Your Feedback</label>
+                <textarea
+                  rows="3"
+                  required
+                  value={reviewComment}
+                  onChange={e => setReviewComment(e.target.value)}
+                  placeholder="How was the mentor's explanation and doubt resolution?"
+                  className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl outline-none"
+                />
+              </div>
+              <div className="flex gap-2 pt-1">
+                <button type="button" onClick={() => setReviewTarget(null)} className="flex-1 py-2 border rounded-xl font-bold">Cancel</button>
+                <button type="submit" className="flex-1 py-2 bg-[#5A4BDA] text-white rounded-xl font-bold">Submit Review</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* Reschedule Modal */}
       {rescheduleTarget && (

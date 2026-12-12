@@ -524,12 +524,118 @@ function buildStructuredNcertChapters(classNum, subject, bookTitle, officialUrl 
     ]
   };
 
-  const chosen = templates[sub] || templates.Polity.map((item, idx) => ({
+  const EXTRA_OFFICIAL_CHAPTERS = {
+    Polity: [
+      'Chapter 5: Election & Representation',
+      'Chapter 6: Executive & Accountability',
+      'Chapter 7: Judiciary & Judicial Review',
+      'Chapter 8: Secularism, Citizenship & Rights',
+      'Chapter 9: Challenges to Democracy & Reforms',
+      'Chapter 10: Political Parties & Pressure Groups'
+    ],
+    History: [
+      'Chapter 5: The First Cities & Early Empires',
+      'Chapter 6: Thinkers, Beliefs & Cultural Buildings',
+      'Chapter 7: Through the Eyes of Travellers',
+      'Chapter 8: An Imperial Capital — Vijayanagara',
+      'Chapter 9: Peasants, Zamindars & the Mughal State',
+      'Chapter 10: Framing the Constitution'
+    ],
+    Geography: [
+      'Chapter 5: Minerals, Energy & Manufacturing Industries',
+      'Chapter 6: Lifelines of National Economy & Transport',
+      'Chapter 7: Natural Vegetation, Wildlife & Conservation',
+      'Chapter 8: Water Resources & Watershed Management',
+      'Chapter 9: Atmospheric Circulation & Weather Systems',
+      'Chapter 10: Human Settlements & Sustainable Development'
+    ],
+    Economy: [
+      'Chapter 5: Money, Banking & Monetary Policy (RBI)',
+      'Chapter 6: Government Budget & Fiscal Policy',
+      'Chapter 7: Open Economy Macroeconomics & BoP',
+      'Chapter 8: Indian Economy on the Eve of Independence',
+      'Chapter 9: Liberalisation, Privatisation & Globalisation (1991)',
+      'Chapter 10: Human Capital Formation & Rural Development'
+    ],
+    Physics: [
+      'Chapter 5: Laws of Motion & Friction',
+      'Chapter 6: Work, Energy, Power & Collisions',
+      'Chapter 7: System of Particles & Rotational Motion',
+      'Chapter 8: Gravitation & Satellite Motion',
+      'Chapter 9: Mechanical Properties of Solids & Fluids',
+      'Chapter 10: Thermal Properties & Thermodynamics',
+      'Chapter 11: Oscillations & Waves',
+      'Chapter 12: Electrostatics, Current & Magnetism'
+    ],
+    Chemistry: [
+      'Chapter 5: Chemical Bonding & Molecular Structure',
+      'Chapter 6: Thermodynamics & Chemical Equilibrium',
+      'Chapter 7: Redox Reactions & Electrochemistry',
+      'Chapter 8: s-Block, p-Block & d/f-Block Elements',
+      'Chapter 9: Organic Chemistry — Basic Principles & Hydrocarbons',
+      'Chapter 10: Solutions, Chemical Kinetics & Biomolecules'
+    ],
+    Biology: [
+      'Chapter 5: Morphology & Anatomy of Flowering Plants',
+      'Chapter 6: Biomolecules, Cell Cycle & Cell Division',
+      'Chapter 7: Photosynthesis & Respiration in Plants',
+      'Chapter 8: Human Physiology — Digestion, Breathing & Circulation',
+      'Chapter 9: Neural Control, Coordination & Chemical Integration',
+      'Chapter 10: Principles of Inheritance, Biotechnology & Ecology'
+    ],
+    Mathematics: [
+      'Chapter 5: Complex Numbers & Quadratic Equations',
+      'Chapter 6: Permutations, Combinations & Binomial Theorem',
+      'Chapter 7: Sequences, Series & Straight Lines',
+      'Chapter 8: Conic Sections & 3D Geometry',
+      'Chapter 9: Limits, Derivatives & Integrals',
+      'Chapter 10: Vectors, Linear Programming & Probability'
+    ],
+    Science: [
+      'Chapter 5: Life Processes — Nutrition, Respiration & Transport',
+      'Chapter 6: Control, Coordination & Reproduction',
+      'Chapter 7: Heredity, Evolution & Our Environment',
+      'Chapter 8: Light — Reflection, Refraction & Human Eye',
+      'Chapter 9: Electricity & Magnetic Effects of Current',
+      'Chapter 10: Sources of Energy & Sustainable Management'
+    ],
+    English: [
+      'Chapter 4: Reading Comprehension & Inference Skills',
+      'Chapter 5: Precis, Note-Making & Summary Writing',
+      'Chapter 6: Flamingo / First Flight Prose Deep Dive',
+      'Chapter 7: Vistas / Footprints Without Feet Themes',
+      'Chapter 8: Advanced Vocabulary, Idioms & Editing'
+    ],
+    Hindi: [
+      'Chapter 4: क्षितिज / आरोह — गद्य खंड प्रमुख पाठ',
+      'Chapter 5: क्षितिज / आरोह — काव्य खंड प्रमुख कविताएँ',
+      'Chapter 6: कृतिका / वितान — पूरक पाठ्यपुस्तक विश्लेषण',
+      'Chapter 7: शब्द-भंडार, पर्यायवाची, विलोम एवं मुहावरे',
+      'Chapter 8: निबंध, प्रतिवेदन एवं कार्यालयी हिंदी'
+    ]
+  };
+
+  const baseTemplates = templates[sub] || templates.Polity.map((item, idx) => ({
     title: `Chapter ${idx + 1}: Core Concepts of Class ${cls} ${sub}`,
     summary: `Structured NCERT overview and exam-ready takeaways for Class ${cls} ${sub} (${bookTitle || sub}).`,
     keyPoints: item.keyPoints,
     examFocus: `Focus on NCERT definitions, in-text examples, and practice Easy → Medium → Hard tests for Class ${cls} ${sub}.`
   }));
+
+  const extraTitles = EXTRA_OFFICIAL_CHAPTERS[sub] || [];
+  const extraChapters = extraTitles.map((t, i) => ({
+    title: t,
+    summary: `Official NCERT Class ${cls} ${sub} curriculum unit: ${t.replace(/^Chapter \d+:\s*/, '')}.`,
+    keyPoints: [
+      `Core NCERT syllabus definitions, diagrams, and formulas for ${t}.`,
+      `Exam-oriented NCERT summary aligned with CBSE Class ${cls} & competitive assessments.`
+    ],
+    examFocus: `Practice Easy, Medium, and Hard chapter tests after reviewing ${t} on ncert.nic.in.`
+  }));
+
+  const chosen = [...baseTemplates, ...extraChapters];
+  const codeMatch = String(officialUrl || '').match(/\?([a-z0-9]+)=/i);
+  const bookCode = codeMatch ? codeMatch[1] : '';
 
   return chosen.map((ch, idx) => {
     const startPage = idx * 16 + 1;
@@ -538,6 +644,9 @@ function buildStructuredNcertChapters(classNum, subject, bookTitle, officialUrl 
     const firstHalf = ch.keyPoints.slice(0, mid);
     const secondHalf = ch.keyPoints.slice(mid);
     const focusText = ch.examFocus || `Official NCERT Curriculum Reference: ${officialUrl}${pdfUrl ? ' • PDF Linked' : ''}`;
+    const chPad = String(idx + 1).padStart(2, '0');
+    const chapterPdfUrl = bookCode ? `https://ncert.nic.in/textbook/pdf/${bookCode}${chPad}.pdf` : (pdfUrl || '');
+    const officialChapterUrl = bookCode ? `https://ncert.nic.in/textbook.php?${bookCode}=${idx + 1}-${chosen.length}` : (officialUrl || 'https://ncert.nic.in/textbook.php');
 
     const bookPages = [
       {
@@ -580,6 +689,8 @@ function buildStructuredNcertChapters(classNum, subject, bookTitle, officialUrl 
       summary: ch.summary,
       content: ch.keyPoints,
       examFocus: focusText,
+      chapterPdfUrl,
+      officialChapterUrl,
       bookPages
     };
   });

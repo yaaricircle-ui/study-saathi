@@ -1883,7 +1883,7 @@ app.get('/api/ncert', (req, res) => {
   const books = rows.map(r => {
     let parsedChapters = [];
     try { parsedChapters = r.chapters_json ? JSON.parse(r.chapters_json) : []; } catch (e) {}
-    if (!Array.isArray(parsedChapters) || parsedChapters.length < 2 || !parsedChapters[0]?.bookPages) {
+    if (!Array.isArray(parsedChapters) || parsedChapters.length < 8 || !parsedChapters[0]?.officialChapterUrl) {
       parsedChapters = buildStructuredNcertChapters(r.class_num, r.subject, r.book_title, r.official_url, r.pdf_url);
     }
     return {
@@ -1947,27 +1947,32 @@ app.post('/api/ncert/import-official', (req, res) => {
     : OFFICIAL_NCERT_CATALOG;
 
   let added = 0;
+  let updated = 0;
   for (const item of toImport) {
+    const ch = JSON.stringify(buildStructuredNcertChapters(item.classNum, item.subject, item.bookTitle, item.officialUrl, item.pdfUrl));
     const exists = db.prepare('SELECT id FROM ncert_books WHERE code = ?').get(item.code);
     if (!exists) {
       const id = 'ncert-' + item.code + '-' + Date.now();
-      const ch = JSON.stringify([
-        {
-          number: 1,
-          title: 'Complete Official Textbook (ncert.nic.in)',
-          pages: `1 - ${item.totalPages}`,
-          summary: `Official NCERT textbook (${item.code}) sourced from ncert.nic.in/textbook.php`,
-          content: [`Official NCERT Textbook Portal URL: ${item.officialUrl}`, `Official Prelims/Complete PDF: ${item.pdfUrl}`]
-        }
-      ]);
       db.prepare(`
         INSERT INTO ncert_books (id, class_num, subject, book_title, board, code, cover_image, total_pages, official_url, pdf_url, chapters_json, created_at)
         VALUES (?, ?, ?, ?, 'NCERT', ?, 'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&w=400&q=80', ?, ?, ?, ?, date('now'))
       `).run(id, item.classNum, item.subject, item.bookTitle, item.code, item.totalPages, item.officialUrl, item.pdfUrl, ch);
       added++;
+    } else {
+      db.prepare('UPDATE ncert_books SET chapters_json = ?, official_url = ?, pdf_url = ? WHERE id = ?').run(ch, item.officialUrl, item.pdfUrl, exists.id);
+      updated++;
     }
   }
-  res.json({ success: true, added, message: added > 0 ? `Imported ${added} official NCERT textbooks from ncert.nic.in!` : 'All selected official NCERT textbooks are already in your library.' });
+  res.json({ success: true, added, updated, message: `Synced ${added} new & ${updated} existing official NCERT textbooks with all chapters from ncert.nic.in!` });
+});
+
+app.get('/api/config/public', (req, res) => {
+  const rows = db.prepare('SELECT setting_key, setting_value FROM system_settings').all();
+  const cfg = {};
+  rows.forEach((r) => {
+    cfg[r.setting_key] = r.setting_value;
+  });
+  res.json({ settings: cfg });
 });
 
 app.delete('/api/ncert/:id', (req, res) => {

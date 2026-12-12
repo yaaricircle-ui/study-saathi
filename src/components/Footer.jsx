@@ -24,9 +24,12 @@ export default function Footer() {
               />
             </div>
 
-            <p className="text-xs text-slate-400 leading-relaxed max-w-sm">
-              India's premier multi-examination ecosystem connecting aspirants across UPSC, JEE, NEET, SSC, Banking, and Defense with verified toppers and faculty for notes, solved PYQs, and 1-on-1 live doubt classes.
-            </p>
+            <div className="space-y-1.5">
+              <div className="text-xs font-bold text-white uppercase tracking-wider">About StudySaathi</div>
+              <p className="text-xs text-slate-400 leading-relaxed max-w-sm">
+                StudySaathi is India&apos;s unified learning &amp; mentorship ecosystem built for students from Class 6–12 Boards to UG Entrances (JEE, NEET, CUET), Govt Exams (UPSC, SSC, Banking), and PG / Masters (GATE, IIT JAM, CAT, UGC NET). Learn directly from verified human mentors in 1-on-1 live classrooms, practice official NCERT &amp; PYQ papers, and access peer-reviewed notes.
+              </p>
+            </div>
 
             <div className="flex items-center gap-2 text-xs text-slate-400">
               <ShieldCheck className="w-4 h-4 text-teal-400" />
@@ -40,12 +43,11 @@ export default function Footer() {
               Examinations Covered
             </div>
             <ul className="space-y-2 text-xs text-zinc-400">
-              <li><button onClick={() => navigate('notes', { exam: 'UPSC CSE' })} className="hover:text-white transition">UPSC Civil Services (IAS/IPS)</button></li>
-              <li><button onClick={() => navigate('notes', { exam: 'JEE Main & Adv' })} className="hover:text-white transition">IIT JEE Main & Advanced</button></li>
-              <li><button onClick={() => navigate('notes', { exam: 'NEET UG' })} className="hover:text-white transition">NEET UG Medical</button></li>
-              <li><button onClick={() => navigate('notes', { exam: 'SSC CGL' })} className="hover:text-white transition">SSC CGL & CHSL</button></li>
-              <li><button onClick={() => navigate('notes', { exam: 'Banking' })} className="hover:text-white transition">Banking (IBPS & SBI PO)</button></li>
-              <li><button onClick={() => navigate('notes', { exam: 'Defense' })} className="hover:text-white transition">Defense (NDA, CDS & AFCAT)</button></li>
+              <li><button onClick={() => navigate('notes', { exam: 'Boards & Foundation' })} className="hover:text-white transition">Class 6–12 Boards &amp; Foundation</button></li>
+              <li><button onClick={() => navigate('notes', { exam: 'JEE Main & Adv' })} className="hover:text-white transition">IIT JEE Main &amp; Advanced / NEET UG</button></li>
+              <li><button onClick={() => navigate('notes', { exam: 'UPSC CSE' })} className="hover:text-white transition">UPSC Civil Services &amp; State PCS</button></li>
+              <li><button onClick={() => navigate('notes', { exam: 'SSC CGL' })} className="hover:text-white transition">SSC CGL, Banking &amp; Defense</button></li>
+              <li><button onClick={() => navigate('notes', { exam: 'GATE' })} className="hover:text-white transition">PG &amp; Masters (GATE, IIT JAM, CAT, NET)</button></li>
             </ul>
           </div>
 
@@ -59,8 +61,9 @@ export default function Footer() {
               <li><button onClick={() => navigate('classes')} className="hover:text-white transition">My Classes &amp; Schedule</button></li>
               <li><button onClick={() => navigate('become-mentor')} className="hover:text-white transition">Become a Mentor (90% Pay)</button></li>
               <li><button onClick={() => navigate('notes')} className="hover:text-white transition">Notes Marketplace</button></li>
-              <li><button onClick={() => navigate('notes')} className="hover:text-white transition">Notes &amp; Study Library</button></li>
-              <li><button onClick={() => navigate('ncert')} className="hover:text-white transition">NCERT Digital Books</button></li>
+              <li><button onClick={() => navigate('test-series')} className="hover:text-white transition">Test Series &amp; Mock Exams</button></li>
+              <li><button onClick={() => navigate('store')} className="hover:text-white transition">Saathi Store (New &amp; Used)</button></li>
+              <li><button onClick={() => navigate('ncert')} className="hover:text-white transition">NCERT Chapters &amp; Tests</button></li>
               <li><button onClick={() => navigate('pyqs')} className="hover:text-white transition">Previous Year Questions</button></li>
               <li><button onClick={() => navigate('current-affairs')} className="hover:text-white transition">Daily News</button></li>
               <li><button onClick={() => navigate('support')} className="hover:text-white text-indigo-300 transition font-semibold">Support &amp; Complaint Chat</button></li>
