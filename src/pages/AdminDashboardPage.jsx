@@ -96,6 +96,14 @@ export default function AdminDashboardPage({ standalone = false }) {
   const [storeItemsList, setStoreItemsList] = useState([]);
   const [adminReviews, setAdminReviews] = useState({ noteReviews: [], mentorReviews: [] });
   const [adminSubscriptions, setAdminSubscriptions] = useState([]);
+  const [adminPlans, setAdminPlans] = useState([]);
+  const [adminStudentSubs, setAdminStudentSubs] = useState([]);
+  const [planAudience, setPlanAudience] = useState('mentor');
+  const [planName, setPlanName] = useState('');
+  const [planPrice, setPlanPrice] = useState('');
+  const [planLimit, setPlanLimit] = useState('10');
+  const [planBadge, setPlanBadge] = useState('Featured');
+  const [planFeatures, setPlanFeatures] = useState('');
   const [bnrTitle, setBnrTitle] = useState('');
   const [bnrSubtitle, setBnrSubtitle] = useState('');
   const [bnrBadge, setBnrBadge] = useState('FEATURED');
@@ -289,15 +297,19 @@ export default function AdminDashboardPage({ standalone = false }) {
         setNewsletterSubscribers(subData.subscribers || []);
         setAdminReviews({ noteReviews: revData.noteReviews || [], mentorReviews: revData.mentorReviews || [] });
         setAdminSubscriptions(mSubData.subscriptions || []);
-      } else if (activeMenu === 'Hero & Store') {
-        const [hbRes, stRes] = await Promise.all([
-          fetch('/api/hero-banners?all=1'),
-          fetch('/api/store/items')
+      } else if (activeMenu === 'Subscriptions') {
+        const [plRes, allSubRes, revRes] = await Promise.all([
+          fetch('/api/admin/subscription-plans'),
+          fetch('/api/admin/all-subscriptions'),
+          fetch('/api/admin/reviews')
         ]);
-        const hbData = await hbRes.json();
-        const stData = await stRes.json();
-        setHeroBannersList(hbData.banners || []);
-        setStoreItemsList(stData.items || []);
+        const plData = await plRes.json();
+        const allSubData = await allSubRes.json();
+        const revData = await revRes.json();
+        setAdminPlans(plData.plans || []);
+        setAdminSubscriptions(allSubData.mentorSubscriptions || []);
+        setAdminStudentSubs(allSubData.studentSubscriptions || []);
+        setAdminReviews({ noteReviews: revData.noteReviews || [], mentorReviews: revData.mentorReviews || [] });
       } else if (activeMenu === 'PYQs') {
         const pRes = await fetch('/api/pyqs');
         const pData = await pRes.json();
@@ -1116,8 +1128,7 @@ export default function AdminDashboardPage({ standalone = false }) {
     { title: 'Notes & Resources', icon: FileText },
     { title: 'NCERT Books', icon: BookOpen },
     { title: 'Current Affairs', icon: Calendar },
-    { title: 'Community & Rules', icon: Users },
-    { title: 'Hero & Store', icon: ShoppingCart },
+    { title: 'Subscriptions', icon: Award },
     { title: 'PYQs', icon: HelpCircle },
     { title: 'Study Materials', icon: FolderOpen },
     { title: 'Orders & Sales', icon: ShoppingCart },
@@ -3556,6 +3567,241 @@ export default function AdminDashboardPage({ standalone = false }) {
             </div>
           )}
 
+          {/* SECTION 8D: MENTOR & STUDENT SUBSCRIPTIONS + REVIEWS MODERATION */}
+          {activeMenu === 'Subscriptions' && (
+            <div className="space-y-6 animate-in fade-in">
+              {/* Create Plan */}
+              <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-5">
+                <div>
+                  <h2 className="text-xl font-bold text-slate-900">Mentor &amp; Student Subscription Plans</h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Create, pause, or update UrbanPro-style Mentor Lead Plans and Student Class Pass Subscriptions.
+                  </p>
+                </div>
+
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    if (!planName.trim()) return;
+                    const res = await fetch('/api/admin/subscription-plans', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({
+                        audience: planAudience,
+                        name: planName,
+                        price: planPrice || 0,
+                        benefitLimit: planLimit || 5,
+                        badge: planBadge,
+                        features: planFeatures
+                      })
+                    });
+                    const data = await res.json();
+                    if (res.ok && data.plan) {
+                      setAdminPlans(prev => [...prev, data.plan]);
+                      setPlanName('');
+                      setPlanPrice('');
+                      setPlanFeatures('');
+                      showToast(`Created ${data.plan.audience} plan "${data.plan.name}"`);
+                    }
+                  }}
+                  className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs"
+                >
+                  <select
+                    value={planAudience}
+                    onChange={(e) => setPlanAudience(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl font-bold"
+                  >
+                    <option value="mentor">Mentor Plan</option>
+                    <option value="student">Student Class Pass</option>
+                  </select>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Plan Name *"
+                    value={planName}
+                    onChange={(e) => setPlanName(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                  />
+                  <input
+                    type="number"
+                    min="0"
+                    placeholder="Price ₹ (0=Free)"
+                    value={planPrice}
+                    onChange={(e) => setPlanPrice(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                  />
+                  <input
+                    type="number"
+                    min="1"
+                    placeholder={planAudience === 'mentor' ? 'Leads Limit' : 'Classes Limit'}
+                    value={planLimit}
+                    onChange={(e) => setPlanLimit(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Features (1 per line)"
+                    value={planFeatures}
+                    onChange={(e) => setPlanFeatures(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                  />
+                  <button type="submit" className="px-4 py-2 bg-[#5A4BDA] text-white font-bold rounded-xl">
+                    + Create Plan
+                  </button>
+                </form>
+
+                {/* Existing Plans List */}
+                <div className="divide-y divide-slate-100 text-xs">
+                  {adminPlans.map(pl => (
+                    <div key={pl.id} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded ${pl.audience === 'mentor' ? 'bg-zinc-900 text-white' : 'bg-[#5A4BDA] text-white'}`}>
+                            {pl.audience}
+                          </span>
+                          <span className="font-bold text-slate-900">{pl.name}</span>
+                          <span className="font-black text-[#0F766E]">{pl.price === 0 ? 'FREE' : `₹${pl.price}/mo`}</span>
+                        </div>
+                        <div className="text-[11px] text-slate-500 mt-0.5">
+                          Limit: {pl.leadsLimit >= 9999 ? 'Unlimited' : pl.leadsLimit} {pl.audience === 'mentor' ? 'Leads' : 'Classes'} • {(pl.features || []).join(' • ')}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          onClick={async () => {
+                            const next = !pl.isActive;
+                            await fetch(`/api/admin/subscription-plans/${pl.id}`, {
+                              method: 'PUT',
+                              headers: { 'Content-Type': 'application/json' },
+                              body: JSON.stringify({ isActive: next })
+                            });
+                            setAdminPlans(prev => prev.map(x => x.id === pl.id ? { ...x, isActive: next } : x));
+                          }}
+                          className={`px-3 py-1 rounded-lg font-bold ${pl.isActive ? 'bg-teal-50 text-[#0F766E]' : 'bg-slate-100 text-slate-500'}`}
+                        >
+                          {pl.isActive ? 'Active' : 'Paused'}
+                        </button>
+                        <button
+                          onClick={async () => {
+                            await fetch(`/api/admin/subscription-plans/${pl.id}`, { method: 'DELETE' });
+                            setAdminPlans(prev => prev.filter(x => x.id !== pl.id));
+                            showToast('Plan deleted');
+                          }}
+                          className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Active Subscribers (Mentors & Students) */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-4">
+                  <h3 className="text-base font-bold text-slate-900">Mentor Subscriptions ({adminSubscriptions.length})</h3>
+                  {adminSubscriptions.length === 0 ? (
+                    <div className="py-8 text-center text-xs text-slate-400">No mentor subscriptions yet.</div>
+                  ) : (
+                    <div className="divide-y divide-slate-100 text-xs max-h-72 overflow-y-auto">
+                      {adminSubscriptions.map(sub => (
+                        <div key={sub.id} className="py-2.5 flex items-center justify-between gap-2">
+                          <div>
+                            <div className="font-bold text-slate-900">{sub.mentor_email}</div>
+                            <div className="text-[11px] text-slate-500">{sub.plan_name} • ₹{sub.price} • {sub.status}</div>
+                          </div>
+                          <button
+                            onClick={async () => {
+                              const nextStatus = sub.status === 'active' ? 'cancelled' : 'active';
+                              await fetch(`/api/admin/subscriptions/mentor/${sub.id}/status`, {
+                                method: 'PUT',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ status: nextStatus })
+                              });
+                              setAdminSubscriptions(prev => prev.map(x => x.id === sub.id ? { ...x, status: nextStatus } : x));
+                            }}
+                            className={`px-2.5 py-1 rounded-lg font-bold text-[10px] ${sub.status === 'active' ? 'bg-teal-50 text-[#0F766E]' : 'bg-rose-50 text-rose-600'}`}
+                          >
+                            {sub.status === 'active' ? 'Active (Cancel)' : 'Cancelled (Activate)'}
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-4">
+                  <h3 className="text-base font-bold text-slate-900">Student Class Passes ({adminStudentSubs.length})</h3>
+                  {adminStudentSubs.length === 0 ? (
+                    <div className="py-8 text-center text-xs text-slate-400">No student class passes yet.</div>
+                  ) : (
+                    <div className="divide-y divide-slate-100 text-xs max-h-72 overflow-y-auto">
+                      {adminStudentSubs.map(sub => (
+                        <div key={sub.id} className="py-2.5 flex items-center justify-between gap-2">
+                          <div>
+                            <div className="font-bold text-slate-900">{sub.student_name || sub.student_email}</div>
+                            <div className="text-[11px] text-slate-500">{sub.plan_name} • ₹{sub.price} • {sub.status}</div>
+                          </div>
+                          <button
+                            onClick={async () => {
+                              const nextStatus = sub.status === 'active' ? 'cancelled' : 'active';
+                              await fetch(`/api/admin/subscriptions/student/${sub.id}/status`, {
+                                method: 'PUT',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ status: nextStatus })
+                              });
+                              setAdminStudentSubs(prev => prev.map(x => x.id === sub.id ? { ...x, status: nextStatus } : x));
+                            }}
+                            className={`px-2.5 py-1 rounded-lg font-bold text-[10px] ${sub.status === 'active' ? 'bg-teal-50 text-[#0F766E]' : 'bg-rose-50 text-rose-600'}`}
+                          >
+                            {sub.status === 'active' ? 'Active (Cancel)' : 'Cancelled (Activate)'}
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Reviews Moderation */}
+              <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-4">
+                <h3 className="text-base font-bold text-slate-900">
+                  Student Reviews Moderation ({(adminReviews.noteReviews?.length || 0) + (adminReviews.mentorReviews?.length || 0)})
+                </h3>
+                {[...(adminReviews.mentorReviews || []), ...(adminReviews.noteReviews || [])].length === 0 ? (
+                  <div className="py-6 text-center text-xs text-slate-400">No student reviews submitted yet.</div>
+                ) : (
+                  <div className="divide-y divide-slate-100 text-xs max-h-72 overflow-y-auto">
+                    {[...(adminReviews.mentorReviews || []), ...(adminReviews.noteReviews || [])].map(rev => (
+                      <div key={rev.id} className="py-2.5 flex items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          <div className="font-bold text-slate-900 truncate">
+                            [{rev.reviewType.toUpperCase()}] {rev.target_title || 'Item'} — {rev.rating} ★
+                          </div>
+                          <div className="text-[11px] text-slate-500 truncate">{rev.user_name}: "{rev.comment}"</div>
+                        </div>
+                        <button
+                          onClick={async () => {
+                            await fetch(`/api/admin/reviews/${rev.reviewType}/${rev.id}`, { method: 'DELETE' });
+                            setAdminReviews(prev => ({
+                              noteReviews: rev.reviewType === 'note' ? prev.noteReviews.filter(x => x.id !== rev.id) : prev.noteReviews,
+                              mentorReviews: rev.reviewType === 'mentor' ? prev.mentorReviews.filter(x => x.id !== rev.id) : prev.mentorReviews
+                            }));
+                            showToast('Review deleted & rating updated');
+                          }}
+                          className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg shrink-0"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
           {/* SECTION 8B: COMMUNITY, STUDY GROUPS, NCERT PROGRESS & PLATFORM RULES */}
           {activeMenu === 'Community & Rules' && (
             <div className="space-y-6 animate-in fade-in">
@@ -4096,6 +4342,241 @@ export default function AdminDashboardPage({ standalone = false }) {
             </div>
           )}
 
+          {/* SECTION 8D: MENTOR & STUDENT SUBSCRIPTIONS + REVIEWS MODERATION */}
+          {activeMenu === 'Subscriptions' && (
+            <div className="space-y-6 animate-in fade-in">
+              {/* Create Plan */}
+              <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-5">
+                <div>
+                  <h2 className="text-xl font-bold text-slate-900">Mentor &amp; Student Subscription Plans</h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Create, pause, or update UrbanPro-style Mentor Lead Plans and Student Class Pass Subscriptions.
+                  </p>
+                </div>
+
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    if (!planName.trim()) return;
+                    const res = await fetch('/api/admin/subscription-plans', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({
+                        audience: planAudience,
+                        name: planName,
+                        price: planPrice || 0,
+                        benefitLimit: planLimit || 5,
+                        badge: planBadge,
+                        features: planFeatures
+                      })
+                    });
+                    const data = await res.json();
+                    if (res.ok && data.plan) {
+                      setAdminPlans(prev => [...prev, data.plan]);
+                      setPlanName('');
+                      setPlanPrice('');
+                      setPlanFeatures('');
+                      showToast(`Created ${data.plan.audience} plan "${data.plan.name}"`);
+                    }
+                  }}
+                  className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs"
+                >
+                  <select
+                    value={planAudience}
+                    onChange={(e) => setPlanAudience(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl font-bold"
+                  >
+                    <option value="mentor">Mentor Plan</option>
+                    <option value="student">Student Class Pass</option>
+                  </select>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Plan Name *"
+                    value={planName}
+                    onChange={(e) => setPlanName(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                  />
+                  <input
+                    type="number"
+                    min="0"
+                    placeholder="Price ₹ (0=Free)"
+                    value={planPrice}
+                    onChange={(e) => setPlanPrice(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                  />
+                  <input
+                    type="number"
+                    min="1"
+                    placeholder={planAudience === 'mentor' ? 'Leads Limit' : 'Classes Limit'}
+                    value={planLimit}
+                    onChange={(e) => setPlanLimit(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Features (1 per line)"
+                    value={planFeatures}
+                    onChange={(e) => setPlanFeatures(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                  />
+                  <button type="submit" className="px-4 py-2 bg-[#5A4BDA] text-white font-bold rounded-xl">
+                    + Create Plan
+                  </button>
+                </form>
+
+                {/* Existing Plans List */}
+                <div className="divide-y divide-slate-100 text-xs">
+                  {adminPlans.map(pl => (
+                    <div key={pl.id} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded ${pl.audience === 'mentor' ? 'bg-zinc-900 text-white' : 'bg-[#5A4BDA] text-white'}`}>
+                            {pl.audience}
+                          </span>
+                          <span className="font-bold text-slate-900">{pl.name}</span>
+                          <span className="font-black text-[#0F766E]">{pl.price === 0 ? 'FREE' : `₹${pl.price}/mo`}</span>
+                        </div>
+                        <div className="text-[11px] text-slate-500 mt-0.5">
+                          Limit: {pl.leadsLimit >= 9999 ? 'Unlimited' : pl.leadsLimit} {pl.audience === 'mentor' ? 'Leads' : 'Classes'} • {(pl.features || []).join(' • ')}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          onClick={async () => {
+                            const next = !pl.isActive;
+                            await fetch(`/api/admin/subscription-plans/${pl.id}`, {
+                              method: 'PUT',
+                              headers: { 'Content-Type': 'application/json' },
+                              body: JSON.stringify({ isActive: next })
+                            });
+                            setAdminPlans(prev => prev.map(x => x.id === pl.id ? { ...x, isActive: next } : x));
+                          }}
+                          className={`px-3 py-1 rounded-lg font-bold ${pl.isActive ? 'bg-teal-50 text-[#0F766E]' : 'bg-slate-100 text-slate-500'}`}
+                        >
+                          {pl.isActive ? 'Active' : 'Paused'}
+                        </button>
+                        <button
+                          onClick={async () => {
+                            await fetch(`/api/admin/subscription-plans/${pl.id}`, { method: 'DELETE' });
+                            setAdminPlans(prev => prev.filter(x => x.id !== pl.id));
+                            showToast('Plan deleted');
+                          }}
+                          className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Active Subscribers (Mentors & Students) */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-4">
+                  <h3 className="text-base font-bold text-slate-900">Mentor Subscriptions ({adminSubscriptions.length})</h3>
+                  {adminSubscriptions.length === 0 ? (
+                    <div className="py-8 text-center text-xs text-slate-400">No mentor subscriptions yet.</div>
+                  ) : (
+                    <div className="divide-y divide-slate-100 text-xs max-h-72 overflow-y-auto">
+                      {adminSubscriptions.map(sub => (
+                        <div key={sub.id} className="py-2.5 flex items-center justify-between gap-2">
+                          <div>
+                            <div className="font-bold text-slate-900">{sub.mentor_email}</div>
+                            <div className="text-[11px] text-slate-500">{sub.plan_name} • ₹{sub.price} • {sub.status}</div>
+                          </div>
+                          <button
+                            onClick={async () => {
+                              const nextStatus = sub.status === 'active' ? 'cancelled' : 'active';
+                              await fetch(`/api/admin/subscriptions/mentor/${sub.id}/status`, {
+                                method: 'PUT',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ status: nextStatus })
+                              });
+                              setAdminSubscriptions(prev => prev.map(x => x.id === sub.id ? { ...x, status: nextStatus } : x));
+                            }}
+                            className={`px-2.5 py-1 rounded-lg font-bold text-[10px] ${sub.status === 'active' ? 'bg-teal-50 text-[#0F766E]' : 'bg-rose-50 text-rose-600'}`}
+                          >
+                            {sub.status === 'active' ? 'Active (Cancel)' : 'Cancelled (Activate)'}
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-4">
+                  <h3 className="text-base font-bold text-slate-900">Student Class Passes ({adminStudentSubs.length})</h3>
+                  {adminStudentSubs.length === 0 ? (
+                    <div className="py-8 text-center text-xs text-slate-400">No student class passes yet.</div>
+                  ) : (
+                    <div className="divide-y divide-slate-100 text-xs max-h-72 overflow-y-auto">
+                      {adminStudentSubs.map(sub => (
+                        <div key={sub.id} className="py-2.5 flex items-center justify-between gap-2">
+                          <div>
+                            <div className="font-bold text-slate-900">{sub.student_name || sub.student_email}</div>
+                            <div className="text-[11px] text-slate-500">{sub.plan_name} • ₹{sub.price} • {sub.status}</div>
+                          </div>
+                          <button
+                            onClick={async () => {
+                              const nextStatus = sub.status === 'active' ? 'cancelled' : 'active';
+                              await fetch(`/api/admin/subscriptions/student/${sub.id}/status`, {
+                                method: 'PUT',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ status: nextStatus })
+                              });
+                              setAdminStudentSubs(prev => prev.map(x => x.id === sub.id ? { ...x, status: nextStatus } : x));
+                            }}
+                            className={`px-2.5 py-1 rounded-lg font-bold text-[10px] ${sub.status === 'active' ? 'bg-teal-50 text-[#0F766E]' : 'bg-rose-50 text-rose-600'}`}
+                          >
+                            {sub.status === 'active' ? 'Active (Cancel)' : 'Cancelled (Activate)'}
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Reviews Moderation */}
+              <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-4">
+                <h3 className="text-base font-bold text-slate-900">
+                  Student Reviews Moderation ({(adminReviews.noteReviews?.length || 0) + (adminReviews.mentorReviews?.length || 0)})
+                </h3>
+                {[...(adminReviews.mentorReviews || []), ...(adminReviews.noteReviews || [])].length === 0 ? (
+                  <div className="py-6 text-center text-xs text-slate-400">No student reviews submitted yet.</div>
+                ) : (
+                  <div className="divide-y divide-slate-100 text-xs max-h-72 overflow-y-auto">
+                    {[...(adminReviews.mentorReviews || []), ...(adminReviews.noteReviews || [])].map(rev => (
+                      <div key={rev.id} className="py-2.5 flex items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          <div className="font-bold text-slate-900 truncate">
+                            [{rev.reviewType.toUpperCase()}] {rev.target_title || 'Item'} — {rev.rating} ★
+                          </div>
+                          <div className="text-[11px] text-slate-500 truncate">{rev.user_name}: "{rev.comment}"</div>
+                        </div>
+                        <button
+                          onClick={async () => {
+                            await fetch(`/api/admin/reviews/${rev.reviewType}/${rev.id}`, { method: 'DELETE' });
+                            setAdminReviews(prev => ({
+                              noteReviews: rev.reviewType === 'note' ? prev.noteReviews.filter(x => x.id !== rev.id) : prev.noteReviews,
+                              mentorReviews: rev.reviewType === 'mentor' ? prev.mentorReviews.filter(x => x.id !== rev.id) : prev.mentorReviews
+                            }));
+                            showToast('Review deleted & rating updated');
+                          }}
+                          className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg shrink-0"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
           {/* SECTION 8B: COMMUNITY, STUDY GROUPS, NCERT PROGRESS & PLATFORM RULES */}
           {activeMenu === 'Community & Rules' && (
             <div className="space-y-6 animate-in fade-in">
@@ -4607,6 +5088,241 @@ export default function AdminDashboardPage({ standalone = false }) {
                   ))}
                 </div>
               )}
+            </div>
+          )}
+
+          {/* SECTION 8D: MENTOR & STUDENT SUBSCRIPTIONS + REVIEWS MODERATION */}
+          {activeMenu === 'Subscriptions' && (
+            <div className="space-y-6 animate-in fade-in">
+              {/* Create Plan */}
+              <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-5">
+                <div>
+                  <h2 className="text-xl font-bold text-slate-900">Mentor &amp; Student Subscription Plans</h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Create, pause, or update UrbanPro-style Mentor Lead Plans and Student Class Pass Subscriptions.
+                  </p>
+                </div>
+
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    if (!planName.trim()) return;
+                    const res = await fetch('/api/admin/subscription-plans', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({
+                        audience: planAudience,
+                        name: planName,
+                        price: planPrice || 0,
+                        benefitLimit: planLimit || 5,
+                        badge: planBadge,
+                        features: planFeatures
+                      })
+                    });
+                    const data = await res.json();
+                    if (res.ok && data.plan) {
+                      setAdminPlans(prev => [...prev, data.plan]);
+                      setPlanName('');
+                      setPlanPrice('');
+                      setPlanFeatures('');
+                      showToast(`Created ${data.plan.audience} plan "${data.plan.name}"`);
+                    }
+                  }}
+                  className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs"
+                >
+                  <select
+                    value={planAudience}
+                    onChange={(e) => setPlanAudience(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl font-bold"
+                  >
+                    <option value="mentor">Mentor Plan</option>
+                    <option value="student">Student Class Pass</option>
+                  </select>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Plan Name *"
+                    value={planName}
+                    onChange={(e) => setPlanName(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                  />
+                  <input
+                    type="number"
+                    min="0"
+                    placeholder="Price ₹ (0=Free)"
+                    value={planPrice}
+                    onChange={(e) => setPlanPrice(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                  />
+                  <input
+                    type="number"
+                    min="1"
+                    placeholder={planAudience === 'mentor' ? 'Leads Limit' : 'Classes Limit'}
+                    value={planLimit}
+                    onChange={(e) => setPlanLimit(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Features (1 per line)"
+                    value={planFeatures}
+                    onChange={(e) => setPlanFeatures(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                  />
+                  <button type="submit" className="px-4 py-2 bg-[#5A4BDA] text-white font-bold rounded-xl">
+                    + Create Plan
+                  </button>
+                </form>
+
+                {/* Existing Plans List */}
+                <div className="divide-y divide-slate-100 text-xs">
+                  {adminPlans.map(pl => (
+                    <div key={pl.id} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded ${pl.audience === 'mentor' ? 'bg-zinc-900 text-white' : 'bg-[#5A4BDA] text-white'}`}>
+                            {pl.audience}
+                          </span>
+                          <span className="font-bold text-slate-900">{pl.name}</span>
+                          <span className="font-black text-[#0F766E]">{pl.price === 0 ? 'FREE' : `₹${pl.price}/mo`}</span>
+                        </div>
+                        <div className="text-[11px] text-slate-500 mt-0.5">
+                          Limit: {pl.leadsLimit >= 9999 ? 'Unlimited' : pl.leadsLimit} {pl.audience === 'mentor' ? 'Leads' : 'Classes'} • {(pl.features || []).join(' • ')}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          onClick={async () => {
+                            const next = !pl.isActive;
+                            await fetch(`/api/admin/subscription-plans/${pl.id}`, {
+                              method: 'PUT',
+                              headers: { 'Content-Type': 'application/json' },
+                              body: JSON.stringify({ isActive: next })
+                            });
+                            setAdminPlans(prev => prev.map(x => x.id === pl.id ? { ...x, isActive: next } : x));
+                          }}
+                          className={`px-3 py-1 rounded-lg font-bold ${pl.isActive ? 'bg-teal-50 text-[#0F766E]' : 'bg-slate-100 text-slate-500'}`}
+                        >
+                          {pl.isActive ? 'Active' : 'Paused'}
+                        </button>
+                        <button
+                          onClick={async () => {
+                            await fetch(`/api/admin/subscription-plans/${pl.id}`, { method: 'DELETE' });
+                            setAdminPlans(prev => prev.filter(x => x.id !== pl.id));
+                            showToast('Plan deleted');
+                          }}
+                          className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Active Subscribers (Mentors & Students) */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-4">
+                  <h3 className="text-base font-bold text-slate-900">Mentor Subscriptions ({adminSubscriptions.length})</h3>
+                  {adminSubscriptions.length === 0 ? (
+                    <div className="py-8 text-center text-xs text-slate-400">No mentor subscriptions yet.</div>
+                  ) : (
+                    <div className="divide-y divide-slate-100 text-xs max-h-72 overflow-y-auto">
+                      {adminSubscriptions.map(sub => (
+                        <div key={sub.id} className="py-2.5 flex items-center justify-between gap-2">
+                          <div>
+                            <div className="font-bold text-slate-900">{sub.mentor_email}</div>
+                            <div className="text-[11px] text-slate-500">{sub.plan_name} • ₹{sub.price} • {sub.status}</div>
+                          </div>
+                          <button
+                            onClick={async () => {
+                              const nextStatus = sub.status === 'active' ? 'cancelled' : 'active';
+                              await fetch(`/api/admin/subscriptions/mentor/${sub.id}/status`, {
+                                method: 'PUT',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ status: nextStatus })
+                              });
+                              setAdminSubscriptions(prev => prev.map(x => x.id === sub.id ? { ...x, status: nextStatus } : x));
+                            }}
+                            className={`px-2.5 py-1 rounded-lg font-bold text-[10px] ${sub.status === 'active' ? 'bg-teal-50 text-[#0F766E]' : 'bg-rose-50 text-rose-600'}`}
+                          >
+                            {sub.status === 'active' ? 'Active (Cancel)' : 'Cancelled (Activate)'}
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-4">
+                  <h3 className="text-base font-bold text-slate-900">Student Class Passes ({adminStudentSubs.length})</h3>
+                  {adminStudentSubs.length === 0 ? (
+                    <div className="py-8 text-center text-xs text-slate-400">No student class passes yet.</div>
+                  ) : (
+                    <div className="divide-y divide-slate-100 text-xs max-h-72 overflow-y-auto">
+                      {adminStudentSubs.map(sub => (
+                        <div key={sub.id} className="py-2.5 flex items-center justify-between gap-2">
+                          <div>
+                            <div className="font-bold text-slate-900">{sub.student_name || sub.student_email}</div>
+                            <div className="text-[11px] text-slate-500">{sub.plan_name} • ₹{sub.price} • {sub.status}</div>
+                          </div>
+                          <button
+                            onClick={async () => {
+                              const nextStatus = sub.status === 'active' ? 'cancelled' : 'active';
+                              await fetch(`/api/admin/subscriptions/student/${sub.id}/status`, {
+                                method: 'PUT',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ status: nextStatus })
+                              });
+                              setAdminStudentSubs(prev => prev.map(x => x.id === sub.id ? { ...x, status: nextStatus } : x));
+                            }}
+                            className={`px-2.5 py-1 rounded-lg font-bold text-[10px] ${sub.status === 'active' ? 'bg-teal-50 text-[#0F766E]' : 'bg-rose-50 text-rose-600'}`}
+                          >
+                            {sub.status === 'active' ? 'Active (Cancel)' : 'Cancelled (Activate)'}
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Reviews Moderation */}
+              <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-4">
+                <h3 className="text-base font-bold text-slate-900">
+                  Student Reviews Moderation ({(adminReviews.noteReviews?.length || 0) + (adminReviews.mentorReviews?.length || 0)})
+                </h3>
+                {[...(adminReviews.mentorReviews || []), ...(adminReviews.noteReviews || [])].length === 0 ? (
+                  <div className="py-6 text-center text-xs text-slate-400">No student reviews submitted yet.</div>
+                ) : (
+                  <div className="divide-y divide-slate-100 text-xs max-h-72 overflow-y-auto">
+                    {[...(adminReviews.mentorReviews || []), ...(adminReviews.noteReviews || [])].map(rev => (
+                      <div key={rev.id} className="py-2.5 flex items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          <div className="font-bold text-slate-900 truncate">
+                            [{rev.reviewType.toUpperCase()}] {rev.target_title || 'Item'} — {rev.rating} ★
+                          </div>
+                          <div className="text-[11px] text-slate-500 truncate">{rev.user_name}: "{rev.comment}"</div>
+                        </div>
+                        <button
+                          onClick={async () => {
+                            await fetch(`/api/admin/reviews/${rev.reviewType}/${rev.id}`, { method: 'DELETE' });
+                            setAdminReviews(prev => ({
+                              noteReviews: rev.reviewType === 'note' ? prev.noteReviews.filter(x => x.id !== rev.id) : prev.noteReviews,
+                              mentorReviews: rev.reviewType === 'mentor' ? prev.mentorReviews.filter(x => x.id !== rev.id) : prev.mentorReviews
+                            }));
+                            showToast('Review deleted & rating updated');
+                          }}
+                          className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg shrink-0"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
           )}
 
@@ -5128,6 +5844,241 @@ export default function AdminDashboardPage({ standalone = false }) {
                   ))}
                 </div>
               )}
+            </div>
+          )}
+
+          {/* SECTION 8D: MENTOR & STUDENT SUBSCRIPTIONS + REVIEWS MODERATION */}
+          {activeMenu === 'Subscriptions' && (
+            <div className="space-y-6 animate-in fade-in">
+              {/* Create Plan */}
+              <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-5">
+                <div>
+                  <h2 className="text-xl font-bold text-slate-900">Mentor &amp; Student Subscription Plans</h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Create, pause, or update UrbanPro-style Mentor Lead Plans and Student Class Pass Subscriptions.
+                  </p>
+                </div>
+
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    if (!planName.trim()) return;
+                    const res = await fetch('/api/admin/subscription-plans', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({
+                        audience: planAudience,
+                        name: planName,
+                        price: planPrice || 0,
+                        benefitLimit: planLimit || 5,
+                        badge: planBadge,
+                        features: planFeatures
+                      })
+                    });
+                    const data = await res.json();
+                    if (res.ok && data.plan) {
+                      setAdminPlans(prev => [...prev, data.plan]);
+                      setPlanName('');
+                      setPlanPrice('');
+                      setPlanFeatures('');
+                      showToast(`Created ${data.plan.audience} plan "${data.plan.name}"`);
+                    }
+                  }}
+                  className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs"
+                >
+                  <select
+                    value={planAudience}
+                    onChange={(e) => setPlanAudience(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl font-bold"
+                  >
+                    <option value="mentor">Mentor Plan</option>
+                    <option value="student">Student Class Pass</option>
+                  </select>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Plan Name *"
+                    value={planName}
+                    onChange={(e) => setPlanName(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                  />
+                  <input
+                    type="number"
+                    min="0"
+                    placeholder="Price ₹ (0=Free)"
+                    value={planPrice}
+                    onChange={(e) => setPlanPrice(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                  />
+                  <input
+                    type="number"
+                    min="1"
+                    placeholder={planAudience === 'mentor' ? 'Leads Limit' : 'Classes Limit'}
+                    value={planLimit}
+                    onChange={(e) => setPlanLimit(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Features (1 per line)"
+                    value={planFeatures}
+                    onChange={(e) => setPlanFeatures(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                  />
+                  <button type="submit" className="px-4 py-2 bg-[#5A4BDA] text-white font-bold rounded-xl">
+                    + Create Plan
+                  </button>
+                </form>
+
+                {/* Existing Plans List */}
+                <div className="divide-y divide-slate-100 text-xs">
+                  {adminPlans.map(pl => (
+                    <div key={pl.id} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded ${pl.audience === 'mentor' ? 'bg-zinc-900 text-white' : 'bg-[#5A4BDA] text-white'}`}>
+                            {pl.audience}
+                          </span>
+                          <span className="font-bold text-slate-900">{pl.name}</span>
+                          <span className="font-black text-[#0F766E]">{pl.price === 0 ? 'FREE' : `₹${pl.price}/mo`}</span>
+                        </div>
+                        <div className="text-[11px] text-slate-500 mt-0.5">
+                          Limit: {pl.leadsLimit >= 9999 ? 'Unlimited' : pl.leadsLimit} {pl.audience === 'mentor' ? 'Leads' : 'Classes'} • {(pl.features || []).join(' • ')}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          onClick={async () => {
+                            const next = !pl.isActive;
+                            await fetch(`/api/admin/subscription-plans/${pl.id}`, {
+                              method: 'PUT',
+                              headers: { 'Content-Type': 'application/json' },
+                              body: JSON.stringify({ isActive: next })
+                            });
+                            setAdminPlans(prev => prev.map(x => x.id === pl.id ? { ...x, isActive: next } : x));
+                          }}
+                          className={`px-3 py-1 rounded-lg font-bold ${pl.isActive ? 'bg-teal-50 text-[#0F766E]' : 'bg-slate-100 text-slate-500'}`}
+                        >
+                          {pl.isActive ? 'Active' : 'Paused'}
+                        </button>
+                        <button
+                          onClick={async () => {
+                            await fetch(`/api/admin/subscription-plans/${pl.id}`, { method: 'DELETE' });
+                            setAdminPlans(prev => prev.filter(x => x.id !== pl.id));
+                            showToast('Plan deleted');
+                          }}
+                          className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Active Subscribers (Mentors & Students) */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-4">
+                  <h3 className="text-base font-bold text-slate-900">Mentor Subscriptions ({adminSubscriptions.length})</h3>
+                  {adminSubscriptions.length === 0 ? (
+                    <div className="py-8 text-center text-xs text-slate-400">No mentor subscriptions yet.</div>
+                  ) : (
+                    <div className="divide-y divide-slate-100 text-xs max-h-72 overflow-y-auto">
+                      {adminSubscriptions.map(sub => (
+                        <div key={sub.id} className="py-2.5 flex items-center justify-between gap-2">
+                          <div>
+                            <div className="font-bold text-slate-900">{sub.mentor_email}</div>
+                            <div className="text-[11px] text-slate-500">{sub.plan_name} • ₹{sub.price} • {sub.status}</div>
+                          </div>
+                          <button
+                            onClick={async () => {
+                              const nextStatus = sub.status === 'active' ? 'cancelled' : 'active';
+                              await fetch(`/api/admin/subscriptions/mentor/${sub.id}/status`, {
+                                method: 'PUT',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ status: nextStatus })
+                              });
+                              setAdminSubscriptions(prev => prev.map(x => x.id === sub.id ? { ...x, status: nextStatus } : x));
+                            }}
+                            className={`px-2.5 py-1 rounded-lg font-bold text-[10px] ${sub.status === 'active' ? 'bg-teal-50 text-[#0F766E]' : 'bg-rose-50 text-rose-600'}`}
+                          >
+                            {sub.status === 'active' ? 'Active (Cancel)' : 'Cancelled (Activate)'}
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-4">
+                  <h3 className="text-base font-bold text-slate-900">Student Class Passes ({adminStudentSubs.length})</h3>
+                  {adminStudentSubs.length === 0 ? (
+                    <div className="py-8 text-center text-xs text-slate-400">No student class passes yet.</div>
+                  ) : (
+                    <div className="divide-y divide-slate-100 text-xs max-h-72 overflow-y-auto">
+                      {adminStudentSubs.map(sub => (
+                        <div key={sub.id} className="py-2.5 flex items-center justify-between gap-2">
+                          <div>
+                            <div className="font-bold text-slate-900">{sub.student_name || sub.student_email}</div>
+                            <div className="text-[11px] text-slate-500">{sub.plan_name} • ₹{sub.price} • {sub.status}</div>
+                          </div>
+                          <button
+                            onClick={async () => {
+                              const nextStatus = sub.status === 'active' ? 'cancelled' : 'active';
+                              await fetch(`/api/admin/subscriptions/student/${sub.id}/status`, {
+                                method: 'PUT',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ status: nextStatus })
+                              });
+                              setAdminStudentSubs(prev => prev.map(x => x.id === sub.id ? { ...x, status: nextStatus } : x));
+                            }}
+                            className={`px-2.5 py-1 rounded-lg font-bold text-[10px] ${sub.status === 'active' ? 'bg-teal-50 text-[#0F766E]' : 'bg-rose-50 text-rose-600'}`}
+                          >
+                            {sub.status === 'active' ? 'Active (Cancel)' : 'Cancelled (Activate)'}
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Reviews Moderation */}
+              <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-4">
+                <h3 className="text-base font-bold text-slate-900">
+                  Student Reviews Moderation ({(adminReviews.noteReviews?.length || 0) + (adminReviews.mentorReviews?.length || 0)})
+                </h3>
+                {[...(adminReviews.mentorReviews || []), ...(adminReviews.noteReviews || [])].length === 0 ? (
+                  <div className="py-6 text-center text-xs text-slate-400">No student reviews submitted yet.</div>
+                ) : (
+                  <div className="divide-y divide-slate-100 text-xs max-h-72 overflow-y-auto">
+                    {[...(adminReviews.mentorReviews || []), ...(adminReviews.noteReviews || [])].map(rev => (
+                      <div key={rev.id} className="py-2.5 flex items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          <div className="font-bold text-slate-900 truncate">
+                            [{rev.reviewType.toUpperCase()}] {rev.target_title || 'Item'} — {rev.rating} ★
+                          </div>
+                          <div className="text-[11px] text-slate-500 truncate">{rev.user_name}: "{rev.comment}"</div>
+                        </div>
+                        <button
+                          onClick={async () => {
+                            await fetch(`/api/admin/reviews/${rev.reviewType}/${rev.id}`, { method: 'DELETE' });
+                            setAdminReviews(prev => ({
+                              noteReviews: rev.reviewType === 'note' ? prev.noteReviews.filter(x => x.id !== rev.id) : prev.noteReviews,
+                              mentorReviews: rev.reviewType === 'mentor' ? prev.mentorReviews.filter(x => x.id !== rev.id) : prev.mentorReviews
+                            }));
+                            showToast('Review deleted & rating updated');
+                          }}
+                          className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg shrink-0"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
           )}
 
@@ -6297,6 +7248,241 @@ export default function AdminDashboardPage({ standalone = false }) {
                   ))}
                 </div>
               )}
+            </div>
+          )}
+
+          {/* SECTION 8D: MENTOR & STUDENT SUBSCRIPTIONS + REVIEWS MODERATION */}
+          {activeMenu === 'Subscriptions' && (
+            <div className="space-y-6 animate-in fade-in">
+              {/* Create Plan */}
+              <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-5">
+                <div>
+                  <h2 className="text-xl font-bold text-slate-900">Mentor &amp; Student Subscription Plans</h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Create, pause, or update UrbanPro-style Mentor Lead Plans and Student Class Pass Subscriptions.
+                  </p>
+                </div>
+
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    if (!planName.trim()) return;
+                    const res = await fetch('/api/admin/subscription-plans', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({
+                        audience: planAudience,
+                        name: planName,
+                        price: planPrice || 0,
+                        benefitLimit: planLimit || 5,
+                        badge: planBadge,
+                        features: planFeatures
+                      })
+                    });
+                    const data = await res.json();
+                    if (res.ok && data.plan) {
+                      setAdminPlans(prev => [...prev, data.plan]);
+                      setPlanName('');
+                      setPlanPrice('');
+                      setPlanFeatures('');
+                      showToast(`Created ${data.plan.audience} plan "${data.plan.name}"`);
+                    }
+                  }}
+                  className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs"
+                >
+                  <select
+                    value={planAudience}
+                    onChange={(e) => setPlanAudience(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl font-bold"
+                  >
+                    <option value="mentor">Mentor Plan</option>
+                    <option value="student">Student Class Pass</option>
+                  </select>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Plan Name *"
+                    value={planName}
+                    onChange={(e) => setPlanName(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                  />
+                  <input
+                    type="number"
+                    min="0"
+                    placeholder="Price ₹ (0=Free)"
+                    value={planPrice}
+                    onChange={(e) => setPlanPrice(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                  />
+                  <input
+                    type="number"
+                    min="1"
+                    placeholder={planAudience === 'mentor' ? 'Leads Limit' : 'Classes Limit'}
+                    value={planLimit}
+                    onChange={(e) => setPlanLimit(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Features (1 per line)"
+                    value={planFeatures}
+                    onChange={(e) => setPlanFeatures(e.target.value)}
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                  />
+                  <button type="submit" className="px-4 py-2 bg-[#5A4BDA] text-white font-bold rounded-xl">
+                    + Create Plan
+                  </button>
+                </form>
+
+                {/* Existing Plans List */}
+                <div className="divide-y divide-slate-100 text-xs">
+                  {adminPlans.map(pl => (
+                    <div key={pl.id} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded ${pl.audience === 'mentor' ? 'bg-zinc-900 text-white' : 'bg-[#5A4BDA] text-white'}`}>
+                            {pl.audience}
+                          </span>
+                          <span className="font-bold text-slate-900">{pl.name}</span>
+                          <span className="font-black text-[#0F766E]">{pl.price === 0 ? 'FREE' : `₹${pl.price}/mo`}</span>
+                        </div>
+                        <div className="text-[11px] text-slate-500 mt-0.5">
+                          Limit: {pl.leadsLimit >= 9999 ? 'Unlimited' : pl.leadsLimit} {pl.audience === 'mentor' ? 'Leads' : 'Classes'} • {(pl.features || []).join(' • ')}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          onClick={async () => {
+                            const next = !pl.isActive;
+                            await fetch(`/api/admin/subscription-plans/${pl.id}`, {
+                              method: 'PUT',
+                              headers: { 'Content-Type': 'application/json' },
+                              body: JSON.stringify({ isActive: next })
+                            });
+                            setAdminPlans(prev => prev.map(x => x.id === pl.id ? { ...x, isActive: next } : x));
+                          }}
+                          className={`px-3 py-1 rounded-lg font-bold ${pl.isActive ? 'bg-teal-50 text-[#0F766E]' : 'bg-slate-100 text-slate-500'}`}
+                        >
+                          {pl.isActive ? 'Active' : 'Paused'}
+                        </button>
+                        <button
+                          onClick={async () => {
+                            await fetch(`/api/admin/subscription-plans/${pl.id}`, { method: 'DELETE' });
+                            setAdminPlans(prev => prev.filter(x => x.id !== pl.id));
+                            showToast('Plan deleted');
+                          }}
+                          className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Active Subscribers (Mentors & Students) */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-4">
+                  <h3 className="text-base font-bold text-slate-900">Mentor Subscriptions ({adminSubscriptions.length})</h3>
+                  {adminSubscriptions.length === 0 ? (
+                    <div className="py-8 text-center text-xs text-slate-400">No mentor subscriptions yet.</div>
+                  ) : (
+                    <div className="divide-y divide-slate-100 text-xs max-h-72 overflow-y-auto">
+                      {adminSubscriptions.map(sub => (
+                        <div key={sub.id} className="py-2.5 flex items-center justify-between gap-2">
+                          <div>
+                            <div className="font-bold text-slate-900">{sub.mentor_email}</div>
+                            <div className="text-[11px] text-slate-500">{sub.plan_name} • ₹{sub.price} • {sub.status}</div>
+                          </div>
+                          <button
+                            onClick={async () => {
+                              const nextStatus = sub.status === 'active' ? 'cancelled' : 'active';
+                              await fetch(`/api/admin/subscriptions/mentor/${sub.id}/status`, {
+                                method: 'PUT',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ status: nextStatus })
+                              });
+                              setAdminSubscriptions(prev => prev.map(x => x.id === sub.id ? { ...x, status: nextStatus } : x));
+                            }}
+                            className={`px-2.5 py-1 rounded-lg font-bold text-[10px] ${sub.status === 'active' ? 'bg-teal-50 text-[#0F766E]' : 'bg-rose-50 text-rose-600'}`}
+                          >
+                            {sub.status === 'active' ? 'Active (Cancel)' : 'Cancelled (Activate)'}
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-4">
+                  <h3 className="text-base font-bold text-slate-900">Student Class Passes ({adminStudentSubs.length})</h3>
+                  {adminStudentSubs.length === 0 ? (
+                    <div className="py-8 text-center text-xs text-slate-400">No student class passes yet.</div>
+                  ) : (
+                    <div className="divide-y divide-slate-100 text-xs max-h-72 overflow-y-auto">
+                      {adminStudentSubs.map(sub => (
+                        <div key={sub.id} className="py-2.5 flex items-center justify-between gap-2">
+                          <div>
+                            <div className="font-bold text-slate-900">{sub.student_name || sub.student_email}</div>
+                            <div className="text-[11px] text-slate-500">{sub.plan_name} • ₹{sub.price} • {sub.status}</div>
+                          </div>
+                          <button
+                            onClick={async () => {
+                              const nextStatus = sub.status === 'active' ? 'cancelled' : 'active';
+                              await fetch(`/api/admin/subscriptions/student/${sub.id}/status`, {
+                                method: 'PUT',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ status: nextStatus })
+                              });
+                              setAdminStudentSubs(prev => prev.map(x => x.id === sub.id ? { ...x, status: nextStatus } : x));
+                            }}
+                            className={`px-2.5 py-1 rounded-lg font-bold text-[10px] ${sub.status === 'active' ? 'bg-teal-50 text-[#0F766E]' : 'bg-rose-50 text-rose-600'}`}
+                          >
+                            {sub.status === 'active' ? 'Active (Cancel)' : 'Cancelled (Activate)'}
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Reviews Moderation */}
+              <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-4">
+                <h3 className="text-base font-bold text-slate-900">
+                  Student Reviews Moderation ({(adminReviews.noteReviews?.length || 0) + (adminReviews.mentorReviews?.length || 0)})
+                </h3>
+                {[...(adminReviews.mentorReviews || []), ...(adminReviews.noteReviews || [])].length === 0 ? (
+                  <div className="py-6 text-center text-xs text-slate-400">No student reviews submitted yet.</div>
+                ) : (
+                  <div className="divide-y divide-slate-100 text-xs max-h-72 overflow-y-auto">
+                    {[...(adminReviews.mentorReviews || []), ...(adminReviews.noteReviews || [])].map(rev => (
+                      <div key={rev.id} className="py-2.5 flex items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          <div className="font-bold text-slate-900 truncate">
+                            [{rev.reviewType.toUpperCase()}] {rev.target_title || 'Item'} — {rev.rating} ★
+                          </div>
+                          <div className="text-[11px] text-slate-500 truncate">{rev.user_name}: "{rev.comment}"</div>
+                        </div>
+                        <button
+                          onClick={async () => {
+                            await fetch(`/api/admin/reviews/${rev.reviewType}/${rev.id}`, { method: 'DELETE' });
+                            setAdminReviews(prev => ({
+                              noteReviews: rev.reviewType === 'note' ? prev.noteReviews.filter(x => x.id !== rev.id) : prev.noteReviews,
+                              mentorReviews: rev.reviewType === 'mentor' ? prev.mentorReviews.filter(x => x.id !== rev.id) : prev.mentorReviews
+                            }));
+                            showToast('Review deleted & rating updated');
+                          }}
+                          className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg shrink-0"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
           )}
 

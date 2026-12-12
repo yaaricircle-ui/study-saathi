@@ -62,6 +62,15 @@ export default function MentorsPage() {
   const [mentorReviews, setMentorReviews] = useState([]);
   const [newRating, setNewRating] = useState(5);
   const [newReviewText, setNewReviewText] = useState('');
+  const [studentSubInfo, setStudentSubInfo] = useState({ plans: [], activeSubscription: null, classesRemaining: 0 });
+
+  useEffect(() => {
+    const q = user?.email ? `?email=${encodeURIComponent(user.email)}` : '';
+    fetch(`/api/student/subscription${q}`)
+      .then(r => r.json())
+      .then(d => setStudentSubInfo(d))
+      .catch(() => {});
+  }, [user?.email]);
 
   const handleOpenReviews = async (mentor) => {
     setReviewMentor(mentor);
@@ -487,6 +496,101 @@ export default function MentorsPage() {
             </div>
           )}
         </div>
+
+        {/* Student Class Pass Subscription Plans */}
+        {(studentSubInfo.plans || []).length > 0 && (
+          <div className="bg-white rounded-3xl border border-zinc-200 p-6 sm:p-8 shadow-xs space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-zinc-100">
+              <div>
+                <span className="text-[10px] font-black uppercase tracking-wider text-[#5A4BDA]">
+                  Student Class Pass &amp; Monthly Subscriptions
+                </span>
+                <h3 className="text-xl font-black text-zinc-950">
+                  Save More on 1-on-1 Mentor Classes
+                </h3>
+                {studentSubInfo.activeSubscription && (
+                  <p className="text-xs text-[#0F766E] font-bold mt-1">
+                    Active Pass: {studentSubInfo.activeSubscription.plan_name} • {studentSubInfo.classesRemaining >= 9999 ? 'Unlimited' : studentSubInfo.classesRemaining} classes left
+                  </p>
+                )}
+              </div>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {studentSubInfo.plans.map((plan) => {
+                const isActive = studentSubInfo.activeSubscription?.plan_id === plan.id;
+                return (
+                  <div
+                    key={plan.id}
+                    className={`p-5 rounded-2xl border flex flex-col justify-between gap-4 ${
+                      isActive ? 'border-[#5A4BDA] bg-indigo-50/60 ring-1 ring-[#5A4BDA]' : 'border-zinc-200 bg-zinc-50/50'
+                    }`}
+                  >
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded bg-zinc-900 text-white">
+                          {plan.badge}
+                        </span>
+                        {isActive && <span className="text-[10px] font-black text-[#0F766E]">ACTIVE</span>}
+                      </div>
+                      <div className="text-base font-black text-zinc-950">{plan.name}</div>
+                      <div className="text-2xl font-black text-zinc-950">
+                        {plan.price === 0 ? 'FREE' : `₹${plan.price}`}
+                        {plan.price > 0 && <span className="text-xs font-normal text-zinc-500"> / {plan.durationDays} days</span>}
+                      </div>
+                      <ul className="space-y-1.5 text-xs text-zinc-600 pt-1">
+                        {(plan.features || []).map((f, idx) => (
+                          <li key={idx} className="flex items-center gap-1.5">
+                            <CheckCircle className="w-3.5 h-3.5 text-[#0F766E] shrink-0" />
+                            <span>{f}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+
+                    <button
+                      disabled={isActive}
+                      onClick={() => {
+                        if (!user) {
+                          showToast('Please sign in to activate a Student Class Pass', 'error');
+                          navigate('login');
+                          return;
+                        }
+                        if (plan.price === 0) {
+                          fetch('/api/student/subscription/upgrade', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ email: user.email, studentName: user.name, planId: plan.id })
+                          }).then(r => r.json()).then(d => {
+                            if (d.success) {
+                              showToast(d.message);
+                              fetch(`/api/student/subscription?email=${encodeURIComponent(user.email)}`)
+                                .then(r => r.json()).then(setStudentSubInfo);
+                            }
+                          });
+                        } else {
+                          openCheckout({
+                            id: plan.id,
+                            planId: plan.id,
+                            title: `Student Class Pass: ${plan.name}`,
+                            amount: plan.price,
+                            type: 'student_subscription'
+                          });
+                        }
+                      }}
+                      className={`w-full py-2.5 rounded-xl text-xs font-bold transition ${
+                        isActive
+                          ? 'bg-zinc-200 text-zinc-500 cursor-default'
+                          : 'bg-[#5A4BDA] hover:bg-[#4938C7] text-white'
+                      }`}
+                    >
+                      {isActive ? 'Current Pass' : plan.price === 0 ? 'Activate Free Tier' : `Subscribe • ₹${plan.price}`}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         {/* Career CTA Section */}
         <div className="rounded-2xl bg-[#1B2124] text-white p-8 sm:p-10 border border-slate-800 flex flex-col md:flex-row items-center justify-between gap-6">

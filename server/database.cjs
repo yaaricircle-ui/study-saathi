@@ -466,6 +466,35 @@ function initDatabase() {
       expires_at TEXT,
       created_at TEXT
     );
+
+    CREATE TABLE IF NOT EXISTS subscription_plans (
+      id TEXT PRIMARY KEY,
+      audience TEXT NOT NULL DEFAULT 'mentor',
+      name TEXT NOT NULL,
+      price INTEGER NOT NULL DEFAULT 0,
+      duration_days INTEGER NOT NULL DEFAULT 30,
+      benefit_limit INTEGER NOT NULL DEFAULT 5,
+      badge TEXT DEFAULT 'Standard',
+      features_json TEXT,
+      is_active INTEGER DEFAULT 1,
+      created_at TEXT
+    );
+
+    CREATE TABLE IF NOT EXISTS student_subscriptions (
+      id TEXT PRIMARY KEY,
+      student_email TEXT NOT NULL,
+      student_name TEXT,
+      plan_id TEXT NOT NULL,
+      plan_name TEXT NOT NULL,
+      price INTEGER NOT NULL,
+      classes_limit INTEGER NOT NULL,
+      classes_used INTEGER DEFAULT 0,
+      status TEXT DEFAULT 'active',
+      payment_id TEXT,
+      starts_at TEXT,
+      expires_at TEXT,
+      created_at TEXT
+    );
   `);
 
   // Safe schema migrations for existing SQLite databases
@@ -512,6 +541,22 @@ function ensureCoreConfiguration() {
   insertSetting.run('platform_commission', '10');
   insertSetting.run('support_email', 'support@studysaathi.com');
   insertSetting.run('announcement_enabled', '1');
+
+  const planCount = db.prepare('SELECT COUNT(*) as cnt FROM subscription_plans').get()?.cnt || 0;
+  if (planCount === 0) {
+    const insPlan = db.prepare(`
+      INSERT INTO subscription_plans (id, audience, name, price, duration_days, benefit_limit, badge, features_json, is_active, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, datetime('now'))
+    `);
+    // Mentor Plans (UrbanPro-style lead & visibility tiers)
+    insPlan.run('free', 'mentor', 'Free Starter', 0, 30, 5, 'Standard Listing', JSON.stringify(['5 Student Leads / month', 'Standard Search Visibility', '1-on-1 Live Video Classroom']));
+    insPlan.run('pro', 'mentor', 'Pro Educator', 999, 30, 50, 'Featured Pro', JSON.stringify(['50 Student Leads / month', 'Priority Search Ranking', 'Featured Pro Badge on Profile', 'Instant Lead Alerts']));
+    insPlan.run('elite', 'mentor', 'Elite Ranker', 2499, 30, 9999, 'Top Priority', JSON.stringify(['Unlimited Student Leads', 'Top Homepage & Directory Placement', 'Elite Verified Ranker Badge', 'Dedicated Growth Support']));
+    // Student Class Pass Plans
+    insPlan.run('stu-starter', 'student', 'Free Learner', 0, 30, 1, 'Free Tier', JSON.stringify(['Access Free (₹0) Mentor Classes', 'Free NCERT Reader & Chapter Tests', 'Study Community & Doubt Groups']));
+    insPlan.run('stu-plus', 'student', 'Student Plus Pass', 499, 30, 5, 'Popular Pass', JSON.stringify(['5 Included 1-on-1 Mentor Classes / mo', 'Priority Doubt Resolution', 'Downloadable Live Class Notes']));
+    insPlan.run('stu-ranker', 'student', 'Ranker Unlimited Pass', 1499, 30, 9999, 'All-Access', JSON.stringify(['Unlimited 1-on-1 Mentor Classes', 'All-Subject Exam Mentorship', 'Topper Priority Booking & Support']));
+  }
 }
 
 // 3. Purge all seeded/sample/demo transactional data while preserving Admin & core configuration

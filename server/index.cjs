@@ -3251,21 +3251,33 @@ app.delete('/api/admin/reviews/:type/:id', (req, res) => {
   res.json({ success: true, message: 'Review deleted & ratings recalculated' });
 });
 
-const MENTOR_SUBSCRIPTION_PLANS = [
-  { id: 'free', name: 'Free Starter', price: 0, leadsLimit: 5, badge: 'Standard Listing', features: ['5 Student Leads / month', 'Standard Search Visibility', '1-on-1 Live Video Classroom'] },
-  { id: 'pro', name: 'Pro Educator', price: 999, leadsLimit: 50, badge: 'Featured Pro', features: ['50 Student Leads / month', 'Priority Search Ranking', 'Featured Pro Badge on Profile', 'Instant Lead Alerts'] },
-  { id: 'elite', name: 'Elite Ranker', price: 2499, leadsLimit: 9999, badge: 'Top Priority', features: ['Unlimited Student Leads', 'Top-3 Homepage & Directory Placement', 'Elite Verified Ranker Badge', 'Dedicated Growth Support'] }
-];
+function mapPlanRow(r) {
+  let features = [];
+  try { features = r.features_json ? JSON.parse(r.features_json) : []; } catch {}
+  return {
+    id: r.id,
+    audience: r.audience,
+    name: r.name,
+    price: Number(r.price) || 0,
+    durationDays: Number(r.duration_days) || 30,
+    leadsLimit: Number(r.benefit_limit) || 5,
+    classesLimit: Number(r.benefit_limit) || 1,
+    badge: r.badge || 'Standard',
+    features,
+    isActive: Boolean(r.is_active)
+  };
+}
 
 app.get('/api/mentors/subscription', (req, res) => {
   const email = String(req.query.email || '').trim().toLowerCase();
+  const plans = db.prepare("SELECT * FROM subscription_plans WHERE audience = 'mentor' AND is_active = 1 ORDER BY price ASC").all().map(mapPlanRow);
   let activeSub = null;
   if (email) {
     activeSub = db.prepare("SELECT * FROM mentor_subscriptions WHERE LOWER(mentor_email) = ? AND status = 'active' ORDER BY rowid DESC LIMIT 1").get(email);
   }
   const mentorRow = email ? db.prepare('SELECT subscription_plan, leads_remaining FROM mentors WHERE LOWER(email) = ?').get(email) : null;
   res.json({
-    plans: MENTOR_SUBSCRIPTION_PLANS,
+    plans,
     activeSubscription: activeSub || {
       plan_id: 'free',
       plan_name: mentorRow?.subscription_plan || 'Free Starter',
@@ -3281,13 +3293,14 @@ app.get('/api/mentors/subscription', (req, res) => {
 app.post('/api/mentors/subscription/upgrade', (req, res) => {
   const { email, planId, paymentId } = req.body || {};
   if (!email) return res.status(400).json({ error: 'Mentor email is required' });
-  const plan = MENTOR_SUBSCRIPTION_PLANS.find(p => p.id === planId);
-  if (!plan) return res.status(400).json({ error: 'Invalid subscription plan' });
+  const planRow = db.prepare("SELECT * FROM subscription_plans WHERE id = ? AND audience = 'mentor'").get(planId);
+  if (!planRow) return res.status(400).json({ error: 'Invalid mentor subscription plan' });
+  const plan = mapPlanRow(planRow);
 
   const cleanEmail = String(email).trim().toLowerCase();
   const id = 'MSUB-' + Date.now();
   const now = new Date();
-  const expires = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
+  const expires = new Date(now.getTime() + plan.durationDays * 24 * 60 * 60 * 1000);
 
   db.prepare("UPDATE mentor_subscriptions SET status = 'expired' WHERE LOWER(mentor_email) = ?").run(cleanEmail);
   db.prepare(`
@@ -3304,6 +3317,106 @@ app.post('/api/mentors/subscription/upgrade', (req, res) => {
   });
 
   res.status(201).json({ success: true, plan, message: `Upgraded to ${plan.name}!` });
+});
+
+// Student Class Pass Subscription APIs
+app.get('/api/student/subscription', (req, res) => {
+  const email = String(req.query.email || '').trim().toLowerCase();
+  const plans = db.prepare("SELECT * FROM subscription_plans WHERE audience = 'student' AND is_active = 1 ORDER BY price ASC").all().map(mapPlanRow);
+  let activeSub = null;
+  if (email) {
+    activeSub = db.prepare("SELECT * FROM student_subscriptions WHERE LOWER(student_email) = ? AND status = 'active' ORDER BY rowid DESC LIMIT 1").get(email);
+  }
+  const classesRemaining = activeSub
+    ? Math.max(0, (activeSub.classes_limit || 0) - (activeSub.classes_used || 0))
+    : 0;
+  res.json({ plans, activeSubscription: activeSub, classesRemaining });
+});
+
+app.post('/api/student/subscription/upgrade', (req, res) => {
+  const { email, studentName, planId, paymentId } = req.body || {};
+  if (!email) return res.status(400).json({ error: 'Student email is required' });
+  const planRow = db.prepare("SELECT * FROM subscription_plans WHERE id = ? AND audience = 'student'").get(planId);
+  if (!planRow) return res.status(400).json({ error: 'Invalid student subscription plan' });
+  const plan = mapPlanRow(planRow);
+
+  const cleanEmail = String(email).trim().toLowerCase();
+  const id = 'SSUB-' + Date.now();
+  const now = new Date();
+  const expires = new Date(now.getTime() + plan.durationDays * 24 * 60 * 60 * 1000);
+
+  db.prepare("UPDATE student_subscriptions SET status = 'expired' WHERE LOWER(student_email) = ?").run(cleanEmail);
+  db.prepare(`
+    INSERT INTO student_subscriptions (id, student_email, student_name, plan_id, plan_name, price, classes_limit, classes_used, status, payment_id, starts_at, expires_at, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, 0, 'active', ?, ?, ?, datetime('now'))
+  `).run(id, cleanEmail, studentName || cleanEmail.split('@')[0], plan.id, plan.name, plan.price, plan.classesLimit, paymentId || ('SSUB-' + Date.now()), now.toISOString(), expires.toISOString());
+
+  createNotification({
+    targetEmail: cleanEmail,
+    message: `Student Class Pass "${plan.name}" activated! (${plan.classesLimit >= 9999 ? 'Unlimited' : plan.classesLimit} 1-on-1 classes included)`,
+    linkPage: 'mentors'
+  });
+
+  res.status(201).json({ success: true, plan, message: `Activated ${plan.name}!` });
+});
+
+// Admin Subscription Plans & Subscriber Management APIs
+app.get('/api/admin/subscription-plans', (req, res) => {
+  const plans = db.prepare('SELECT * FROM subscription_plans ORDER BY audience ASC, price ASC').all().map(mapPlanRow);
+  res.json({ plans });
+});
+
+app.post('/api/admin/subscription-plans', (req, res) => {
+  const { audience, name, price, durationDays, benefitLimit, badge, features } = req.body || {};
+  if (!name || !String(name).trim()) return res.status(400).json({ error: 'Plan name is required' });
+  const aud = audience === 'student' ? 'student' : 'mentor';
+  const id = `${aud.slice(0, 3)}-${Date.now()}`;
+  const featArr = Array.isArray(features)
+    ? features
+    : String(features || '').split('\n').map(s => s.trim()).filter(Boolean);
+
+  db.prepare(`
+    INSERT INTO subscription_plans (id, audience, name, price, duration_days, benefit_limit, badge, features_json, is_active, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, datetime('now'))
+  `).run(id, aud, String(name).trim(), Math.max(0, Number(price) || 0), Math.max(1, Number(durationDays) || 30), Math.max(1, Number(benefitLimit) || 5), (badge || 'Custom Plan').trim(), JSON.stringify(featArr));
+
+  const created = db.prepare('SELECT * FROM subscription_plans WHERE id = ?').get(id);
+  res.status(201).json({ success: true, plan: mapPlanRow(created) });
+});
+
+app.put('/api/admin/subscription-plans/:id', (req, res) => {
+  const existing = db.prepare('SELECT * FROM subscription_plans WHERE id = ?').get(req.params.id);
+  if (!existing) return res.status(404).json({ error: 'Plan not found' });
+  const { isActive, price, benefitLimit, name } = req.body || {};
+  db.prepare(`
+    UPDATE subscription_plans SET is_active = ?, price = ?, benefit_limit = ?, name = ? WHERE id = ?
+  `).run(
+    isActive !== undefined ? (isActive ? 1 : 0) : existing.is_active,
+    price !== undefined ? Math.max(0, Number(price) || 0) : existing.price,
+    benefitLimit !== undefined ? Math.max(1, Number(benefitLimit) || 1) : existing.benefit_limit,
+    name !== undefined ? String(name).trim() : existing.name,
+    req.params.id
+  );
+  res.json({ success: true });
+});
+
+app.delete('/api/admin/subscription-plans/:id', (req, res) => {
+  db.prepare('DELETE FROM subscription_plans WHERE id = ?').run(req.params.id);
+  res.json({ success: true });
+});
+
+app.get('/api/admin/all-subscriptions', (req, res) => {
+  const mentorSubscriptions = db.prepare('SELECT * FROM mentor_subscriptions ORDER BY rowid DESC').all();
+  const studentSubscriptions = db.prepare('SELECT * FROM student_subscriptions ORDER BY rowid DESC').all();
+  res.json({ mentorSubscriptions, studentSubscriptions });
+});
+
+app.put('/api/admin/subscriptions/:type/:id/status', (req, res) => {
+  const { type, id } = req.params;
+  const status = String(req.body?.status || 'active').toLowerCase();
+  const table = type === 'student' ? 'student_subscriptions' : 'mentor_subscriptions';
+  db.prepare(`UPDATE ${table} SET status = ? WHERE id = ?`).run(status, id);
+  res.json({ success: true });
 });
 
 app.get('/api/admin/subscriptions', (req, res) => {

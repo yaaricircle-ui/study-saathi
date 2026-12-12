@@ -192,6 +192,41 @@ export default function PaymentModal() {
           return;
         }
 
+        // 0B. Student Class Pass Subscription Payment
+        if (paymentItem.type === 'student_subscription') {
+          const res = await fetch('/api/student/subscription/upgrade', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              email: effectiveEmail,
+              studentName: effectiveName || effectiveEmail.split('@')[0],
+              planId: paymentItem.planId,
+              paymentId: gatewayTxId || ('SSUB-' + Date.now())
+            })
+          });
+          const data = await res.json();
+          if (!res.ok || !data.success) {
+            setIsProcessing(false);
+            showToast(data.error || 'Class Pass activation failed', 'error');
+            return;
+          }
+          setIsProcessing(false);
+          setIsSuccess(true);
+          setCompletedOrder({
+            id: gatewayTxId || ('SSUB-' + Date.now().toString().slice(-6)),
+            userName: effectiveName || effectiveEmail.split('@')[0],
+            userEmail: effectiveEmail,
+            resourceTitle: paymentItem.title,
+            amount: paymentItem.amount,
+            status: 'Active (30 Days)',
+            date: new Date().toISOString().split('T')[0],
+            type: 'student_subscription'
+          });
+          triggerConfetti();
+          if (refreshNotifications) refreshNotifications();
+          return;
+        }
+
         // 1. Mentor Class Booking Payment
         if (paymentItem.type === 'mentor_booking' && paymentItem.bookingData) {
           const res = await fetch('/api/mentors/book', {
