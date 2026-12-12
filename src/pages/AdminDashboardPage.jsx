@@ -94,6 +94,8 @@ export default function AdminDashboardPage({ standalone = false }) {
   const [ncertAttemptsList, setNcertAttemptsList] = useState([]);
   const [heroBannersList, setHeroBannersList] = useState([]);
   const [storeItemsList, setStoreItemsList] = useState([]);
+  const [adminReviews, setAdminReviews] = useState({ noteReviews: [], mentorReviews: [] });
+  const [adminSubscriptions, setAdminSubscriptions] = useState([]);
   const [bnrTitle, setBnrTitle] = useState('');
   const [bnrSubtitle, setBnrSubtitle] = useState('');
   const [bnrBadge, setBnrBadge] = useState('FEATURED');
@@ -264,23 +266,29 @@ export default function AdminDashboardPage({ standalone = false }) {
           setNewsletterSubscribers(subData.subscribers || []);
         }
       } else if (activeMenu === 'Community & Rules') {
-        const [cRes, gRes, sRes, naRes, subRes] = await Promise.all([
+        const [cRes, gRes, sRes, naRes, subRes, revRes, mSubRes] = await Promise.all([
           fetch('/api/community'),
           fetch('/api/community/groups'),
           fetch('/api/admin/settings'),
           fetch('/api/admin/ncert-attempts'),
-          fetch('/api/newsletter/subscribers')
+          fetch('/api/newsletter/subscribers'),
+          fetch('/api/admin/reviews'),
+          fetch('/api/admin/subscriptions')
         ]);
         const cData = await cRes.json();
         const gData = await gRes.json();
         const sData = await sRes.json();
         const naData = await naRes.json();
         const subData = await subRes.json();
+        const revData = await revRes.json();
+        const mSubData = await mSubRes.json();
         setCommunityPostsList(cData.discussions || []);
         setStudyGroupsList(gData.groups || []);
         setSystemSettings(sData.settings || {});
         setNcertAttemptsList(naData.attempts || []);
         setNewsletterSubscribers(subData.subscribers || []);
+        setAdminReviews({ noteReviews: revData.noteReviews || [], mentorReviews: revData.mentorReviews || [] });
+        setAdminSubscriptions(mSubData.subscriptions || []);
       } else if (activeMenu === 'Hero & Store') {
         const [hbRes, stRes] = await Promise.all([
           fetch('/api/hero-banners?all=1'),
@@ -3697,6 +3705,66 @@ export default function AdminDashboardPage({ standalone = false }) {
                   )}
                 </div>
               </div>
+
+              {/* Reviews Moderation & Mentor Subscriptions */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-4">
+                  <h3 className="text-base font-bold text-slate-900">
+                    Reviews Moderation ({(adminReviews.noteReviews?.length || 0) + (adminReviews.mentorReviews?.length || 0)})
+                  </h3>
+                  {[...(adminReviews.mentorReviews || []), ...(adminReviews.noteReviews || [])].length === 0 ? (
+                    <div className="py-8 text-center text-xs text-slate-400">No student reviews submitted yet.</div>
+                  ) : (
+                    <div className="divide-y divide-slate-100 text-xs max-h-72 overflow-y-auto">
+                      {[...(adminReviews.mentorReviews || []), ...(adminReviews.noteReviews || [])].map(rev => (
+                        <div key={rev.id} className="py-2.5 flex items-center justify-between gap-3">
+                          <div className="min-w-0">
+                            <div className="font-bold text-slate-900 truncate">
+                              [{rev.reviewType.toUpperCase()}] {rev.target_title || 'Item'} — {rev.rating} ★
+                            </div>
+                            <div className="text-[11px] text-slate-500 truncate">{rev.user_name}: "{rev.comment}"</div>
+                          </div>
+                          <button
+                            onClick={async () => {
+                              await fetch(`/api/admin/reviews/${rev.reviewType}/${rev.id}`, { method: 'DELETE' });
+                              setAdminReviews(prev => ({
+                                noteReviews: rev.reviewType === 'note' ? prev.noteReviews.filter(x => x.id !== rev.id) : prev.noteReviews,
+                                mentorReviews: rev.reviewType === 'mentor' ? prev.mentorReviews.filter(x => x.id !== rev.id) : prev.mentorReviews
+                              }));
+                              showToast('Review deleted & rating updated');
+                            }}
+                            className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg shrink-0"
+                            title="Delete Review"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-4">
+                  <h3 className="text-base font-bold text-slate-900">Mentor Lead Subscriptions ({adminSubscriptions.length})</h3>
+                  {adminSubscriptions.length === 0 ? (
+                    <div className="py-8 text-center text-xs text-slate-400">No paid/upgraded mentor subscriptions yet.</div>
+                  ) : (
+                    <div className="divide-y divide-slate-100 text-xs max-h-72 overflow-y-auto">
+                      {adminSubscriptions.map(sub => (
+                        <div key={sub.id} className="py-2.5 flex items-center justify-between gap-2">
+                          <div>
+                            <div className="font-bold text-slate-900">{sub.mentor_email}</div>
+                            <div className="text-[11px] text-slate-500">{sub.plan_name} • ₹{sub.price} • {sub.status}</div>
+                          </div>
+                          <span className="text-[11px] font-bold text-[#0F766E]">
+                            {sub.leads_limit >= 9999 ? 'Unlimited' : `${sub.leads_limit} Leads`}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
             </div>
           )}
 
@@ -4177,6 +4245,66 @@ export default function AdminDashboardPage({ standalone = false }) {
                   )}
                 </div>
               </div>
+
+              {/* Reviews Moderation & Mentor Subscriptions */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-4">
+                  <h3 className="text-base font-bold text-slate-900">
+                    Reviews Moderation ({(adminReviews.noteReviews?.length || 0) + (adminReviews.mentorReviews?.length || 0)})
+                  </h3>
+                  {[...(adminReviews.mentorReviews || []), ...(adminReviews.noteReviews || [])].length === 0 ? (
+                    <div className="py-8 text-center text-xs text-slate-400">No student reviews submitted yet.</div>
+                  ) : (
+                    <div className="divide-y divide-slate-100 text-xs max-h-72 overflow-y-auto">
+                      {[...(adminReviews.mentorReviews || []), ...(adminReviews.noteReviews || [])].map(rev => (
+                        <div key={rev.id} className="py-2.5 flex items-center justify-between gap-3">
+                          <div className="min-w-0">
+                            <div className="font-bold text-slate-900 truncate">
+                              [{rev.reviewType.toUpperCase()}] {rev.target_title || 'Item'} — {rev.rating} ★
+                            </div>
+                            <div className="text-[11px] text-slate-500 truncate">{rev.user_name}: "{rev.comment}"</div>
+                          </div>
+                          <button
+                            onClick={async () => {
+                              await fetch(`/api/admin/reviews/${rev.reviewType}/${rev.id}`, { method: 'DELETE' });
+                              setAdminReviews(prev => ({
+                                noteReviews: rev.reviewType === 'note' ? prev.noteReviews.filter(x => x.id !== rev.id) : prev.noteReviews,
+                                mentorReviews: rev.reviewType === 'mentor' ? prev.mentorReviews.filter(x => x.id !== rev.id) : prev.mentorReviews
+                              }));
+                              showToast('Review deleted & rating updated');
+                            }}
+                            className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg shrink-0"
+                            title="Delete Review"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-4">
+                  <h3 className="text-base font-bold text-slate-900">Mentor Lead Subscriptions ({adminSubscriptions.length})</h3>
+                  {adminSubscriptions.length === 0 ? (
+                    <div className="py-8 text-center text-xs text-slate-400">No paid/upgraded mentor subscriptions yet.</div>
+                  ) : (
+                    <div className="divide-y divide-slate-100 text-xs max-h-72 overflow-y-auto">
+                      {adminSubscriptions.map(sub => (
+                        <div key={sub.id} className="py-2.5 flex items-center justify-between gap-2">
+                          <div>
+                            <div className="font-bold text-slate-900">{sub.mentor_email}</div>
+                            <div className="text-[11px] text-slate-500">{sub.plan_name} • ₹{sub.price} • {sub.status}</div>
+                          </div>
+                          <span className="text-[11px] font-bold text-[#0F766E]">
+                            {sub.leads_limit >= 9999 ? 'Unlimited' : `${sub.leads_limit} Leads`}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
             </div>
           )}
 
@@ -4625,6 +4753,66 @@ export default function AdminDashboardPage({ standalone = false }) {
                         <div key={sub.id} className="py-2.5 flex items-center justify-between">
                           <span className="font-bold text-slate-800">{sub.email}</span>
                           <span className="text-[11px] text-slate-400">{String(sub.created_at || '').split(' ')[0]}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Reviews Moderation & Mentor Subscriptions */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-4">
+                  <h3 className="text-base font-bold text-slate-900">
+                    Reviews Moderation ({(adminReviews.noteReviews?.length || 0) + (adminReviews.mentorReviews?.length || 0)})
+                  </h3>
+                  {[...(adminReviews.mentorReviews || []), ...(adminReviews.noteReviews || [])].length === 0 ? (
+                    <div className="py-8 text-center text-xs text-slate-400">No student reviews submitted yet.</div>
+                  ) : (
+                    <div className="divide-y divide-slate-100 text-xs max-h-72 overflow-y-auto">
+                      {[...(adminReviews.mentorReviews || []), ...(adminReviews.noteReviews || [])].map(rev => (
+                        <div key={rev.id} className="py-2.5 flex items-center justify-between gap-3">
+                          <div className="min-w-0">
+                            <div className="font-bold text-slate-900 truncate">
+                              [{rev.reviewType.toUpperCase()}] {rev.target_title || 'Item'} — {rev.rating} ★
+                            </div>
+                            <div className="text-[11px] text-slate-500 truncate">{rev.user_name}: "{rev.comment}"</div>
+                          </div>
+                          <button
+                            onClick={async () => {
+                              await fetch(`/api/admin/reviews/${rev.reviewType}/${rev.id}`, { method: 'DELETE' });
+                              setAdminReviews(prev => ({
+                                noteReviews: rev.reviewType === 'note' ? prev.noteReviews.filter(x => x.id !== rev.id) : prev.noteReviews,
+                                mentorReviews: rev.reviewType === 'mentor' ? prev.mentorReviews.filter(x => x.id !== rev.id) : prev.mentorReviews
+                              }));
+                              showToast('Review deleted & rating updated');
+                            }}
+                            className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg shrink-0"
+                            title="Delete Review"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-4">
+                  <h3 className="text-base font-bold text-slate-900">Mentor Lead Subscriptions ({adminSubscriptions.length})</h3>
+                  {adminSubscriptions.length === 0 ? (
+                    <div className="py-8 text-center text-xs text-slate-400">No paid/upgraded mentor subscriptions yet.</div>
+                  ) : (
+                    <div className="divide-y divide-slate-100 text-xs max-h-72 overflow-y-auto">
+                      {adminSubscriptions.map(sub => (
+                        <div key={sub.id} className="py-2.5 flex items-center justify-between gap-2">
+                          <div>
+                            <div className="font-bold text-slate-900">{sub.mentor_email}</div>
+                            <div className="text-[11px] text-slate-500">{sub.plan_name} • ₹{sub.price} • {sub.status}</div>
+                          </div>
+                          <span className="text-[11px] font-bold text-[#0F766E]">
+                            {sub.leads_limit >= 9999 ? 'Unlimited' : `${sub.leads_limit} Leads`}
+                          </span>
                         </div>
                       ))}
                     </div>
@@ -5086,6 +5274,66 @@ export default function AdminDashboardPage({ standalone = false }) {
                         <div key={sub.id} className="py-2.5 flex items-center justify-between">
                           <span className="font-bold text-slate-800">{sub.email}</span>
                           <span className="text-[11px] text-slate-400">{String(sub.created_at || '').split(' ')[0]}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Reviews Moderation & Mentor Subscriptions */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-4">
+                  <h3 className="text-base font-bold text-slate-900">
+                    Reviews Moderation ({(adminReviews.noteReviews?.length || 0) + (adminReviews.mentorReviews?.length || 0)})
+                  </h3>
+                  {[...(adminReviews.mentorReviews || []), ...(adminReviews.noteReviews || [])].length === 0 ? (
+                    <div className="py-8 text-center text-xs text-slate-400">No student reviews submitted yet.</div>
+                  ) : (
+                    <div className="divide-y divide-slate-100 text-xs max-h-72 overflow-y-auto">
+                      {[...(adminReviews.mentorReviews || []), ...(adminReviews.noteReviews || [])].map(rev => (
+                        <div key={rev.id} className="py-2.5 flex items-center justify-between gap-3">
+                          <div className="min-w-0">
+                            <div className="font-bold text-slate-900 truncate">
+                              [{rev.reviewType.toUpperCase()}] {rev.target_title || 'Item'} — {rev.rating} ★
+                            </div>
+                            <div className="text-[11px] text-slate-500 truncate">{rev.user_name}: "{rev.comment}"</div>
+                          </div>
+                          <button
+                            onClick={async () => {
+                              await fetch(`/api/admin/reviews/${rev.reviewType}/${rev.id}`, { method: 'DELETE' });
+                              setAdminReviews(prev => ({
+                                noteReviews: rev.reviewType === 'note' ? prev.noteReviews.filter(x => x.id !== rev.id) : prev.noteReviews,
+                                mentorReviews: rev.reviewType === 'mentor' ? prev.mentorReviews.filter(x => x.id !== rev.id) : prev.mentorReviews
+                              }));
+                              showToast('Review deleted & rating updated');
+                            }}
+                            className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg shrink-0"
+                            title="Delete Review"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-4">
+                  <h3 className="text-base font-bold text-slate-900">Mentor Lead Subscriptions ({adminSubscriptions.length})</h3>
+                  {adminSubscriptions.length === 0 ? (
+                    <div className="py-8 text-center text-xs text-slate-400">No paid/upgraded mentor subscriptions yet.</div>
+                  ) : (
+                    <div className="divide-y divide-slate-100 text-xs max-h-72 overflow-y-auto">
+                      {adminSubscriptions.map(sub => (
+                        <div key={sub.id} className="py-2.5 flex items-center justify-between gap-2">
+                          <div>
+                            <div className="font-bold text-slate-900">{sub.mentor_email}</div>
+                            <div className="text-[11px] text-slate-500">{sub.plan_name} • ₹{sub.price} • {sub.status}</div>
+                          </div>
+                          <span className="text-[11px] font-bold text-[#0F766E]">
+                            {sub.leads_limit >= 9999 ? 'Unlimited' : `${sub.leads_limit} Leads`}
+                          </span>
                         </div>
                       ))}
                     </div>
@@ -6195,6 +6443,66 @@ export default function AdminDashboardPage({ standalone = false }) {
                         <div key={sub.id} className="py-2.5 flex items-center justify-between">
                           <span className="font-bold text-slate-800">{sub.email}</span>
                           <span className="text-[11px] text-slate-400">{String(sub.created_at || '').split(' ')[0]}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Reviews Moderation & Mentor Subscriptions */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-4">
+                  <h3 className="text-base font-bold text-slate-900">
+                    Reviews Moderation ({(adminReviews.noteReviews?.length || 0) + (adminReviews.mentorReviews?.length || 0)})
+                  </h3>
+                  {[...(adminReviews.mentorReviews || []), ...(adminReviews.noteReviews || [])].length === 0 ? (
+                    <div className="py-8 text-center text-xs text-slate-400">No student reviews submitted yet.</div>
+                  ) : (
+                    <div className="divide-y divide-slate-100 text-xs max-h-72 overflow-y-auto">
+                      {[...(adminReviews.mentorReviews || []), ...(adminReviews.noteReviews || [])].map(rev => (
+                        <div key={rev.id} className="py-2.5 flex items-center justify-between gap-3">
+                          <div className="min-w-0">
+                            <div className="font-bold text-slate-900 truncate">
+                              [{rev.reviewType.toUpperCase()}] {rev.target_title || 'Item'} — {rev.rating} ★
+                            </div>
+                            <div className="text-[11px] text-slate-500 truncate">{rev.user_name}: "{rev.comment}"</div>
+                          </div>
+                          <button
+                            onClick={async () => {
+                              await fetch(`/api/admin/reviews/${rev.reviewType}/${rev.id}`, { method: 'DELETE' });
+                              setAdminReviews(prev => ({
+                                noteReviews: rev.reviewType === 'note' ? prev.noteReviews.filter(x => x.id !== rev.id) : prev.noteReviews,
+                                mentorReviews: rev.reviewType === 'mentor' ? prev.mentorReviews.filter(x => x.id !== rev.id) : prev.mentorReviews
+                              }));
+                              showToast('Review deleted & rating updated');
+                            }}
+                            className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg shrink-0"
+                            title="Delete Review"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-4">
+                  <h3 className="text-base font-bold text-slate-900">Mentor Lead Subscriptions ({adminSubscriptions.length})</h3>
+                  {adminSubscriptions.length === 0 ? (
+                    <div className="py-8 text-center text-xs text-slate-400">No paid/upgraded mentor subscriptions yet.</div>
+                  ) : (
+                    <div className="divide-y divide-slate-100 text-xs max-h-72 overflow-y-auto">
+                      {adminSubscriptions.map(sub => (
+                        <div key={sub.id} className="py-2.5 flex items-center justify-between gap-2">
+                          <div>
+                            <div className="font-bold text-slate-900">{sub.mentor_email}</div>
+                            <div className="text-[11px] text-slate-500">{sub.plan_name} • ₹{sub.price} • {sub.status}</div>
+                          </div>
+                          <span className="text-[11px] font-bold text-[#0F766E]">
+                            {sub.leads_limit >= 9999 ? 'Unlimited' : `${sub.leads_limit} Leads`}
+                          </span>
                         </div>
                       ))}
                     </div>

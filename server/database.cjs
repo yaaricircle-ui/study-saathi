@@ -441,12 +441,39 @@ function initDatabase() {
       expires_at INTEGER NOT NULL,
       created_at TEXT
     );
+
+    CREATE TABLE IF NOT EXISTS mentor_reviews (
+      id TEXT PRIMARY KEY,
+      mentor_id TEXT NOT NULL,
+      user_id TEXT,
+      user_name TEXT NOT NULL,
+      rating INTEGER NOT NULL,
+      comment TEXT NOT NULL,
+      created_at TEXT
+    );
+
+    CREATE TABLE IF NOT EXISTS mentor_subscriptions (
+      id TEXT PRIMARY KEY,
+      mentor_email TEXT NOT NULL,
+      plan_id TEXT NOT NULL,
+      plan_name TEXT NOT NULL,
+      price INTEGER NOT NULL,
+      leads_limit INTEGER NOT NULL,
+      leads_used INTEGER DEFAULT 0,
+      status TEXT DEFAULT 'active',
+      payment_id TEXT,
+      starts_at TEXT,
+      expires_at TEXT,
+      created_at TEXT
+    );
   `);
 
   // Safe schema migrations for existing SQLite databases
   ensureColumn('users', 'email_verified', 'INTEGER DEFAULT 0');
   ensureColumn('users', 'verification_otp', 'TEXT');
   ensureColumn('users', 'phone', 'TEXT');
+  ensureColumn('mentors', 'subscription_plan', "TEXT DEFAULT 'Free Starter'");
+  ensureColumn('mentors', 'leads_remaining', 'INTEGER DEFAULT 5');
 
   // Safe schema migrations for existing SQLite databases
   ensureColumn('notes', 'file_url', 'TEXT');

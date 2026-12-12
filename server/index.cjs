@@ -3182,6 +3182,135 @@ app.delete('/api/store/items/:id', (req, res) => {
   res.json({ success: true, message: 'Store item removed' });
 });
 
+// ==========================================
+// 12. MENTOR REVIEWS, ADMIN REVIEW MODERATION & MENTOR SUBSCRIPTIONS (URBANPRO-STYLE)
+// ==========================================
+
+app.get('/api/mentors/:id/reviews', (req, res) => {
+  const reviews = db.prepare('SELECT * FROM mentor_reviews WHERE mentor_id = ? ORDER BY rowid DESC').all(req.params.id);
+  res.json({ reviews });
+});
+
+app.post('/api/mentors/:id/reviews', (req, res) => {
+  const { userId, userName, rating, comment } = req.body || {};
+  if (!rating || !comment || !String(comment).trim()) {
+    return res.status(400).json({ error: 'Rating and review comment are required' });
+  }
+  const cleanRating = Math.min(5, Math.max(1, Number(rating) || 5));
+  const reviewId = 'MREV-' + Date.now();
+  const dateStr = new Date().toISOString().split('T')[0];
+
+  db.prepare(`
+    INSERT INTO mentor_reviews (id, mentor_id, user_id, user_name, rating, comment, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
+  `).run(reviewId, req.params.id, userId || '', (userName || 'Student').trim(), cleanRating, String(comment).trim(), dateStr);
+
+  const agg = db.prepare('SELECT COUNT(*) as cnt, AVG(rating) as avgRating FROM mentor_reviews WHERE mentor_id = ?').get(req.params.id);
+  const newAvg = agg.avgRating ? Number(agg.avgRating.toFixed(1)) : cleanRating;
+  db.prepare('UPDATE mentors SET rating = ?, reviews_count = ? WHERE id = ?').run(newAvg, agg.cnt, req.params.id);
+
+  const reviews = db.prepare('SELECT * FROM mentor_reviews WHERE mentor_id = ? ORDER BY rowid DESC').all(req.params.id);
+  res.status(201).json({ success: true, rating: newAvg, reviewsCount: agg.cnt, reviews });
+});
+
+app.get('/api/admin/reviews', (req, res) => {
+  const noteReviews = db.prepare(`
+    SELECT nr.*, n.title as target_title
+    FROM note_reviews nr
+    LEFT JOIN notes n ON nr.note_id = n.id
+    ORDER BY nr.rowid DESC
+  `).all().map(r => ({ ...r, reviewType: 'note' }));
+
+  const mentorReviews = db.prepare(`
+    SELECT mr.*, m.name as target_title
+    FROM mentor_reviews mr
+    LEFT JOIN mentors m ON mr.mentor_id = m.id
+    ORDER BY mr.rowid DESC
+  `).all().map(r => ({ ...r, reviewType: 'mentor' }));
+
+  res.json({ noteReviews, mentorReviews });
+});
+
+app.delete('/api/admin/reviews/:type/:id', (req, res) => {
+  const { type, id } = req.params;
+  if (type === 'note') {
+    const rev = db.prepare('SELECT note_id FROM note_reviews WHERE id = ?').get(id);
+    db.prepare('DELETE FROM note_reviews WHERE id = ?').run(id);
+    if (rev) {
+      const agg = db.prepare('SELECT COUNT(*) as cnt, AVG(rating) as avgRating FROM note_reviews WHERE note_id = ?').get(rev.note_id);
+      db.prepare('UPDATE notes SET rating = ?, reviews_count = ? WHERE id = ?').run(agg.avgRating ? Number(agg.avgRating.toFixed(1)) : 5.0, agg.cnt || 0, rev.note_id);
+    }
+  } else if (type === 'mentor') {
+    const rev = db.prepare('SELECT mentor_id FROM mentor_reviews WHERE id = ?').get(id);
+    db.prepare('DELETE FROM mentor_reviews WHERE id = ?').run(id);
+    if (rev) {
+      const agg = db.prepare('SELECT COUNT(*) as cnt, AVG(rating) as avgRating FROM mentor_reviews WHERE mentor_id = ?').get(rev.mentor_id);
+      db.prepare('UPDATE mentors SET rating = ?, reviews_count = ? WHERE id = ?').run(agg.avgRating ? Number(agg.avgRating.toFixed(1)) : 5.0, agg.cnt || 0, rev.mentor_id);
+    }
+  }
+  res.json({ success: true, message: 'Review deleted & ratings recalculated' });
+});
+
+const MENTOR_SUBSCRIPTION_PLANS = [
+  { id: 'free', name: 'Free Starter', price: 0, leadsLimit: 5, badge: 'Standard Listing', features: ['5 Student Leads / month', 'Standard Search Visibility', '1-on-1 Live Video Classroom'] },
+  { id: 'pro', name: 'Pro Educator', price: 999, leadsLimit: 50, badge: 'Featured Pro', features: ['50 Student Leads / month', 'Priority Search Ranking', 'Featured Pro Badge on Profile', 'Instant Lead Alerts'] },
+  { id: 'elite', name: 'Elite Ranker', price: 2499, leadsLimit: 9999, badge: 'Top Priority', features: ['Unlimited Student Leads', 'Top-3 Homepage & Directory Placement', 'Elite Verified Ranker Badge', 'Dedicated Growth Support'] }
+];
+
+app.get('/api/mentors/subscription', (req, res) => {
+  const email = String(req.query.email || '').trim().toLowerCase();
+  let activeSub = null;
+  if (email) {
+    activeSub = db.prepare("SELECT * FROM mentor_subscriptions WHERE LOWER(mentor_email) = ? AND status = 'active' ORDER BY rowid DESC LIMIT 1").get(email);
+  }
+  const mentorRow = email ? db.prepare('SELECT subscription_plan, leads_remaining FROM mentors WHERE LOWER(email) = ?').get(email) : null;
+  res.json({
+    plans: MENTOR_SUBSCRIPTION_PLANS,
+    activeSubscription: activeSub || {
+      plan_id: 'free',
+      plan_name: mentorRow?.subscription_plan || 'Free Starter',
+      price: 0,
+      leads_limit: 5,
+      leads_used: 0,
+      status: 'active'
+    },
+    leadsRemaining: mentorRow?.leads_remaining ?? 5
+  });
+});
+
+app.post('/api/mentors/subscription/upgrade', (req, res) => {
+  const { email, planId, paymentId } = req.body || {};
+  if (!email) return res.status(400).json({ error: 'Mentor email is required' });
+  const plan = MENTOR_SUBSCRIPTION_PLANS.find(p => p.id === planId);
+  if (!plan) return res.status(400).json({ error: 'Invalid subscription plan' });
+
+  const cleanEmail = String(email).trim().toLowerCase();
+  const id = 'MSUB-' + Date.now();
+  const now = new Date();
+  const expires = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
+
+  db.prepare("UPDATE mentor_subscriptions SET status = 'expired' WHERE LOWER(mentor_email) = ?").run(cleanEmail);
+  db.prepare(`
+    INSERT INTO mentor_subscriptions (id, mentor_email, plan_id, plan_name, price, leads_limit, leads_used, status, payment_id, starts_at, expires_at, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, 0, 'active', ?, ?, ?, datetime('now'))
+  `).run(id, cleanEmail, plan.id, plan.name, plan.price, plan.leadsLimit, paymentId || ('SUB-' + Date.now()), now.toISOString(), expires.toISOString());
+
+  db.prepare('UPDATE mentors SET subscription_plan = ?, leads_remaining = ? WHERE LOWER(email) = ?').run(plan.name, plan.leadsLimit, cleanEmail);
+
+  createNotification({
+    targetEmail: cleanEmail,
+    message: `Your Mentor Subscription is upgraded to "${plan.name}" (${plan.leadsLimit >= 9999 ? 'Unlimited' : plan.leadsLimit} student leads)!`,
+    linkPage: 'mentor-dashboard'
+  });
+
+  res.status(201).json({ success: true, plan, message: `Upgraded to ${plan.name}!` });
+});
+
+app.get('/api/admin/subscriptions', (req, res) => {
+  const subscriptions = db.prepare('SELECT * FROM mentor_subscriptions ORDER BY rowid DESC').all();
+  res.json({ subscriptions });
+});
+
 // Serve static compiled frontends for production hosting (Student at / and Admin at /admin)
 const distAdminPath = path.join(__dirname, '..', 'dist-admin');
 if (fs.existsSync(distAdminPath)) {

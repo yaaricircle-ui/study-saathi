@@ -15,7 +15,7 @@ import {
   Award,
   X
 } from 'lucide-react';
-import { isFirebaseConfigured, firebaseSignInWithGoogle, firebaseSignInWithGitHub, firebaseCheckGoogleRedirect, firebaseSignUp, firebaseSendVerificationEmail } from '../services/firebase';
+import { isFirebaseConfigured, firebaseSignInWithGoogle, firebaseSignInWithFacebook, firebaseCheckGoogleRedirect, firebaseSignUp, firebaseSendVerificationEmail, firebaseCheckEmailVerified } from '../services/firebase';
 
 export default function SignupPage() {
   const { navigate, goBack, setAuthSession, showToast } = useApp();
@@ -171,10 +171,10 @@ export default function SignupPage() {
     setShowGoogleModal(true);
   };
 
-  const handleGitHubSignupClick = async () => {
+  const handleFacebookSignupClick = async () => {
     setErrorMsg('');
     setLoading(true);
-    const fb = await firebaseSignInWithGitHub();
+    const fb = await firebaseSignInWithFacebook();
     if (fb.success && fb.user) {
       try {
         const res = await fetch('/api/auth/firebase-sync', {
@@ -182,8 +182,8 @@ export default function SignupPage() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             uid: fb.user.uid,
-            email: fb.user.email || `${fb.user.uid}@github.studysaathi.in`,
-            displayName: fb.user.displayName || 'GitHub Learner',
+            email: fb.user.email || `${fb.user.uid}@facebook.studysaathi.in`,
+            displayName: fb.user.displayName || 'Facebook Learner',
             photoURL: fb.user.photoURL
           })
         });
@@ -197,8 +197,26 @@ export default function SignupPage() {
     }
     setLoading(false);
     if (!fb.success && !fb.redirecting) {
-      setErrorMsg(fb.message || 'GitHub sign-up requires GitHub provider enabled in Firebase Console.');
+      setErrorMsg(fb.message || 'Facebook sign-up requires Facebook provider enabled in Firebase Console.');
     }
+  };
+
+  const handleCheckFirebaseLinkVerified = async () => {
+    if (!pendingVerification) return;
+    setVerifyingEmail(true);
+    const isVerified = await firebaseCheckEmailVerified();
+    if (isVerified) {
+      await fetch('/api/auth/verify-email-otp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: pendingVerification.email, firebaseVerified: true })
+      });
+      showToast('Google / Firebase email link verified!');
+      handleRouteRole({ ...pendingVerification.user, emailVerified: true }, pendingVerification.token);
+    } else {
+      showToast('Email link not clicked yet — click the link in your inbox or enter the 6-digit code below.', 'info');
+    }
+    setVerifyingEmail(false);
   };
 
   const handleVerifySignupOtp = async (e) => {
@@ -317,46 +335,45 @@ export default function SignupPage() {
             </div>
 
             <div className="space-y-4">
-              <span className="inline-block px-2.5 py-0.5 rounded bg-zinc-900 border border-zinc-700 text-zinc-200 text-[10px] font-black uppercase tracking-wider">
-                Aspirant Registration
+              <span className="inline-block px-2.5 py-0.5 rounded bg-[#5A4BDA]/20 border border-indigo-400/30 text-indigo-300 text-[10px] font-black uppercase tracking-wider">
+                StudySaathi Advantage
               </span>
 
               <h2 className="text-2xl sm:text-3xl font-black text-white leading-tight">
-                Join India's Top <br />
-                <span className="text-transparent bg-clip-text bg-gradient-to-r from-white via-zinc-200 to-zinc-500">Aspirant Network</span>
+                Start Learning Smarter with <span className="text-indigo-400">StudySaathi</span>
               </h2>
 
-              <p className="text-xs text-zinc-400 leading-relaxed">
-                Create your student account to access handwritten topper notes, NCERT digital books, solved PYQ banks, and book 1-on-1 sessions with verified mentors.
+              <p className="text-xs text-zinc-300 leading-relaxed">
+                Everything you need for UPSC, JEE, NEET, SSC, Banking &amp; Board Exams in one verified ecosystem.
               </p>
 
-              {/* Feature Pills */}
-              <div className="space-y-3 pt-4">
-                <div className="flex items-center gap-3 text-xs text-zinc-300">
-                  <div className="w-7 h-7 rounded-lg bg-zinc-900 border border-zinc-800 text-white flex items-center justify-center shrink-0">
-                    <Award className="w-4 h-4" />
-                  </div>
-                  <span>Verified Handwritten Notes & PYQs</span>
+              {/* Self-Branding Ad Showcase */}
+              <div className="space-y-2.5 pt-2">
+                <div className="p-3 rounded-xl bg-zinc-900/90 border border-zinc-800 space-y-1">
+                  <div className="text-xs font-extrabold text-amber-300">1-on-1 Live Mentorship (Starts at ₹0)</div>
+                  <p className="text-[11px] text-zinc-400">Connect with rankers via live video, audio &amp; interactive whiteboard.</p>
                 </div>
-                <div className="flex items-center gap-3 text-xs text-zinc-300">
-                  <div className="w-7 h-7 rounded-lg bg-zinc-900 border border-zinc-800 text-white flex items-center justify-center shrink-0">
-                    <ShieldCheck className="w-4 h-4" />
-                  </div>
-                  <span>Instant Access & Secure Library</span>
+                <div className="p-3 rounded-xl bg-zinc-900/90 border border-zinc-800 space-y-1">
+                  <div className="text-xs font-extrabold text-teal-300">Saathi Store • New &amp; Used Stationery</div>
+                  <p className="text-[11px] text-zinc-400">Exclusive student marketplace for stationery, books &amp; study gear.</p>
                 </div>
-                <div className="flex items-center gap-3 text-xs text-zinc-300">
-                  <div className="w-7 h-7 rounded-lg bg-zinc-900 border border-zinc-800 text-white flex items-center justify-center shrink-0">
-                    <Users className="w-4 h-4" />
-                  </div>
-                  <span>1-on-1 Faculty Mentorship</span>
+                <div className="p-3 rounded-xl bg-zinc-900/90 border border-zinc-800 space-y-1">
+                  <div className="text-xs font-extrabold text-indigo-300">Free Chapter Tests &amp; Progress Reports</div>
+                  <p className="text-[11px] text-zinc-400">Practice Easy, Medium &amp; Hard NCERT tests with instant analytics.</p>
                 </div>
               </div>
             </div>
           </div>
 
-          <div className="text-[11px] text-zinc-500 pt-6 border-t border-zinc-800 flex items-center justify-between">
-            <span>StudySaathi Core</span>
-            <span className="text-zinc-200 font-bold">Secure Verification</span>
+          <div className="pt-6 border-t border-zinc-800">
+            <button
+              type="button"
+              onClick={() => navigate('mentors')}
+              className="w-full py-2.5 px-4 bg-[#5A4BDA] hover:bg-[#4938C7] text-white rounded-xl text-xs font-extrabold transition flex items-center justify-center gap-2"
+            >
+              <span>Browse Free &amp; Verified Mentors</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
           </div>
         </div>
 
@@ -379,7 +396,7 @@ export default function SignupPage() {
               </button>
             </div>
 
-            {/* Social OAuth Buttons (Google + GitHub) */}
+            {/* Social OAuth Buttons (Google + Facebook) */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-5">
               <button
                 type="button"
@@ -397,12 +414,12 @@ export default function SignupPage() {
               </button>
               <button
                 type="button"
-                onClick={handleGitHubSignupClick}
+                onClick={handleFacebookSignupClick}
                 disabled={loading}
-                className="w-full py-2.5 px-4 bg-zinc-950 hover:bg-black border-2 border-zinc-950 rounded-xl font-bold text-xs text-white shadow-xs transition flex items-center justify-center gap-2.5 disabled:opacity-50"
+                className="w-full py-2.5 px-4 bg-[#1877F2] hover:bg-[#166FE5] border-2 border-[#1877F2] rounded-xl font-bold text-xs text-white shadow-xs transition flex items-center justify-center gap-2.5 disabled:opacity-50"
               >
-                <svg className="w-4 h-4 shrink-0 fill-current" viewBox="0 0 24 24"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/></svg>
-                <span>GitHub</span>
+                <svg className="w-4 h-4 shrink-0 fill-current" viewBox="0 0 24 24"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg>
+                <span>Facebook</span>
               </button>
             </div>
 
@@ -432,13 +449,22 @@ export default function SignupPage() {
                   className="w-full px-4 py-3 bg-white border border-indigo-200 rounded-xl text-sm font-mono tracking-widest focus:outline-none focus:border-[#5A4BDA]"
                 />
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <button
-                    type="button"
-                    onClick={handleResendSignupOtp}
-                    className="text-xs font-bold text-[#5A4BDA] hover:underline"
-                  >
-                    Resend Code
-                  </button>
+                  <div className="flex items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={handleResendSignupOtp}
+                      className="text-xs font-bold text-[#5A4BDA] hover:underline"
+                    >
+                      Resend Code
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleCheckFirebaseLinkVerified}
+                      className="text-xs font-bold text-[#0F766E] hover:underline"
+                    >
+                      I Clicked Verification Link ✓
+                    </button>
+                  </div>
                   <button
                     type="submit"
                     disabled={verifyingEmail}

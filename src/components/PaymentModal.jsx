@@ -158,6 +158,40 @@ export default function PaymentModal() {
 
     const completeBackendPurchase = async (methodLabel, gatewayTxId = '') => {
       try {
+        // 0. Mentor Subscription Upgrade Payment
+        if (paymentItem.type === 'mentor_subscription') {
+          const res = await fetch('/api/mentors/subscription/upgrade', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              email: effectiveEmail,
+              planId: paymentItem.planId,
+              paymentId: gatewayTxId || ('SUB-' + Date.now())
+            })
+          });
+          const data = await res.json();
+          if (!res.ok || !data.success) {
+            setIsProcessing(false);
+            showToast(data.error || 'Subscription upgrade failed', 'error');
+            return;
+          }
+          setIsProcessing(false);
+          setIsSuccess(true);
+          setCompletedOrder({
+            id: gatewayTxId || ('SUB-' + Date.now().toString().slice(-6)),
+            userName: effectiveName || effectiveEmail.split('@')[0],
+            userEmail: effectiveEmail,
+            resourceTitle: paymentItem.title,
+            amount: paymentItem.amount,
+            status: 'Active (30 Days)',
+            date: new Date().toISOString().split('T')[0],
+            type: 'mentor_subscription'
+          });
+          triggerConfetti();
+          if (refreshNotifications) refreshNotifications();
+          return;
+        }
+
         // 1. Mentor Class Booking Payment
         if (paymentItem.type === 'mentor_booking' && paymentItem.bookingData) {
           const res = await fetch('/api/mentors/book', {

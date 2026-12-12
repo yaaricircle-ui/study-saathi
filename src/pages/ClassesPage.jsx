@@ -48,7 +48,46 @@ export default function ClassesPage() {
   const [micOn, setMicOn] = useState(false);
   const [rtcState, setRtcState] = useState('connecting');
   const [boardSnapshot, setBoardSnapshot] = useState(null);
-  const [stageMode, setStageMode] = useState('video'); // 'video' | 'board'
+  const [stageMode, setStageMode] = useState('video'); // 'video' | 'board' | 'notes'
+  const [classNotes, setClassNotes] = useState('');
+  const [classSeconds, setClassSeconds] = useState(0);
+
+  useEffect(() => {
+    if (!activeRoom) {
+      setClassSeconds(0);
+      return;
+    }
+    const timer = setInterval(() => setClassSeconds(s => s + 1), 1000);
+    return () => clearInterval(timer);
+  }, [activeRoom?.id]);
+
+  const handleRaiseHand = async () => {
+    if (!activeRoom) return;
+    try {
+      await fetch(`/api/mentors/bookings/${activeRoom.id}/messages`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          senderName: user?.name || 'Student',
+          senderRole: 'student',
+          message: '✋ Raised Hand — I have a question on this topic!'
+        })
+      });
+      showToast('Raised hand sent to Mentor!');
+    } catch {}
+  };
+
+  const handleDownloadClassNotes = () => {
+    const content = `StudySaathi Live Class Notes\nMentor: ${activeRoom?.mentor_name || ''}\nSubject: ${activeRoom?.subject || ''}\nDate: ${activeRoom?.date || ''}\n\n${classNotes || 'No notes recorded yet.'}`;
+    const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `Class_Notes_${(activeRoom?.subject || 'Session').replace(/\s+/g, '_')}.txt`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast('Downloaded Class Notes!');
+  };
 
   const fetchClasses = async () => {
     if (!user) {
@@ -549,6 +588,9 @@ export default function ClassesPage() {
                 </div>
               </div>
               <div className="flex items-center gap-2">
+                <span className="px-2.5 py-1 rounded-lg bg-zinc-900 border border-zinc-700 text-amber-300 font-mono text-xs font-bold">
+                  {String(Math.floor(classSeconds / 60)).padStart(2, '0')}:{String(classSeconds % 60).padStart(2, '0')}
+                </span>
                 <a
                   href={activeRoom.meeting_link || 'https://meet.google.com/new'}
                   target="_blank"
@@ -586,11 +628,41 @@ export default function ClassesPage() {
                     >
                       Mentor Whiteboard {boardSnapshot ? '• Live' : ''}
                     </button>
+                    <button
+                      onClick={() => setStageMode('notes')}
+                      className={`px-3 py-1 rounded-lg font-bold transition ${stageMode === 'notes' ? 'bg-[#5A4BDA] text-white' : 'bg-zinc-800 text-zinc-300'}`}
+                    >
+                      Class Notes Pad
+                    </button>
                   </div>
+                  <button
+                    onClick={handleRaiseHand}
+                    className="px-3 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-300 text-[11px] font-bold transition"
+                  >
+                    ✋ Raise Hand
+                  </button>
                 </div>
 
                 <div className="flex-1 bg-black rounded-2xl border border-zinc-800 overflow-hidden relative flex items-center justify-center">
-                  {stageMode === 'board' && boardSnapshot ? (
+                  {stageMode === 'notes' ? (
+                    <div className="w-full h-full p-4 flex flex-col gap-3 bg-zinc-950">
+                      <div className="flex items-center justify-between text-xs text-zinc-300">
+                        <span className="font-bold">Live Class Study Notes ({activeRoom.subject})</span>
+                        <button
+                          onClick={handleDownloadClassNotes}
+                          className="px-3 py-1.5 rounded-lg bg-[#0F766E] hover:bg-teal-700 text-white font-bold text-[11px]"
+                        >
+                          Download Notes (.txt)
+                        </button>
+                      </div>
+                      <textarea
+                        value={classNotes}
+                        onChange={(e) => setClassNotes(e.target.value)}
+                        placeholder="Take notes while your mentor teaches..."
+                        className="flex-1 w-full p-3.5 rounded-xl bg-zinc-900 border border-zinc-800 text-xs text-zinc-100 focus:outline-none focus:border-[#5A4BDA] resize-none"
+                      />
+                    </div>
+                  ) : stageMode === 'board' && boardSnapshot ? (
                     <img src={boardSnapshot} alt="Mentor Whiteboard" className="w-full h-full object-contain bg-zinc-950" />
                   ) : screenStream ? (
                     <video ref={screenVideoRef} autoPlay playsInline className="w-full h-full object-contain" />

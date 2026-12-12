@@ -58,6 +58,51 @@ export default function MentorsPage() {
   // Booking Modal State
   const [bookingModalOpen, setBookingModalOpen] = useState(false);
   const [selectedMentor, setSelectedMentor] = useState(null);
+  const [reviewMentor, setReviewMentor] = useState(null);
+  const [mentorReviews, setMentorReviews] = useState([]);
+  const [newRating, setNewRating] = useState(5);
+  const [newReviewText, setNewReviewText] = useState('');
+
+  const handleOpenReviews = async (mentor) => {
+    setReviewMentor(mentor);
+    setMentorReviews([]);
+    try {
+      const res = await fetch(`/api/mentors/${mentor.id}/reviews`);
+      const data = await res.json();
+      setMentorReviews(data.reviews || []);
+    } catch {}
+  };
+
+  const handleSubmitMentorReview = async (e) => {
+    e.preventDefault();
+    if (!user) {
+      showToast('Please sign in to submit a mentor review', 'error');
+      navigate('login');
+      return;
+    }
+    if (!newReviewText.trim() || !reviewMentor) return;
+    try {
+      const res = await fetch(`/api/mentors/${reviewMentor.id}/reviews`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          userId: user.id,
+          userName: user.name,
+          rating: newRating,
+          comment: newReviewText
+        })
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setMentorReviews(data.reviews || []);
+        setMentors(prev => prev.map(m => m.id === reviewMentor.id ? { ...m, rating: data.rating, reviews_count: data.reviewsCount } : m));
+        setNewReviewText('');
+        showToast('Thank you! Your review has been published.');
+      }
+    } catch {
+      showToast('Could not submit review', 'error');
+    }
+  };
   const [bookingDate, setBookingDate] = useState(() => {
     const d = new Date();
     d.setDate(d.getDate() + 1);
@@ -420,13 +465,22 @@ export default function MentorsPage() {
                       )}
                     </div>
 
-                    <button
-                      onClick={() => handleOpenBooking(mentor)}
-                      className="px-4 py-2 rounded-xl bg-[#5A4BDA] hover:bg-[#4938C7] text-white text-xs font-bold shadow-xs hover:shadow transition flex items-center gap-1.5"
-                    >
-                      <Video className="w-3.5 h-3.5" />
-                      <span>Book Class</span>
-                    </button>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => handleOpenReviews(mentor)}
+                        className="px-3 py-2 rounded-xl border border-zinc-200 hover:border-zinc-900 text-zinc-700 text-xs font-bold transition"
+                      >
+                        Reviews ({mentor.reviews_count || 0})
+                      </button>
+                      <button
+                        onClick={() => handleOpenBooking(mentor)}
+                        className="px-4 py-2 rounded-xl bg-[#5A4BDA] hover:bg-[#4938C7] text-white text-xs font-bold shadow-xs hover:shadow transition flex items-center gap-1.5"
+                      >
+                        <Video className="w-3.5 h-3.5" />
+                        <span>Book Class</span>
+                      </button>
+                    </div>
                   </div>
                 </div>
               ))}
@@ -633,6 +687,69 @@ export default function MentorsPage() {
               )}
             </div>
 
+          </div>
+        </div>
+      )}
+
+      {/* Mentor Reviews Modal */}
+      {reviewMentor && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-lg w-full max-h-[85vh] overflow-y-auto p-6 shadow-2xl border border-zinc-200 space-y-5">
+            <div className="flex items-center justify-between pb-3 border-b border-zinc-100">
+              <div>
+                <h3 className="text-base font-black text-zinc-950">Student Reviews — {reviewMentor.name}</h3>
+                <p className="text-xs text-zinc-500">Average Rating: {Number(reviewMentor.rating || 5).toFixed(1)} ★</p>
+              </div>
+              <button onClick={() => setReviewMentor(null)} className="p-1.5 rounded-full hover:bg-zinc-100 text-zinc-400">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmitMentorReview} className="p-4 rounded-2xl bg-zinc-50 border border-zinc-200 space-y-3 text-xs">
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-zinc-800">Rate this Mentor</span>
+                <div className="flex items-center gap-1">
+                  {[1, 2, 3, 4, 5].map(star => (
+                    <button
+                      type="button"
+                      key={star}
+                      onClick={() => setNewRating(star)}
+                      className={`p-1 ${star <= newRating ? 'text-amber-500' : 'text-zinc-300'}`}
+                    >
+                      <Star className={`w-4 h-4 ${star <= newRating ? 'fill-amber-500' : ''}`} />
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <textarea
+                rows="2"
+                required
+                placeholder="Share your 1-on-1 class experience..."
+                value={newReviewText}
+                onChange={(e) => setNewReviewText(e.target.value)}
+                className="w-full px-3 py-2 bg-white border border-zinc-200 rounded-xl focus:outline-none focus:border-[#5A4BDA]"
+              />
+              <button type="submit" className="w-full py-2.5 bg-[#5A4BDA] hover:bg-[#4938C7] text-white font-bold rounded-xl">
+                Submit Review
+              </button>
+            </form>
+
+            <div className="space-y-3">
+              {mentorReviews.length === 0 ? (
+                <p className="text-xs text-center text-zinc-400 py-4">No reviews yet. Be the first student to review!</p>
+              ) : (
+                mentorReviews.map(r => (
+                  <div key={r.id} className="p-3.5 rounded-2xl border border-zinc-200 space-y-1 text-xs">
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold text-zinc-900">{r.user_name}</span>
+                      <span className="text-amber-600 font-bold">{r.rating} ★</span>
+                    </div>
+                    <p className="text-zinc-600">{r.comment}</p>
+                    <div className="text-[10px] text-zinc-400">{r.created_at}</div>
+                  </div>
+                ))
+              )}
+            </div>
           </div>
         </div>
       )}

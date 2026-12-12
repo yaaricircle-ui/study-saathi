@@ -26,9 +26,10 @@ import SupportPage from './pages/SupportPage';
 import ClassesPage from './pages/ClassesPage';
 import SaathiStorePage from './pages/SaathiStorePage';
 import { getAdminPortalUrl } from './config/portals';
+import { ArrowLeft } from 'lucide-react';
 
 export default function App() {
-  const { currentPage, toast, navigate } = useApp();
+  const { currentPage, toast, navigate, goBack } = useApp();
   const adminUrl = getAdminPortalUrl();
 
   const renderCurrentPage = () => {
@@ -136,6 +137,17 @@ export default function App() {
       {!isAdmin && <Navbar />}
 
       <div className="flex-1">
+        {['notes', 'note-detail', 'ncert', 'current-affairs', 'pyqs', 'store', 'community', 'study-materials', 'sell-notes', 'profile', 'ai-tools'].includes(currentPage) && (
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4">
+            <button
+              onClick={() => goBack()}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-xs font-bold shadow-2xs transition"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>Back</span>
+            </button>
+          </div>
+        )}
         {renderCurrentPage()}
       </div>
 

@@ -8,7 +8,7 @@ import {
   signInWithRedirect,
   getRedirectResult,
   GoogleAuthProvider, 
-  GithubAuthProvider,
+  FacebookAuthProvider,
   sendPasswordResetEmail, 
   sendEmailVerification,
   signOut,
@@ -176,18 +176,18 @@ export const firebaseSignInWithGoogle = async () => {
   }
 };
 
-export const firebaseSignInWithGitHub = async () => {
+export const firebaseSignInWithFacebook = async () => {
   try {
     if (!auth) initFirebase();
-    const provider = new GithubAuthProvider();
+    const provider = new FacebookAuthProvider();
     const result = await signInWithPopup(auth, provider);
     return { success: true, user: result.user };
   } catch (error) {
     if (error.code === 'auth/popup-blocked') {
       try {
-        const provider = new GithubAuthProvider();
+        const provider = new FacebookAuthProvider();
         await signInWithRedirect(auth, provider);
-        return { success: false, redirecting: true, code: error.code, message: 'Redirecting to GitHub Sign-In...' };
+        return { success: false, redirecting: true, code: error.code, message: 'Redirecting to Facebook Sign-In...' };
       } catch (redirErr) {
         return { success: false, code: redirErr.code, message: mapFirebaseAuthError(redirErr) };
       }
@@ -198,6 +198,17 @@ export const firebaseSignInWithGitHub = async () => {
       message: mapFirebaseAuthError(error)
     };
   }
+};
+
+export const firebaseCheckEmailVerified = async () => {
+  try {
+    if (!auth) initFirebase();
+    if (auth && auth.currentUser) {
+      await auth.currentUser.reload();
+      return Boolean(auth.currentUser.emailVerified);
+    }
+  } catch {}
+  return false;
 };
 
 export const firebaseSendVerificationEmail = async () => {

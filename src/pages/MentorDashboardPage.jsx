@@ -226,7 +226,16 @@ function InteractiveWhiteboard({ topic, roomId }) {
 }
 
 export default function MentorDashboardPage() {
-  const { navigate, goBack, user, setUser, showToast, triggerConfetti } = useApp();
+  const { navigate, goBack, user, setUser, showToast, triggerConfetti, openCheckout } = useApp();
+  const [subInfo, setSubInfo] = useState({ plans: [], activeSubscription: null, leadsRemaining: 5 });
+
+  useEffect(() => {
+    if (!user?.email) return;
+    fetch(`/api/mentors/subscription?email=${encodeURIComponent(user.email)}`)
+      .then(r => r.json())
+      .then(d => setSubInfo(d))
+      .catch(() => {});
+  }, [user?.email]);
   const [bookings, setBookings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('upcoming'); // 'upcoming' | 'completed'
@@ -608,6 +617,90 @@ export default function MentorDashboardPage() {
             <span className="bg-zinc-900 text-zinc-200 px-3 py-1 rounded-full text-[10px] font-bold border border-zinc-700">
               Offline Faculty Enrolled
             </span>
+          </div>
+        </div>
+
+        {/* UrbanPro-Style Mentor Subscription & Student Leads */}
+        <div className="bg-white rounded-3xl p-6 sm:p-8 shadow-sm border border-zinc-200 space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-zinc-100">
+            <div>
+              <span className="text-[10px] font-black uppercase tracking-wider text-[#5A4BDA]">
+                Mentor Growth &amp; Student Lead Plans
+              </span>
+              <h2 className="text-lg font-black text-zinc-900">
+                Active Plan: {subInfo.activeSubscription?.plan_name || 'Free Starter'} •{' '}
+                <span className="text-[#0F766E]">
+                  {subInfo.leadsRemaining >= 9999 ? 'Unlimited' : subInfo.leadsRemaining} Student Leads Remaining
+                </span>
+              </h2>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {(subInfo.plans || []).map((plan) => {
+              const isCurrent = (subInfo.activeSubscription?.plan_id || 'free') === plan.id;
+              return (
+                <div
+                  key={plan.id}
+                  className={`p-5 rounded-2xl border flex flex-col justify-between gap-4 ${
+                    isCurrent ? 'border-[#5A4BDA] bg-indigo-50/60 ring-1 ring-[#5A4BDA]' : 'border-zinc-200 bg-zinc-50/40'
+                  }`}
+                >
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded bg-zinc-900 text-white">
+                        {plan.badge}
+                      </span>
+                      {isCurrent && <span className="text-[10px] font-black text-[#0F766E]">ACTIVE</span>}
+                    </div>
+                    <div className="text-base font-black text-zinc-950">{plan.name}</div>
+                    <div className="text-2xl font-black text-zinc-950">
+                      {plan.price === 0 ? 'FREE' : `₹${plan.price}`}
+                      {plan.price > 0 && <span className="text-xs font-normal text-zinc-500"> / month</span>}
+                    </div>
+                    <ul className="space-y-1.5 text-xs text-zinc-600 pt-1">
+                      {(plan.features || []).map((f, idx) => (
+                        <li key={idx} className="flex items-center gap-1.5">
+                          <CheckCircle className="w-3.5 h-3.5 text-[#0F766E] shrink-0" />
+                          <span>{f}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  <button
+                    disabled={isCurrent}
+                    onClick={() => {
+                      if (plan.price === 0) {
+                        fetch('/api/mentors/subscription/upgrade', {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({ email: user?.email, planId: plan.id })
+                        }).then(() => {
+                          showToast('Switched to Free Starter plan');
+                          setSubInfo(prev => ({ ...prev, activeSubscription: { ...prev.activeSubscription, plan_id: 'free', plan_name: 'Free Starter' }, leadsRemaining: 5 }));
+                        });
+                      } else {
+                        openCheckout({
+                          id: plan.id,
+                          planId: plan.id,
+                          title: `Mentor Subscription: ${plan.name} (30 Days)`,
+                          amount: plan.price,
+                          type: 'mentor_subscription'
+                        });
+                      }
+                    }}
+                    className={`w-full py-2.5 rounded-xl text-xs font-bold transition ${
+                      isCurrent
+                        ? 'bg-zinc-200 text-zinc-500 cursor-default'
+                        : 'bg-[#5A4BDA] hover:bg-[#4938C7] text-white'
+                    }`}
+                  >
+                    {isCurrent ? 'Current Plan' : plan.price === 0 ? 'Activate Free Plan' : `Upgrade • ₹${plan.price}/mo`}
+                  </button>
+                </div>
+              );
+            })}
           </div>
         </div>
 
