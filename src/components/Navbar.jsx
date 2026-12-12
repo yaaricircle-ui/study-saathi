@@ -543,10 +543,10 @@ export default function Navbar() {
               </div>
             )}
 
-            {/* Mobile Hamburger Button */}
+            {/* Mobile & Tablet Hamburger Button */}
             <button
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="md:hidden p-2 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-100 transition"
+              className="lg:hidden p-2 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-100 transition"
               aria-label="Toggle Menu"
             >
               {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
@@ -555,9 +555,19 @@ export default function Navbar() {
         </div>
       </div>
 
-      {/* Responsive Mobile Navigation Drawer */}
+      {/* Responsive Mobile & Tablet Navigation Drawer */}
       {mobileMenuOpen && (
-        <div className="md:hidden bg-white border-t border-slate-200 px-4 py-3 space-y-1.5 shadow-lg">
+        <div className="lg:hidden bg-white border-t border-slate-200 px-4 py-3 space-y-1.5 shadow-lg max-h-[80vh] overflow-y-auto">
+          <button
+            onClick={() => { setTrackModalOpen(true); setMobileMenuOpen(false); }}
+            className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-indigo-50 border border-indigo-200 text-[#5A4BDA] text-xs font-extrabold mb-2"
+          >
+            <span className="flex items-center gap-2">
+              <GraduationCap className="w-4 h-4" />
+              <span>Active Track: {TARGET_TRACKS.find(t => t.id === targetTrack)?.shortLabel || 'All Exams'}</span>
+            </span>
+            <span className="underline">Switch</span>
+          </button>
           {[
             { id: 'notes', label: 'Notes Marketplace' },
             { id: 'mentors', label: '1-on-1 Mentors' },

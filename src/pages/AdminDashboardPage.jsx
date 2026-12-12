@@ -27,6 +27,7 @@ import {
   Sparkles,
   ArrowRight,
   X,
+  Menu,
   Lock,
   Trash2,
   Check,
@@ -61,6 +62,7 @@ export default function AdminDashboardPage({ standalone = false }) {
   const studentPortalUrl = getStudentPortalUrl();
 
   const [activeMenu, setActiveMenu] = useState('Dashboard');
+  const [adminSidebarOpen, setAdminSidebarOpen] = useState(false);
   const [adminData, setAdminData] = useState(null);
   const [loading, setLoading] = useState(true);
 
@@ -1213,8 +1215,16 @@ export default function AdminDashboardPage({ standalone = false }) {
     <div className="min-h-screen bg-slate-50 flex flex-col font-sans text-slate-800">
       
       {/* Top Header matching Screenshot 3 */}
-      <header className="bg-white border-b border-slate-200 sticky top-0 z-30 px-4 sm:px-6 py-2.5 flex items-center justify-between gap-4">
-        
+      <header className="bg-white border-b border-slate-200 sticky top-0 z-30 px-4 sm:px-6 py-2.5 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => setAdminSidebarOpen(!adminSidebarOpen)}
+            className="lg:hidden p-2 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-100 transition"
+            aria-label="Toggle Admin Menu"
+          >
+            {adminSidebarOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+          </button>
         {/* Brand */}
         <a 
           href={studentPortalUrl}
@@ -1228,10 +1238,11 @@ export default function AdminDashboardPage({ standalone = false }) {
             alt="StudySaathi"
             className="h-9 w-auto object-contain"
           />
-          <span className="text-[10px] font-bold text-slate-500 tracking-wider uppercase border-l border-slate-200 pl-2.5">
+          <span className="hidden sm:inline text-[10px] font-bold text-slate-500 tracking-wider uppercase border-l border-slate-200 pl-2.5">
             Admin Portal
           </span>
         </a>
+        </div>
 
         {/* Global Multi-Table Search Bar with Live Results Dropdown */}
         <div className="flex-1 max-w-xl mx-4 hidden md:block relative">
@@ -1422,14 +1433,31 @@ export default function AdminDashboardPage({ standalone = false }) {
       </header>
 
       {/* Main Admin Body: Sidebar + Dynamic Section Content */}
-      <div className="flex-1 flex overflow-hidden">
+      <div className="flex-1 flex overflow-hidden relative">
+        {adminSidebarOpen && (
+          <div
+            onClick={() => setAdminSidebarOpen(false)}
+            className="fixed inset-0 bg-black/50 z-40 lg:hidden"
+          />
+        )}
         
-        {/* Left Dark Navigation Sidebar */}
-        <aside className="w-64 bg-black border-r border-zinc-800 text-slate-300 hidden md:flex flex-col justify-between shrink-0 p-4 select-none overflow-y-auto">
+        {/* Left Dark Navigation Sidebar (Responsive Drawer on Mobile/Tablet) */}
+        <aside className={`w-64 bg-black border-r border-zinc-800 text-slate-300 flex-col justify-between shrink-0 p-4 select-none overflow-y-auto ${
+          adminSidebarOpen ? 'fixed inset-y-0 left-0 z-50 flex shadow-2xl' : 'hidden'
+        } lg:static lg:flex`}>
           
           <div className="space-y-1">
-            <div className="text-[10px] uppercase tracking-wider text-slate-500 font-bold px-3 py-2">
-              Platform Controls
+            <div className="flex items-center justify-between px-3 py-2">
+              <div className="text-[10px] uppercase tracking-wider text-slate-500 font-bold">
+                Platform Controls
+              </div>
+              <button
+                type="button"
+                onClick={() => setAdminSidebarOpen(false)}
+                className="lg:hidden text-slate-400 hover:text-white"
+              >
+                <X className="w-4 h-4" />
+              </button>
             </div>
 
             {sidebarLinks.map(link => {
@@ -1438,7 +1466,7 @@ export default function AdminDashboardPage({ standalone = false }) {
               return (
                 <button
                   key={link.title}
-                  onClick={() => setActiveMenu(link.title)}
+                  onClick={() => { setActiveMenu(link.title); setAdminSidebarOpen(false); }}
                   className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition ${
                     isActive
                       ? 'bg-[#5A4BDA] text-white font-bold shadow-sm'

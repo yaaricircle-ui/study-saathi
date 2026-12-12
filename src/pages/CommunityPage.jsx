@@ -292,7 +292,7 @@ export default function CommunityPage() {
       {communityTab === 'groups' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Groups Directory */}
-          <div className="lg:col-span-5 space-y-3">
+          <div className={`lg:col-span-5 space-y-3 ${activeGroup ? 'hidden lg:block' : 'block'}`}>
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-extrabold text-slate-900">Student Study Groups</h2>
               <button
@@ -357,7 +357,7 @@ export default function CommunityPage() {
           </div>
 
           {/* WhatsApp-Style Live Group Chat Panel */}
-          <div className="lg:col-span-7 bg-white rounded-3xl border border-slate-200 shadow-xs overflow-hidden flex flex-col min-h-[480px] max-h-[580px]">
+          <div className={`lg:col-span-7 bg-white rounded-3xl border border-slate-200 shadow-xs overflow-hidden flex flex-col min-h-[480px] max-h-[580px] ${activeGroup ? 'flex' : 'hidden lg:flex'}`}>
             {!activeGroup ? (
               <div className="flex-1 flex flex-col items-center justify-center p-10 text-center space-y-2 text-slate-400 bg-[#EFEAE2]/50">
                 <MessageSquare className="w-10 h-10 text-[#075E54]" />
@@ -366,8 +366,15 @@ export default function CommunityPage() {
               </div>
             ) : (
               <>
-                <div className="bg-[#075E54] text-white px-5 py-3 flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-3 min-w-0">
+                <div className="bg-[#075E54] text-white px-4 sm:px-5 py-3 flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <button
+                      type="button"
+                      onClick={() => setActiveGroup(null)}
+                      className="lg:hidden px-2 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-bold shrink-0"
+                    >
+                      ← Groups
+                    </button>
                     <div className="w-9 h-9 rounded-full bg-white/20 text-white font-black text-sm flex items-center justify-center shrink-0">
                       {String(activeGroup.name || 'G').charAt(0).toUpperCase()}
                     </div>

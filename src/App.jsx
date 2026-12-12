@@ -142,7 +142,7 @@ export default function App() {
       {!isAdmin && <Navbar />}
 
       <div className="flex-1">
-        {['notes', 'note-detail', 'ncert', 'current-affairs', 'pyqs', 'store', 'test-series', 'community', 'study-materials', 'sell-notes', 'profile', 'ai-tools'].includes(currentPage) && (
+        {['notes', 'note-detail', 'ncert', 'current-affairs', 'pyqs', 'store', 'test-series', 'community', 'study-materials', 'sell-notes', 'profile', 'ai-tools', 'classes', 'become-mentor', 'careers', 'mentor-dashboard', 'support', 'login', 'signup'].includes(currentPage) && (
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4">
             <button
               onClick={() => goBack()}
