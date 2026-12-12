@@ -555,12 +555,21 @@ function initDatabase() {
       payment_id TEXT,
       created_at TEXT
     );
+
+    CREATE TABLE IF NOT EXISTS pyq_categories (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL UNIQUE,
+      track_group TEXT NOT NULL DEFAULT 'Govt & Civil Services',
+      is_active INTEGER DEFAULT 1,
+      created_at TEXT
+    );
   `);
 
   // Safe schema migrations for existing SQLite databases
   ensureColumn('users', 'email_verified', 'INTEGER DEFAULT 0');
   ensureColumn('users', 'verification_otp', 'TEXT');
   ensureColumn('users', 'phone', 'TEXT');
+  ensureColumn('users', 'target_track', 'TEXT');
   ensureColumn('mentors', 'subscription_plan', "TEXT DEFAULT 'Free Starter'");
   ensureColumn('mentors', 'leads_remaining', 'INTEGER DEFAULT 5');
   ensureColumn('mentor_applications', 'subscription_plan_id', 'TEXT');
@@ -578,6 +587,7 @@ function initDatabase() {
   ensureColumn('pyqs', 'file_size', 'TEXT');
   ensureColumn('pyqs', 'price', 'INTEGER DEFAULT 0');
   ensureColumn('pyqs', 'is_free', 'INTEGER DEFAULT 1');
+  ensureColumn('pyqs', 'access_type', "TEXT DEFAULT 'free'");
   ensureColumn('current_affairs', 'author_role', 'TEXT');
   ensureColumn('current_affairs', 'author_email', 'TEXT');
   ensureColumn('current_affairs', 'media_type', 'TEXT');
@@ -621,6 +631,30 @@ function ensureCoreConfiguration() {
     insPlan.run('stu-starter', 'student', 'Free Learner', 0, 30, 1, 'Free Tier', JSON.stringify(['Access Free (₹0) Mentor Classes', 'Free NCERT Reader & Chapter Tests', 'Study Community & Doubt Groups']));
     insPlan.run('stu-plus', 'student', 'Student Plus Pass', 499, 30, 5, 'Popular Pass', JSON.stringify(['5 Included 1-on-1 Mentor Classes / mo', 'Priority Doubt Resolution', 'Downloadable Live Class Notes']));
     insPlan.run('stu-ranker', 'student', 'Ranker Unlimited Pass', 1499, 30, 9999, 'All-Access', JSON.stringify(['Unlimited 1-on-1 Mentor Classes', 'All-Subject Exam Mentorship', 'Topper Priority Booking & Support']));
+  }
+
+  const pyqCatCount = db.prepare('SELECT COUNT(*) as cnt FROM pyq_categories').get()?.cnt || 0;
+  if (pyqCatCount === 0) {
+    const insCat = db.prepare('INSERT OR IGNORE INTO pyq_categories (id, name, track_group, is_active, created_at) VALUES (?, ?, ?, 1, datetime(\'now\'))');
+    const defaults = [
+      ['cat-boards-10', 'Class 10 Boards', 'School & Boards'],
+      ['cat-boards-12', 'Class 12 Boards', 'School & Boards'],
+      ['cat-boards-found', 'Boards & Foundation', 'School & Boards'],
+      ['cat-jee', 'JEE Main & Adv', 'JEE & NEET'],
+      ['cat-neet', 'NEET UG', 'JEE & NEET'],
+      ['cat-cuet-ug', 'CUET UG', 'JEE & NEET'],
+      ['cat-upsc', 'UPSC CSE', 'Govt & Civil Services'],
+      ['cat-pcs', 'State PCS', 'Govt & Civil Services'],
+      ['cat-ssc', 'SSC CGL', 'Govt & Civil Services'],
+      ['cat-bank', 'Banking', 'Govt & Civil Services'],
+      ['cat-def', 'NDA / Defense', 'Govt & Civil Services'],
+      ['cat-gate', 'GATE', 'PG & Masters'],
+      ['cat-jam', 'IIT JAM', 'PG & Masters'],
+      ['cat-cat', 'CAT / MBA', 'PG & Masters'],
+      ['cat-ugc', 'UGC NET', 'PG & Masters'],
+      ['cat-pg', 'M.Tech / M.Sc / MA', 'PG & Masters']
+    ];
+    defaults.forEach(([id, name, grp]) => insCat.run(id, name, grp));
   }
 }
 

@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useApp } from '../context/AppContext';
-import { ACADEMIC_EXAM_GROUPS, SUBJECT_FILTERS } from '../constants/exams';
+import { ACADEMIC_EXAM_GROUPS, SUBJECT_FILTERS, matchesTrack } from '../constants/exams';
 import { 
   Home, 
   BookOpen, 
@@ -21,7 +21,7 @@ import {
 } from 'lucide-react';
 
 export default function NotesMarketplacePage() {
-  const { navigate, pageParams, addToCart, showToast } = useApp();
+  const { navigate, pageParams, addToCart, showToast, targetTrack } = useApp();
   
   const [activeTab, setActiveTab] = useState('buy'); // 'buy' | 'sell'
   const [search, setSearch] = useState(pageParams.search || '');
@@ -33,7 +33,7 @@ export default function NotesMarketplacePage() {
 
   useEffect(() => {
     fetchNotes();
-  }, [search, selectedExam, selectedSubject, sortBy]);
+  }, [search, selectedExam, selectedSubject, sortBy, targetTrack]);
 
   const fetchNotes = async () => {
     try {
@@ -50,7 +50,11 @@ export default function NotesMarketplacePage() {
 
       const res = await fetch(`/api/notes?${params.toString()}`);
       const data = await res.json();
-      setNotes(data.notes || []);
+      let loaded = data.notes || [];
+      if (selectedExam === 'All Exams' && targetTrack && targetTrack !== 'all') {
+        loaded = loaded.filter((n) => matchesTrack(`${n.exam || ''} ${n.title || ''}`, targetTrack));
+      }
+      setNotes(loaded);
     } catch (e) {
       console.error(e);
     } finally {

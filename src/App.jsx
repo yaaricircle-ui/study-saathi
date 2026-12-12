@@ -26,6 +26,7 @@ import SupportPage from './pages/SupportPage';
 import ClassesPage from './pages/ClassesPage';
 import SaathiStorePage from './pages/SaathiStorePage';
 import TestSeriesPage from './pages/TestSeriesPage';
+import TrackSelectorModal from './components/TrackSelectorModal';
 import { getAdminPortalUrl } from './config/portals';
 import { ArrowLeft } from 'lucide-react';
 
@@ -135,6 +136,7 @@ export default function App() {
       {/* Global Modals & Drawers */}
       <CartDrawer />
       <PaymentModal />
+      <TrackSelectorModal />
 
       {/* Conditional Navbar & Footer for Admin Panel vs Portal */}
       {!isAdmin && <Navbar />}

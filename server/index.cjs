@@ -635,10 +635,10 @@ app.post('/api/auth/become-seller', (req, res) => {
 
 // Update Profile
 app.put('/api/auth/profile', (req, res) => {
-  const { id, name, bio, avatar } = req.body;
+  const { id, name, bio, avatar, targetTrack } = req.body;
   if (!id) return res.status(400).json({ error: 'User ID is required' });
 
-  db.prepare('UPDATE users SET name = COALESCE(?, name), bio = COALESCE(?, bio), avatar = COALESCE(?, avatar) WHERE id = ?').run(name || null, bio || null, avatar || null, id);
+  db.prepare('UPDATE users SET name = COALESCE(?, name), bio = COALESCE(?, bio), avatar = COALESCE(?, avatar), target_track = COALESCE(?, target_track) WHERE id = ?').run(name || null, bio || null, avatar || null, targetTrack || null, id);
   const user = db.prepare('SELECT * FROM users WHERE id = ?').get(id);
 
   res.json({
@@ -650,6 +650,7 @@ app.put('/api/auth/profile', (req, res) => {
       role: user.role,
       title: user.title,
       avatar: user.avatar,
+      targetTrack: user.target_track || '',
       walletBalance: user.wallet_balance,
       totalSold: user.total_sold,
       totalPurchases: user.total_purchases,
@@ -2157,6 +2158,50 @@ app.delete('/api/current-affairs/:id', (req, res) => {
   res.json({ success: true, message: 'Current Affairs article removed' });
 });
 
+// PYQ Categories (Admin Managed)
+app.get('/api/pyq-categories', (req, res) => {
+  const showAll = req.query.all === '1';
+  const rows = showAll
+    ? db.prepare('SELECT * FROM pyq_categories ORDER BY track_group ASC, name ASC').all()
+    : db.prepare('SELECT * FROM pyq_categories WHERE is_active = 1 ORDER BY track_group ASC, name ASC').all();
+  res.json({ categories: rows });
+});
+
+app.post('/api/admin/pyq-categories', (req, res) => {
+  const { name, trackGroup } = req.body || {};
+  if (!name || !String(name).trim()) return res.status(400).json({ error: 'Category name is required' });
+  const id = 'cat-' + Date.now();
+  try {
+    db.prepare('INSERT INTO pyq_categories (id, name, track_group, is_active, created_at) VALUES (?, ?, ?, 1, datetime(\'now\'))').run(
+      id,
+      String(name).trim(),
+      (trackGroup || 'Govt & Civil Services').trim()
+    );
+    const created = db.prepare('SELECT * FROM pyq_categories WHERE id = ?').get(id);
+    res.status(201).json({ success: true, category: created });
+  } catch (err) {
+    res.status(400).json({ error: 'Category already exists or invalid name' });
+  }
+});
+
+app.put('/api/admin/pyq-categories/:id', (req, res) => {
+  const existing = db.prepare('SELECT * FROM pyq_categories WHERE id = ?').get(req.params.id);
+  if (!existing) return res.status(404).json({ error: 'Category not found' });
+  const { isActive, name, trackGroup } = req.body || {};
+  db.prepare('UPDATE pyq_categories SET is_active = ?, name = ?, track_group = ? WHERE id = ?').run(
+    isActive !== undefined ? (isActive ? 1 : 0) : existing.is_active,
+    name !== undefined ? String(name).trim() : existing.name,
+    trackGroup !== undefined ? String(trackGroup).trim() : existing.track_group,
+    req.params.id
+  );
+  res.json({ success: true });
+});
+
+app.delete('/api/admin/pyq-categories/:id', (req, res) => {
+  db.prepare('DELETE FROM pyq_categories WHERE id = ?').run(req.params.id);
+  res.json({ success: true });
+});
+
 // PYQs
 app.get('/api/pyqs', (req, res) => {
   const { exam, subject, year, type, email } = req.query;
@@ -2173,9 +2218,16 @@ app.get('/api/pyqs', (req, res) => {
   const boughtIds = cleanEmail
     ? db.prepare('SELECT pyq_id FROM pyq_purchases WHERE LOWER(user_email) = ?').all(cleanEmail).map(r => r.pyq_id)
     : [];
+  const hasActiveSub = cleanEmail
+    ? Boolean(db.prepare("SELECT id FROM student_subscriptions WHERE LOWER(student_email) = ? AND status = 'active' LIMIT 1").get(cleanEmail))
+    : false;
 
   const pyqs = rows.map(r => {
     const numPrice = Math.max(0, Number(r.price) || 0);
+    const accessType = r.access_type || (numPrice > 0 ? 'paid' : 'free');
+    const isFree = accessType === 'free' || (accessType !== 'subscription' && numPrice === 0);
+    const requiresSubscription = accessType === 'subscription';
+    const isPurchased = isFree || (requiresSubscription ? hasActiveSub : boughtIds.includes(r.id));
     return {
       id: r.id,
       type: r.type,
@@ -2186,9 +2238,11 @@ app.get('/api/pyqs', (req, res) => {
       title: r.title || r.question || `${r.exam} ${r.year} Question Paper`,
       fileUrl: r.file_url || '',
       fileSize: r.file_size || 'PDF',
-      price: numPrice,
-      isFree: numPrice === 0,
-      isPurchased: numPrice === 0 || boughtIds.includes(r.id),
+      price: accessType === 'paid' ? numPrice : 0,
+      accessType,
+      isFree,
+      requiresSubscription,
+      isPurchased,
       question: r.question,
       options: r.options_json ? JSON.parse(r.options_json) : null,
       correctAnswerIndex: r.correct_answer_index,
@@ -2202,16 +2256,18 @@ app.get('/api/pyqs', (req, res) => {
 });
 
 app.post('/api/pyqs', upload.single('file'), (req, res) => {
-  const { exam, subject, year, type, title, question, explanation, stage, price } = req.body;
+  const { exam, subject, year, type, title, question, explanation, stage, price, accessType } = req.body;
   const id = 'pyq-' + Date.now();
   const uploadedFileUrl = req.file ? `/uploads/${req.file.filename}` : '';
   const sizeLabel = req.file ? `${(req.file.size / (1024 * 1024)).toFixed(2)} MB` : 'PDF';
   const paperTitle = (title && title.trim()) || (question && question.trim()) || `${exam || 'UPSC CSE'} ${year || 2024} ${subject || 'General'} Paper`;
-  const numPrice = Math.max(0, Math.round(Number(price) || 0));
+  const rawPrice = Math.max(0, Math.round(Number(price) || 0));
+  const resolvedAccess = accessType === 'subscription' ? 'subscription' : (rawPrice > 0 ? 'paid' : 'free');
+  const numPrice = resolvedAccess === 'paid' ? rawPrice : 0;
 
   db.prepare(`
-    INSERT INTO pyqs (id, type, exam, stage, year, subject, title, file_url, file_size, price, is_free, question, explanation, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, date('now'))
+    INSERT INTO pyqs (id, type, exam, stage, year, subject, title, file_url, file_size, price, is_free, access_type, question, explanation, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, date('now'))
   `).run(
     id,
     type || 'pdf',
@@ -2223,7 +2279,8 @@ app.post('/api/pyqs', upload.single('file'), (req, res) => {
     uploadedFileUrl,
     sizeLabel,
     numPrice,
-    numPrice === 0 ? 1 : 0,
+    resolvedAccess === 'free' ? 1 : 0,
+    resolvedAccess,
     paperTitle,
     explanation || 'Official previous year question paper PDF with syllabus mapping.'
   );

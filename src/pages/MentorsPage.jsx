@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useApp } from '../context/AppContext';
 import CompactFilterBar from '../components/CompactFilterBar';
-import { SUBJECT_FILTERS } from '../constants/exams';
+import { SUBJECT_FILTERS, matchesTrack } from '../constants/exams';
 import { 
   Users, 
   Search, 
@@ -26,7 +26,7 @@ import {
 } from 'lucide-react';
 
 export default function MentorsPage() {
-  const { navigate, goBack, user, showToast, openCheckout } = useApp();
+  const { navigate, goBack, user, showToast, openCheckout, targetTrack } = useApp();
   const [mentors, setMentors] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedExam, setSelectedExam] = useState('All Exams');
@@ -344,6 +344,7 @@ export default function MentorsPage() {
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {[...mentors]
+                .filter((m) => selectedExam !== 'All Exams' || !targetTrack || targetTrack === 'all' || matchesTrack(m.exams_taught, targetTrack))
                 .sort((a, b) => {
                   if (sortBy === 'fee-asc') return Number(a.hourly_rate || 0) - Number(b.hourly_rate || 0);
                   if (sortBy === 'fee-desc') return Number(b.hourly_rate || 0) - Number(a.hourly_rate || 0);

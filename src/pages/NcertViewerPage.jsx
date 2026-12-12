@@ -415,7 +415,7 @@ export default function NcertViewerPage() {
                 }`}
               >
                 <BookOpen className="w-3.5 h-3.5" />
-                <span>Live Book Reader</span>
+                <span>Chapters &amp; Links</span>
               </button>
               <button
                 onClick={() => setViewMode('test')}
@@ -480,142 +480,90 @@ export default function NcertViewerPage() {
             </div>
           )}
 
-          {/* TAB 1: LIVE INTERACTIVE NCERT BOOK READER */}
+          {/* TAB 1: ARRANGED PW-STYLE CHAPTER LINKS & CHAPTER TESTS */}
           {viewMode === 'chapters' && (
-            <div className="bg-slate-900 rounded-3xl p-4 shadow-xl border border-slate-800 space-y-3">
-              {/* Reader Toolbar */}
-              <div className="flex flex-wrap items-center justify-between gap-2 text-white text-xs bg-slate-800/80 px-4 py-2.5 rounded-2xl border border-slate-700">
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={() => setActivePageIndex((p) => Math.max(0, p - 1))}
-                    disabled={activePageIndex <= 0}
-                    className="px-2.5 py-1.5 rounded-lg bg-slate-700/70 hover:bg-slate-700 disabled:opacity-40 transition flex items-center gap-1 font-semibold"
-                  >
-                    <ChevronLeft className="w-3.5 h-3.5" />
-                    <span>Prev Page</span>
-                  </button>
-                  <span className="font-mono text-xs font-bold px-2">
-                    Page {activePageIndex + 1} / {Math.max(1, bookPages.length)}
-                  </span>
-                  <button
-                    onClick={() => setActivePageIndex((p) => Math.min(bookPages.length - 1, p + 1))}
-                    disabled={activePageIndex >= bookPages.length - 1}
-                    className="px-2.5 py-1.5 rounded-lg bg-slate-700/70 hover:bg-slate-700 disabled:opacity-40 transition flex items-center gap-1 font-semibold"
-                  >
-                    <span>Next Page</span>
-                    <ChevronRight className="w-3.5 h-3.5" />
-                  </button>
+            <div className="space-y-3">
+              {bookLoading ? (
+                <div className="bg-white rounded-3xl border border-slate-200 p-12 text-center text-xs text-slate-500">
+                  Loading NCERT Chapters for Class {selectedClass} {selectedSubject}...
                 </div>
-
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={toggleReadAloud}
-                    className={`px-3 py-1.5 rounded-xl font-bold flex items-center gap-1.5 transition ${
-                      isSpeaking ? 'bg-rose-600 text-white' : 'bg-slate-700/70 hover:bg-slate-700 text-slate-100'
-                    }`}
-                    title="Read Page Aloud"
-                  >
-                    {isSpeaking ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
-                    <span>{isSpeaking ? 'Stop Audio' : 'Read Aloud'}</span>
-                  </button>
-
-                  <div className="flex items-center gap-1 bg-slate-700/60 p-1 rounded-xl">
-                    <button onClick={() => setZoomLevel((z) => Math.max(85, z - 10))} className="p-1 hover:bg-white/10 rounded-lg" title="Zoom Out">
-                      <ZoomOut className="w-3.5 h-3.5" />
-                    </button>
-                    <span className="text-[11px] font-mono px-1">{zoomLevel}%</span>
-                    <button onClick={() => setZoomLevel((z) => Math.min(125, z + 10))} className="p-1 hover:bg-white/10 rounded-lg" title="Zoom In">
-                      <ZoomIn className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                  <button
-                    onClick={() => setIsFullscreen(!isFullscreen)}
-                    className="p-1.5 hover:bg-white/10 rounded-xl transition"
-                    title={isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
-                  >
-                    {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
-                  </button>
+              ) : chapters.length === 0 ? (
+                <div className="bg-white rounded-3xl border border-dashed border-slate-300 p-12 text-center space-y-2">
+                  <BookOpen className="w-10 h-10 text-slate-300 mx-auto" />
+                  <p className="text-sm font-bold text-slate-800">Select a Class &amp; Subject from the sidebar</p>
                 </div>
-              </div>
-
-              {/* Live Textbook Page Canvas */}
-              <div className="bg-slate-800 rounded-2xl min-h-[480px] p-4 sm:p-8 flex items-start justify-center overflow-auto">
-                {bookLoading ? (
-                  <div className="py-20 text-center text-xs text-slate-300">Opening NCERT Live Reader...</div>
-                ) : !currentChapter || !currentBookPage ? (
-                  <div className="py-16 text-center text-white space-y-2">
-                    <BookOpen className="w-10 h-10 text-indigo-400 mx-auto" />
-                    <p className="text-sm font-bold">Select a Class &amp; Subject to begin reading</p>
-                  </div>
-                ) : (
-                  <div
-                    className="bg-[#FFFDF9] text-slate-900 rounded-2xl shadow-2xl p-6 sm:p-10 w-full max-w-2xl transition-all duration-200 space-y-6 border border-amber-100"
-                    style={{ transform: `scale(${zoomLevel / 100})`, transformOrigin: 'top center' }}
-                  >
-                    <div className="border-b-2 border-zinc-900 pb-4">
-                      <div className="flex justify-between items-center text-[11px] text-slate-500 uppercase tracking-wider font-bold">
-                        <span>NCERT Class {selectedClass} • {selectedSubject}</span>
-                        <span>Chapter {currentChapter.number} • Page {activePageIndex + 1} of {bookPages.length}</span>
-                      </div>
-                      <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 mt-2">
-                        {currentBookPage.sectionTitle}
-                      </h2>
-                    </div>
-
-                    <div className="space-y-3.5 text-sm text-slate-800 leading-relaxed">
-                      {(currentBookPage.paragraphs || []).map((para, i) => (
-                        <p key={i} className="bg-white/90 p-3.5 rounded-xl border border-slate-200/80 shadow-2xs">
-                          {para}
+              ) : (
+                chapters.map((chap, idx) => {
+                  const isDarkRow = idx % 2 === 1;
+                  const easyDone = testProgress[getProgressKey(selectedClass, selectedSubject, idx, 'easy')];
+                  const medDone = testProgress[getProgressKey(selectedClass, selectedSubject, idx, 'medium')];
+                  const hardDone = testProgress[getProgressKey(selectedClass, selectedSubject, idx, 'hard')];
+                  return (
+                    <div
+                      key={idx}
+                      className={`rounded-2xl px-5 py-4 sm:px-6 sm:py-5 flex flex-col md:flex-row md:items-center justify-between gap-4 border transition shadow-2xs ${
+                        isDarkRow
+                          ? 'bg-[#0F2537] text-white border-[#1B3A54]'
+                          : 'bg-[#FAF7F0] text-[#1B2124] border-[#EFE8D8]'
+                      }`}
+                    >
+                      <div className="space-y-1.5 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className={`text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-md ${
+                            isDarkRow ? 'bg-white/15 text-indigo-300' : 'bg-[#5A4BDA]/10 text-[#5A4BDA]'
+                          }`}>
+                            Chapter {chap.number}
+                          </span>
+                          <span className={`text-sm sm:text-base font-extrabold ${isDarkRow ? 'text-white' : 'text-[#1B2124]'}`}>
+                            {chap.title.includes(':') ? chap.title.split(':')[1].trim() : chap.title}
+                          </span>
+                          {(easyDone || medDone || hardDone) && (
+                            <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-500">
+                              <CheckCircle2 className="w-3.5 h-3.5" />
+                              <span>Tested</span>
+                            </span>
+                          )}
+                        </div>
+                        <p className={`text-xs leading-relaxed line-clamp-2 ${isDarkRow ? 'text-slate-300' : 'text-slate-600'}`}>
+                          {chap.summary || chap.examFocus || `NCERT Class ${selectedClass} ${selectedSubject} — Official textbook chapter & practice test.`}
                         </p>
-                      ))}
-                    </div>
+                      </div>
 
-                    <div className="bg-indigo-50/80 border-l-4 border-[#5A4BDA] rounded-r-xl p-4 space-y-1 text-xs text-slate-800">
-                      <div className="font-bold text-indigo-950 uppercase tracking-wider text-[10px] flex items-center gap-1.5">
-                        <Sparkles className="w-3.5 h-3.5 text-[#5A4BDA]" />
-                        <span>{currentBookPage.boxTitle || 'NCERT Highlight'}</span>
-                      </div>
-                      <p className="text-slate-700 leading-relaxed">{currentBookPage.boxText}</p>
-                    </div>
-
-                    {/* Page Dots & Quick Chapter/Test Switch */}
-                    <div className="pt-4 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                      <div className="flex items-center gap-1.5">
-                        {bookPages.map((_, pIdx) => (
-                          <button
-                            key={pIdx}
-                            onClick={() => setActivePageIndex(pIdx)}
-                            className={`h-2 rounded-full transition-all ${
-                              activePageIndex === pIdx ? 'w-6 bg-[#5A4BDA]' : 'w-2 bg-slate-300 hover:bg-slate-400'
-                            }`}
-                            title={`Page ${pIdx + 1}`}
-                          />
-                        ))}
-                      </div>
-                      <div className="flex flex-wrap gap-2">
-                        {activePageIndex < bookPages.length - 1 ? (
-                          <button
-                            onClick={() => setActivePageIndex((p) => p + 1)}
-                            className="px-4 py-2 rounded-xl text-xs font-bold bg-zinc-950 hover:bg-zinc-800 text-white transition"
-                          >
-                            Next Page →
-                          </button>
-                        ) : (
-                          <button
-                            onClick={() => {
-                              setTestLevel('easy');
-                              setViewMode('test');
-                            }}
-                            className="px-4 py-2 rounded-xl text-xs font-bold bg-[#0F766E] hover:bg-teal-800 text-white transition"
-                          >
-                            Take Free Chapter Test →
-                          </button>
-                        )}
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        <a
+                          href={bookData?.officialUrl || 'https://ncert.nic.in/textbook.php'}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className={`px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 ${
+                            isDarkRow
+                              ? 'bg-white/10 hover:bg-white/20 text-white border border-white/20'
+                              : 'bg-white hover:bg-slate-100 text-slate-800 border border-slate-300'
+                          }`}
+                        >
+                          <ExternalLink className="w-3.5 h-3.5" />
+                          <span>NCERT Link ↗</span>
+                        </a>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveChapterIndex(idx);
+                            setTestLevel('easy');
+                            setViewMode('test');
+                          }}
+                          className={`px-4 py-2 rounded-xl text-xs font-extrabold transition flex items-center gap-1.5 ${
+                            isDarkRow
+                              ? 'bg-white hover:bg-slate-100 text-[#0F2537]'
+                              : 'bg-[#1B2124] hover:bg-black text-white'
+                          }`}
+                        >
+                          <Target className="w-3.5 h-3.5" />
+                          <span>Chapter Test</span>
+                        </button>
                       </div>
                     </div>
-                  </div>
-                )}
-              </div>
+                  );
+                })
+              )}
             </div>
           )}
 

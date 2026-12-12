@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useApp } from '../context/AppContext';
 import CompactFilterBar from '../components/CompactFilterBar';
+import { matchesTrack } from '../constants/exams';
 import {
   FileText,
   Clock,
@@ -28,7 +29,7 @@ const EXAM_FILTERS = [
 ];
 
 export default function TestSeriesPage() {
-  const { user, openCheckout, paymentModalOpen, navigate, showToast } = useApp();
+  const { user, openCheckout, paymentModalOpen, navigate, showToast, targetTrack } = useApp();
 
   const [selectedExam, setSelectedExam] = useState('All Exams');
   const [searchQuery, setSearchQuery] = useState('');
@@ -73,6 +74,9 @@ export default function TestSeriesPage() {
   const filteredSeries = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     let list = seriesList.filter((s) => {
+      if (selectedExam === 'All Exams' && targetTrack && targetTrack !== 'all') {
+        if (!matchesTrack(`${s.exam || ''} ${s.title || ''}`, targetTrack)) return false;
+      }
       if (priceFilter === 'free' && Number(s.price) > 0) return false;
       if (priceFilter === 'paid' && Number(s.price) === 0) return false;
       if (!q) return true;

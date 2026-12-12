@@ -28,6 +28,35 @@ export function AppProvider({ children, storagePrefix = 'studysaathi' }) {
       return '';
     }
   });
+  const [targetTrack, setTargetTrackState] = useState(() => {
+    try {
+      return localStorage.getItem(`${storagePrefix}_track`) || 'all';
+    } catch {
+      return 'all';
+    }
+  });
+  const [trackModalOpen, setTrackModalOpen] = useState(false);
+
+  const setTargetTrack = async (trackId) => {
+    const clean = trackId || 'all';
+    setTargetTrackState(clean);
+    try {
+      localStorage.setItem(`${storagePrefix}_track`, clean);
+      if (user?.email) {
+        localStorage.setItem(`${storagePrefix}_track_${user.email.toLowerCase()}`, clean);
+      }
+    } catch (_) {}
+    if (user?.id) {
+      setUser(prev => prev ? { ...prev, targetTrack: clean } : prev);
+      try {
+        await fetch('/api/auth/profile', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: user.id, targetTrack: clean })
+        });
+      } catch (_) {}
+    }
+  };
 
   const setAuthSession = (userData, token = '') => {
     setUser(userData);
@@ -37,6 +66,15 @@ export function AppProvider({ children, storagePrefix = 'studysaathi' }) {
     } else if (!userData) {
       setAuthToken('');
       try { localStorage.removeItem(tokenStorageKey); } catch (_) {}
+    }
+    if (userData && userData.role !== 'admin') {
+      const savedUserTrack = userData.targetTrack || localStorage.getItem(`${storagePrefix}_track_${(userData.email || '').toLowerCase()}`);
+      if (savedUserTrack) {
+        setTargetTrackState(savedUserTrack);
+        try { localStorage.setItem(`${storagePrefix}_track`, savedUserTrack); } catch (_) {}
+      } else {
+        setTrackModalOpen(true);
+      }
     }
   };
 
@@ -241,6 +279,10 @@ export function AppProvider({ children, storagePrefix = 'studysaathi' }) {
         markAllNotificationsRead,
         quickActionModal,
         setQuickActionModal,
+        targetTrack,
+        setTargetTrack,
+        trackModalOpen,
+        setTrackModalOpen,
         triggerConfetti
       }}
     >

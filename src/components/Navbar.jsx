@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useApp } from '../context/AppContext';
+import { TARGET_TRACKS } from '../constants/exams';
 import logoImg from '../assets/logo.png';
 import { 
   BookOpen, 
@@ -22,7 +23,8 @@ import {
   Video, 
   ArrowRight,
   Menu,
-  ShoppingBag
+  ShoppingBag,
+  GraduationCap
 } from 'lucide-react';
 import { firebaseSignOut } from '../services/firebase';
 
@@ -38,7 +40,9 @@ export default function Navbar() {
     notifications,
     setNotifications,
     markAllNotificationsRead,
-    showToast
+    showToast,
+    targetTrack,
+    setTrackModalOpen
   } = useApp();
 
   const [searchVal, setSearchVal] = useState('');
@@ -414,6 +418,16 @@ export default function Navbar() {
                 </div>
               )}
             </div>
+
+            {/* Track Switcher Pill */}
+            <button
+              onClick={() => setTrackModalOpen(true)}
+              className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-[#5A4BDA] text-[11px] font-extrabold transition"
+              title="Switch Target Class / Exam Track"
+            >
+              <GraduationCap className="w-3.5 h-3.5" />
+              <span>{TARGET_TRACKS.find(t => t.id === targetTrack)?.shortLabel || 'All Exams'}</span>
+            </button>
 
             {/* Cart Button */}
             <button

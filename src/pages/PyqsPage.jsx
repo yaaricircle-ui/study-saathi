@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useApp } from '../context/AppContext';
 import CompactFilterBar from '../components/CompactFilterBar';
-import { ALL_EXAMS_FLAT, SUBJECT_FILTERS } from '../constants/exams';
+import { ALL_EXAMS_FLAT, SUBJECT_FILTERS, matchesTrack } from '../constants/exams';
 import {
   Folder,
   Download,
@@ -24,9 +24,10 @@ const FOLDER_COLORS = [
 ];
 
 export default function PyqsPage() {
-  const { user, openCheckout, paymentModalOpen, navigate, showToast } = useApp();
+  const { user, openCheckout, paymentModalOpen, navigate, showToast, targetTrack } = useApp();
 
   const [allPyqs, setAllPyqs] = useState([]);
+  const [adminCategories, setAdminCategories] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedFolderExam, setSelectedFolderExam] = useState(null); // null = show folder grid + recent, or string = exam folder
 
@@ -42,9 +43,14 @@ export default function PyqsPage() {
     try {
       const params = new URLSearchParams();
       if (user?.email) params.set('email', user.email);
-      const res = await fetch(`/api/pyqs?${params.toString()}`);
-      const data = await res.json();
+      const [pyqRes, catRes] = await Promise.all([
+        fetch(`/api/pyqs?${params.toString()}`),
+        fetch('/api/pyq-categories')
+      ]);
+      const data = await pyqRes.json();
+      const catData = await catRes.json();
       setAllPyqs(data.pyqs || []);
+      setAdminCategories(catData.categories || []);
     } catch (e) {
       console.error(e);
     } finally {
@@ -58,28 +64,36 @@ export default function PyqsPage() {
     }
   }, [user?.email, paymentModalOpen]);
 
-  // Folder counts across all exams (Boards to PG/Masters + any custom exam in DB)
+  // Folder counts from Admin-managed PYQ Categories (filtered by active Target Track)
   const folderList = useMemo(() => {
     const counts = {};
-    ALL_EXAMS_FLAT.forEach((ex) => {
-      counts[ex] = 0;
+    const baseCats = adminCategories.length > 0 ? adminCategories.map(c => c.name) : ALL_EXAMS_FLAT;
+    baseCats.forEach((ex) => {
+      if (!targetTrack || targetTrack === 'all' || matchesTrack(ex, targetTrack)) {
+        counts[ex] = 0;
+      }
     });
     allPyqs.forEach((p) => {
       const ex = p.exam || 'General';
-      counts[ex] = (counts[ex] || 0) + 1;
+      if (counts[ex] !== undefined || targetTrack === 'all' || matchesTrack(ex, targetTrack)) {
+        counts[ex] = (counts[ex] || 0) + 1;
+      }
     });
     return Object.entries(counts).map(([name, count], idx) => ({
       name,
       count,
       colorClass: FOLDER_COLORS[idx % FOLDER_COLORS.length]
     }));
-  }, [allPyqs]);
+  }, [allPyqs, adminCategories, targetTrack]);
 
   const activeExam = selectedFolderExam || examFilter;
 
   const filteredPyqs = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     let list = allPyqs.filter((p) => {
+      if (activeExam === 'All Exams' && targetTrack && targetTrack !== 'all') {
+        if (!matchesTrack(`${p.exam || ''} ${p.title || ''}`, targetTrack)) return false;
+      }
       if (activeExam !== 'All Exams' && String(p.exam || '').toLowerCase() !== activeExam.toLowerCase()) {
         if (!String(p.exam || '').toLowerCase().includes(activeExam.toLowerCase())) return false;
       }
@@ -102,14 +116,19 @@ export default function PyqsPage() {
   }, [allPyqs, activeExam, subjectFilter, priceFilter, searchQuery, sortBy]);
 
   const handlePaperAction = (paper) => {
-    if (paper.isPurchased || Number(paper.price || 0) === 0) {
+    if (paper.isPurchased || paper.isFree) {
       window.open(`/api/pyqs/${paper.id}/download`, '_blank');
       showToast(`Downloading ${paper.title}...`);
       return;
     }
     if (!user) {
-      showToast('Please sign in to unlock paid PYQ papers', 'error');
+      showToast('Please sign in to unlock this PYQ paper', 'error');
       navigate('login');
+      return;
+    }
+    if (paper.requiresSubscription) {
+      showToast('This PYQ requires an active Student Subscription Pass! Redirecting to Subscriptions...', 'info');
+      navigate('profile');
       return;
     }
     openCheckout({
@@ -246,7 +265,7 @@ export default function PyqsPage() {
             <div className="space-y-3">
               {filteredPyqs.map((paper, idx) => {
                 const isDarkRow = idx % 2 === 1;
-                const isUnlocked = paper.isPurchased || Number(paper.price || 0) === 0;
+                const isUnlocked = paper.isPurchased || paper.isFree;
                 return (
                   <div
                     key={paper.id}
@@ -263,14 +282,16 @@ export default function PyqsPage() {
                         </span>
                         <span
                           className={`text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full ${
-                            Number(paper.price || 0) === 0
+                            paper.isFree
                               ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
                               : isUnlocked
                                 ? 'bg-indigo-500/20 text-indigo-300 border border-indigo-400/30'
-                                : 'bg-amber-500/20 text-amber-500 border border-amber-500/30'
+                                : paper.requiresSubscription
+                                  ? 'bg-violet-500/20 text-violet-400 border border-violet-500/30'
+                                  : 'bg-amber-500/20 text-amber-500 border border-amber-500/30'
                           }`}
                         >
-                          {Number(paper.price || 0) === 0 ? 'FREE' : isUnlocked ? 'UNLOCKED' : `₹${paper.price}`}
+                          {paper.isFree ? 'FREE' : isUnlocked ? 'UNLOCKED' : paper.requiresSubscription ? 'SUBSCRIPTION LOCKED' : `₹${paper.price}`}
                         </span>
                       </div>
                       <p className={`text-xs ${isDarkRow ? 'text-slate-300' : 'text-slate-600'}`}>
@@ -291,6 +312,11 @@ export default function PyqsPage() {
                         <>
                           <Download className="w-3.5 h-3.5" />
                           <span>Download PDF</span>
+                        </>
+                      ) : paper.requiresSubscription ? (
+                        <>
+                          <Lock className="w-3.5 h-3.5" />
+                          <span>Unlock with Pass</span>
                         </>
                       ) : (
                         <>

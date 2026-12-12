@@ -192,6 +192,10 @@ export default function AdminDashboardPage({ standalone = false }) {
   const [pyqFile, setPyqFile] = useState(null);
   const [pyqExp, setPyqExp] = useState('');
   const [pyqPrice, setPyqPrice] = useState('0');
+  const [pyqAccessType, setPyqAccessType] = useState('free');
+  const [pyqCategories, setPyqCategories] = useState([]);
+  const [newPyqCatName, setNewPyqCatName] = useState('');
+  const [newPyqCatTrack, setNewPyqCatTrack] = useState('Govt & Civil Services');
 
   const [smTitle, setSmTitle] = useState('');
   const [smExam, setSmExam] = useState('UPSC CSE');
@@ -332,9 +336,14 @@ export default function AdminDashboardPage({ standalone = false }) {
         setAdminStudentSubs(allSubData.studentSubscriptions || []);
         setAdminReviews({ noteReviews: revData.noteReviews || [], mentorReviews: revData.mentorReviews || [] });
       } else if (activeMenu === 'PYQs') {
-        const pRes = await fetch('/api/pyqs');
+        const [pRes, cRes] = await Promise.all([
+          fetch('/api/pyqs'),
+          fetch('/api/pyq-categories?all=1')
+        ]);
         const pData = await pRes.json();
+        const cData = await cRes.json();
         setPyqsList(pData.pyqs || []);
+        setPyqCategories(cData.categories || []);
       } else if (activeMenu === 'Test Series') {
         const tsRes = await fetch('/api/test-series');
         const tsData = await tsRes.json();
@@ -963,7 +972,8 @@ export default function AdminDashboardPage({ standalone = false }) {
       formData.append('type', 'pdf');
       formData.append('title', pyqTitle || `${pyqExam} ${pyqYear} ${pyqSubject} Question Paper`);
       formData.append('explanation', pyqExp);
-      formData.append('price', pyqPrice || '0');
+      formData.append('accessType', pyqAccessType);
+      formData.append('price', pyqAccessType === 'paid' ? (pyqPrice || '0') : '0');
       if (pyqFile) formData.append('file', pyqFile);
 
       await fetch('/api/pyqs', {
@@ -976,6 +986,7 @@ export default function AdminDashboardPage({ standalone = false }) {
       setPyqFile(null);
       setPyqExp('');
       setPyqPrice('0');
+      setPyqAccessType('free');
       loadAllAdminData();
     } catch (e) {
       console.error(e);
@@ -6187,11 +6198,106 @@ export default function AdminDashboardPage({ standalone = false }) {
 
           {/* SECTION 9: PYQS BANK */}
           {activeMenu === 'PYQs' && (
-            <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-6 animate-in fade-in">
+            <div className="space-y-6 animate-in fade-in">
+              {/* Admin PYQ Categories Manager */}
+              <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-4">
+                <div>
+                  <h2 className="text-lg font-bold text-slate-900">PYQ Categories &amp; Folder Controls</h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Create, enable/disable, or delete PYQ folders shown on the Student PYQ Portal.
+                  </p>
+                </div>
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    if (!newPyqCatName.trim()) return;
+                    const res = await fetch('/api/admin/pyq-categories', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ name: newPyqCatName.trim(), trackGroup: newPyqCatTrack })
+                    });
+                    const data = await res.json();
+                    if (res.ok && data.success) {
+                      showToast('PYQ Category added!');
+                      setNewPyqCatName('');
+                      loadAllAdminData();
+                    } else {
+                      showToast(data.error || 'Could not add category', 'error');
+                    }
+                  }}
+                  className="flex flex-wrap gap-2 text-xs"
+                >
+                  <input
+                    type="text"
+                    required
+                    placeholder="New Category / Course Folder (e.g. BCA, MSc Physics, CLAT)"
+                    value={newPyqCatName}
+                    onChange={(e) => setNewPyqCatName(e.target.value)}
+                    className="flex-1 min-w-[200px] px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl outline-none"
+                  />
+                  <select
+                    value={newPyqCatTrack}
+                    onChange={(e) => setNewPyqCatTrack(e.target.value)}
+                    className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-bold outline-none"
+                  >
+                    <option value="School & Boards">School &amp; Boards</option>
+                    <option value="JEE & NEET">JEE &amp; NEET</option>
+                    <option value="Govt & Civil Services">Govt &amp; Civil Services</option>
+                    <option value="PG & Masters">PG &amp; Masters</option>
+                  </select>
+                  <button
+                    type="submit"
+                    className="px-4 py-2 bg-black text-white font-bold rounded-xl hover:bg-zinc-800 transition"
+                  >
+                    + Add Folder
+                  </button>
+                </form>
+
+                <div className="flex flex-wrap gap-2">
+                  {pyqCategories.map((cat) => (
+                    <div
+                      key={cat.id}
+                      className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-bold ${
+                        cat.is_active ? 'bg-slate-50 border-slate-200 text-slate-800' : 'bg-slate-100 border-slate-200 text-slate-400 line-through'
+                      }`}
+                    >
+                      <span>{cat.name}</span>
+                      <span className="text-[10px] text-slate-400">({cat.track_group})</span>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await fetch(`/api/admin/pyq-categories/${cat.id}`, {
+                            method: 'PUT',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ isActive: !cat.is_active })
+                          });
+                          loadAllAdminData();
+                        }}
+                        className="text-[10px] text-[#5A4BDA] hover:underline"
+                      >
+                        {cat.is_active ? 'Hide' : 'Show'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await fetch(`/api/admin/pyq-categories/${cat.id}`, { method: 'DELETE' });
+                          loadAllAdminData();
+                        }}
+                        className="text-red-500 hover:text-red-700"
+                        title="Delete Category"
+                      >
+                        ×
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-6">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
                   <h2 className="text-xl font-bold text-slate-900">PYQ Question Paper PDF Repository</h2>
-                  <p className="text-xs text-slate-500 mt-0.5">Upload complete previous year question paper PDFs by exam, year, and subject</p>
+                  <p className="text-xs text-slate-500 mt-0.5">Upload Free, Subscription-Locked, or Paid PYQ PDFs by exam, year, and subject</p>
                 </div>
                 <button
                   onClick={() => setActiveModal('addPyq')}
@@ -6211,8 +6317,17 @@ export default function AdminDashboardPage({ standalone = false }) {
                   {pyqsList.map(q => (
                     <div key={q.id} className="p-4 rounded-2xl border border-slate-200 space-y-2 text-xs bg-slate-50/40 flex items-start justify-between gap-3">
                       <div className="space-y-1.5">
-                        <div className="flex items-center gap-2 text-[10px] font-bold">
+                        <div className="flex flex-wrap items-center gap-2 text-[10px] font-bold">
                           <span className="bg-zinc-900 text-white px-2 py-0.5 rounded uppercase">{q.exam} • {q.stage} • {q.year}</span>
+                          <span className={`px-2 py-0.5 rounded uppercase ${
+                            q.accessType === 'subscription'
+                              ? 'bg-indigo-100 text-[#5A4BDA]'
+                              : Number(q.price || 0) > 0
+                                ? 'bg-amber-100 text-amber-800'
+                                : 'bg-emerald-100 text-emerald-700'
+                          }`}>
+                            {q.accessType === 'subscription' ? 'Subscription Locked' : Number(q.price || 0) > 0 ? `Paid ₹${q.price}` : 'Free (₹0)'}
+                          </span>
                           <span className="text-slate-500">• {q.subject}</span>
                           {q.fileSize && <span className="bg-indigo-50 text-[#5A4BDA] px-2 py-0.5 rounded">{q.fileSize}</span>}
                         </div>
@@ -6239,6 +6354,7 @@ export default function AdminDashboardPage({ standalone = false }) {
                   ))}
                 </div>
               )}
+              </div>
             </div>
           )}
 
@@ -9142,15 +9258,25 @@ export default function AdminDashboardPage({ standalone = false }) {
                   </select>
                 </div>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 <div>
                   <label className="font-semibold block mb-1">Upload PYQ PDF *</label>
                   <input type="file" accept=".pdf" required onChange={e => setPyqFile(e.target.files[0])} className="w-full p-2 bg-slate-50 border rounded-xl text-[11px]" />
                 </div>
                 <div>
-                  <label className="font-semibold block mb-1">Price (₹, 0 = Free)</label>
-                  <input type="number" min="0" value={pyqPrice} onChange={e => setPyqPrice(e.target.value)} placeholder="0 for Free" className="w-full p-2 bg-slate-50 border rounded-xl" />
+                  <label className="font-semibold block mb-1">Access Control</label>
+                  <select value={pyqAccessType} onChange={e => setPyqAccessType(e.target.value)} className="w-full p-2 bg-slate-50 border rounded-xl font-bold">
+                    <option value="free">Free (₹0)</option>
+                    <option value="subscription">Subscription Locked</option>
+                    <option value="paid">Paid (One-Time ₹)</option>
+                  </select>
                 </div>
+                {pyqAccessType === 'paid' && (
+                  <div>
+                    <label className="font-semibold block mb-1">Price (₹)</label>
+                    <input type="number" min="1" value={pyqPrice} onChange={e => setPyqPrice(e.target.value)} placeholder="e.g. 49" className="w-full p-2 bg-slate-50 border rounded-xl" />
+                  </div>
+                )}
               </div>
               <div>
                 <label className="font-semibold block mb-1">Paper Overview / Key Topics (Optional)</label>
