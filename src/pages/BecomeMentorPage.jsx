@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
 import { 
   Award, 
@@ -29,7 +29,7 @@ const EXAM_OPTIONS = [
 ];
 
 export default function BecomeMentorPage() {
-  const { navigate, goBack, showToast, triggerConfetti } = useApp();
+  const { navigate, goBack, showToast, triggerConfetti, openCheckout, user } = useApp();
 
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -44,6 +44,21 @@ export default function BecomeMentorPage() {
   const [proofLink, setProofLink] = useState('');
   const [loading, setLoading] = useState(false);
   const [submittedApp, setSubmittedApp] = useState(null);
+  const [mentorPlans, setMentorPlans] = useState([]);
+  const [selectedPlanId, setSelectedPlanId] = useState('pro');
+
+  useEffect(() => {
+    fetch('/api/mentors/subscription')
+      .then(r => r.json())
+      .then(d => {
+        const list = d.plans || [];
+        setMentorPlans(list);
+        if (list.length > 0 && !list.some(p => p.id === selectedPlanId)) {
+          setSelectedPlanId(list[0].id);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   const toggleExam = (exam) => {
     if (selectedExams.includes(exam)) {
@@ -62,24 +77,45 @@ export default function BecomeMentorPage() {
       return;
     }
 
+    const chosenPlan = mentorPlans.find(p => p.id === selectedPlanId);
+    const appPayload = {
+      name: fullName.trim(),
+      email: email.trim(),
+      phone: phone.trim(),
+      city: city.trim(),
+      qualifications: qualifications.trim(),
+      targetExams: selectedExams.join(', '),
+      subjects: subjects.trim(),
+      experienceYears: Number(experienceYears) || 2,
+      hourlyRate: hourlyRate === '' ? 0 : Math.max(0, Number(hourlyRate)),
+      teachingBio: teachingBio.trim(),
+      proofLink: proofLink.trim(),
+      subscriptionPlanId: selectedPlanId
+    };
+
+    if (chosenPlan && chosenPlan.price > 0) {
+      if (!user) {
+        showToast('Please sign in first to purchase your Mentor Subscription & apply', 'error');
+        navigate('login');
+        return;
+      }
+      openCheckout({
+        id: chosenPlan.id,
+        planId: chosenPlan.id,
+        title: `Mentor Verification Subscription: ${chosenPlan.name}`,
+        amount: chosenPlan.price,
+        type: 'mentor_application_sub',
+        applicationData: appPayload
+      });
+      return;
+    }
+
     setLoading(true);
     try {
       const res = await fetch('/api/mentors/apply', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          name: fullName.trim(),
-          email: email.trim(),
-          phone: phone.trim(),
-          city: city.trim(),
-          qualifications: qualifications.trim(),
-          targetExams: selectedExams.join(', '),
-          subjects: subjects.trim(),
-          experienceYears: Number(experienceYears) || 2,
-          hourlyRate: hourlyRate === '' ? 0 : Math.max(0, Number(hourlyRate)),
-          teachingBio: teachingBio.trim(),
-          proofLink: proofLink.trim()
-        })
+        body: JSON.stringify(appPayload)
       });
 
       const data = await res.json();
@@ -419,6 +455,44 @@ export default function BecomeMentorPage() {
                     </span>
                   </div>
 
+                  {/* Mandatory Mentor Subscription Plan Selection */}
+                  {mentorPlans.length > 0 && (
+                    <div className="p-4 rounded-2xl bg-indigo-50/60 border border-indigo-200 space-y-3">
+                      <div>
+                        <label className="block text-xs font-black text-zinc-900 uppercase tracking-wider">
+                          Select Mentor Subscription Plan (Required for Verification) *
+                        </label>
+                        <p className="text-[11px] text-zinc-600 mt-0.5">
+                          Choose a lead &amp; visibility plan. Paid plans activate immediately upon checkout for Admin verification.
+                        </p>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                        {mentorPlans.map(pl => {
+                          const active = selectedPlanId === pl.id;
+                          return (
+                            <button
+                              type="button"
+                              key={pl.id}
+                              onClick={() => setSelectedPlanId(pl.id)}
+                              className={`text-left p-3 rounded-xl border transition ${
+                                active ? 'bg-white border-[#5A4BDA] ring-2 ring-[#5A4BDA]/25 shadow-xs' : 'bg-white/70 border-zinc-200 hover:border-zinc-400'
+                              }`}
+                            >
+                              <div className="text-[10px] font-black uppercase text-[#5A4BDA]">{pl.badge}</div>
+                              <div className="text-xs font-extrabold text-zinc-950 mt-0.5">{pl.name}</div>
+                              <div className="text-sm font-black text-zinc-950 mt-1">
+                                {pl.price === 0 ? 'FREE (₹0)' : `₹${pl.price}/mo`}
+                              </div>
+                              <div className="text-[10px] text-zinc-500 mt-0.5">
+                                {pl.leadsLimit >= 9999 ? 'Unlimited Leads' : `${pl.leadsLimit} Student Leads`}
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
                   <button
                     type="submit"
                     disabled={loading}
@@ -431,7 +505,14 @@ export default function BecomeMentorPage() {
                       </span>
                     ) : (
                       <>
-                        <span>Submit Application for Admin Review</span>
+                        <span>
+                          {(() => {
+                            const p = mentorPlans.find(x => x.id === selectedPlanId);
+                            return p && p.price > 0
+                              ? `Buy ${p.name} (₹${p.price}) & Apply as Verified Mentor`
+                              : 'Submit Application for Admin Review';
+                          })()}
+                        </span>
                         <ArrowRight className="w-4 h-4" />
                       </>
                     )}

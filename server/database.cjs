@@ -495,6 +495,57 @@ function initDatabase() {
       expires_at TEXT,
       created_at TEXT
     );
+
+    CREATE TABLE IF NOT EXISTS test_series (
+      id TEXT PRIMARY KEY,
+      title TEXT NOT NULL,
+      exam TEXT NOT NULL,
+      description TEXT,
+      price INTEGER NOT NULL DEFAULT 0,
+      original_price INTEGER,
+      is_free INTEGER DEFAULT 0,
+      badge TEXT DEFAULT 'Test Series',
+      image_url TEXT,
+      creator_name TEXT DEFAULT 'StudySaathi Exam Board',
+      status TEXT DEFAULT 'active',
+      created_at TEXT
+    );
+
+    CREATE TABLE IF NOT EXISTS test_papers (
+      id TEXT PRIMARY KEY,
+      series_id TEXT NOT NULL,
+      title TEXT NOT NULL,
+      exam TEXT NOT NULL,
+      duration_minutes INTEGER DEFAULT 30,
+      marks_per_question INTEGER DEFAULT 4,
+      negative_marks REAL DEFAULT 1,
+      questions_json TEXT NOT NULL,
+      created_by TEXT DEFAULT 'Admin',
+      created_at TEXT
+    );
+
+    CREATE TABLE IF NOT EXISTS test_series_purchases (
+      id TEXT PRIMARY KEY,
+      user_email TEXT NOT NULL,
+      user_name TEXT,
+      series_id TEXT NOT NULL,
+      amount INTEGER DEFAULT 0,
+      payment_id TEXT,
+      created_at TEXT
+    );
+
+    CREATE TABLE IF NOT EXISTS test_series_attempts (
+      id TEXT PRIMARY KEY,
+      user_email TEXT NOT NULL,
+      user_name TEXT,
+      paper_id TEXT NOT NULL,
+      series_id TEXT NOT NULL,
+      score REAL NOT NULL,
+      total_marks INTEGER NOT NULL,
+      accuracy_pct INTEGER NOT NULL,
+      time_spent_sec INTEGER DEFAULT 0,
+      created_at TEXT
+    );
   `);
 
   // Safe schema migrations for existing SQLite databases
@@ -503,6 +554,9 @@ function initDatabase() {
   ensureColumn('users', 'phone', 'TEXT');
   ensureColumn('mentors', 'subscription_plan', "TEXT DEFAULT 'Free Starter'");
   ensureColumn('mentors', 'leads_remaining', 'INTEGER DEFAULT 5');
+  ensureColumn('mentor_applications', 'subscription_plan_id', 'TEXT');
+  ensureColumn('mentor_applications', 'subscription_plan_name', 'TEXT');
+  ensureColumn('mentor_applications', 'subscription_payment_id', 'TEXT');
 
   // Safe schema migrations for existing SQLite databases
   ensureColumn('notes', 'file_url', 'TEXT');

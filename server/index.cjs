@@ -2601,11 +2601,22 @@ app.get('/api/mentors', (req, res) => {
   res.json({ mentors });
 });
 
-// Submit Application to Become a Mentor (Careers section)
+// Submit Application to Become a Mentor (Careers section — requires Mentor Subscription)
 app.post('/api/mentors/apply', (req, res) => {
-  const { name, email, phone, city, qualifications, targetExams, subjects, experienceYears, hourlyRate, teachingBio, proofLink } = req.body;
+  const { name, email, phone, city, qualifications, targetExams, subjects, experienceYears, hourlyRate, teachingBio, proofLink, subscriptionPlanId, subscriptionPaymentId } = req.body;
   if (!name || !email || !targetExams || !subjects) {
     return res.status(400).json({ error: 'Name, email, target exams, and subjects are required' });
+  }
+
+  const planRow = subscriptionPlanId
+    ? db.prepare("SELECT * FROM subscription_plans WHERE id = ? AND audience = 'mentor'").get(subscriptionPlanId)
+    : db.prepare("SELECT * FROM subscription_plans WHERE audience = 'mentor' AND is_active = 1 ORDER BY price ASC LIMIT 1").get();
+
+  if (!planRow) {
+    return res.status(400).json({ error: 'Please select a valid Mentor Subscription Plan before applying.' });
+  }
+  if ((planRow.price || 0) > 0 && !subscriptionPaymentId) {
+    return res.status(400).json({ error: `Subscription payment is required for "${planRow.name}" (₹${planRow.price}).` });
   }
 
   // Check if already applied with pending status
@@ -2618,11 +2629,12 @@ app.post('/api/mentors/apply', (req, res) => {
   const dateStr = new Date().toISOString().split('T')[0];
 
   db.prepare(`
-    INSERT INTO mentor_applications (id, name, email, phone, city, qualifications, target_exams, subjects, experience_years, hourly_rate, teaching_bio, proof_link, status, applied_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)
+    INSERT INTO mentor_applications (id, name, email, phone, city, qualifications, target_exams, subjects, experience_years, hourly_rate, teaching_bio, proof_link, subscription_plan_id, subscription_plan_name, subscription_payment_id, status, applied_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)
   `).run(
     appId, name.trim(), email.trim(), phone || '', city || 'Delhi NCR', qualifications || 'Master Degree / Ranker',
-    targetExams, subjects, Number(experienceYears) || 2, (hourlyRate === '' || hourlyRate === undefined || hourlyRate === null) ? 0 : Math.max(0, Number(hourlyRate)), teachingBio || '', proofLink || '', dateStr
+    targetExams, subjects, Number(experienceYears) || 2, (hourlyRate === '' || hourlyRate === undefined || hourlyRate === null) ? 0 : Math.max(0, Number(hourlyRate)), teachingBio || '', proofLink || '',
+    planRow.id, planRow.name, subscriptionPaymentId || ('FREE-' + Date.now()), dateStr
   );
 
   // Log activity for Admin
@@ -2684,19 +2696,35 @@ app.put('/api/mentors/applications/:id/status', (req, res) => {
     }
 
     // 2. Add to mentors table if not already present
+    const planRow = appRecord.subscription_plan_id
+      ? db.prepare("SELECT * FROM subscription_plans WHERE id = ?").get(appRecord.subscription_plan_id)
+      : null;
+    const planName = planRow?.name || appRecord.subscription_plan_name || 'Free Starter';
+    const leadsLimit = planRow?.benefit_limit || 5;
+
     const mentorExists = db.prepare('SELECT id FROM mentors WHERE LOWER(email) = LOWER(?)').get(appRecord.email);
     if (!mentorExists) {
       const mentorId = 'MEN-' + Date.now();
       db.prepare(`
-        INSERT INTO mentors (id, user_id, name, email, avatar, title, bio, exams_taught, subjects_taught, experience_years, hourly_rate, rating, reviews_count, sessions_taken, is_verified, mode, available_days, status, created_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 5.0, 0, 0, 1, 'Online Live 1-on-1', 'Mon, Wed, Fri, Sat', 'active', date('now'))
+        INSERT INTO mentors (id, user_id, name, email, avatar, title, bio, exams_taught, subjects_taught, experience_years, hourly_rate, rating, reviews_count, sessions_taken, is_verified, mode, available_days, subscription_plan, leads_remaining, status, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 5.0, 0, 0, 1, 'Online Live 1-on-1', 'Mon, Wed, Fri, Sat', ?, ?, 'active', date('now'))
       `).run(
         mentorId, userId, appRecord.name, appRecord.email.toLowerCase(), avatar,
         appRecord.qualifications || 'Verified Mentor',
         appRecord.teaching_bio || `Dedicated educator for ${appRecord.target_exams}`,
         appRecord.target_exams, appRecord.subjects,
-        appRecord.experience_years || 2, (appRecord.hourly_rate !== undefined && appRecord.hourly_rate !== null) ? Math.max(0, Number(appRecord.hourly_rate)) : 0
+        appRecord.experience_years || 2, (appRecord.hourly_rate !== undefined && appRecord.hourly_rate !== null) ? Math.max(0, Number(appRecord.hourly_rate)) : 0,
+        planName, leadsLimit
       );
+    }
+
+    if (planRow) {
+      const now = new Date();
+      const expires = new Date(now.getTime() + (planRow.duration_days || 30) * 24 * 60 * 60 * 1000);
+      db.prepare(`
+        INSERT INTO mentor_subscriptions (id, mentor_email, plan_id, plan_name, price, leads_limit, leads_used, status, payment_id, starts_at, expires_at, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, 0, 'active', ?, ?, ?, datetime('now'))
+      `).run('MSUB-' + Date.now(), appRecord.email.toLowerCase(), planRow.id, planRow.name, planRow.price || 0, leadsLimit, appRecord.subscription_payment_id || 'APP-SUB', now.toISOString(), expires.toISOString());
     }
 
     db.prepare(`
@@ -3422,6 +3450,175 @@ app.put('/api/admin/subscriptions/:type/:id/status', (req, res) => {
 app.get('/api/admin/subscriptions', (req, res) => {
   const subscriptions = db.prepare('SELECT * FROM mentor_subscriptions ORDER BY rowid DESC').all();
   res.json({ subscriptions });
+});
+
+// ==========================================
+// 13. TEST SERIES & FULL TEST PAPER MAKER SYSTEM
+// ==========================================
+
+app.get('/api/test-series', (req, res) => {
+  const { exam, email } = req.query;
+  let query = "SELECT * FROM test_series WHERE status = 'active'";
+  const params = [];
+  if (exam && exam !== 'All Exams') {
+    query += ' AND LOWER(exam) LIKE LOWER(?)';
+    params.push(`%${exam}%`);
+  }
+  query += ' ORDER BY rowid DESC';
+  const rows = db.prepare(query).all(...params);
+  const paperCountStmt = db.prepare('SELECT COUNT(*) as cnt FROM test_papers WHERE series_id = ?');
+  const cleanEmail = String(email || '').trim().toLowerCase();
+  const boughtRows = cleanEmail
+    ? db.prepare('SELECT series_id FROM test_series_purchases WHERE LOWER(user_email) = ?').all(cleanEmail).map(r => r.series_id)
+    : [];
+
+  const series = rows.map(s => ({
+    ...s,
+    papersCount: paperCountStmt.get(s.id)?.cnt || 0,
+    isPurchased: Boolean(s.is_free || s.price === 0 || boughtRows.includes(s.id))
+  }));
+  res.json({ series });
+});
+
+app.post('/api/test-series', (req, res) => {
+  const { title, exam, description, price, originalPrice, badge, imageUrl, creatorName } = req.body || {};
+  if (!title || !String(title).trim() || !exam) {
+    return res.status(400).json({ error: 'Test Series title and exam category are required' });
+  }
+  const numPrice = Math.max(0, Math.round(Number(price) || 0));
+  const id = 'TS-' + Date.now();
+  db.prepare(`
+    INSERT INTO test_series (id, title, exam, description, price, original_price, is_free, badge, image_url, creator_name, status, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', datetime('now'))
+  `).run(
+    id,
+    String(title).trim(),
+    String(exam).trim(),
+    (description || '').trim(),
+    numPrice,
+    originalPrice ? Math.max(numPrice, Math.round(Number(originalPrice))) : null,
+    numPrice === 0 ? 1 : 0,
+    (badge || (numPrice === 0 ? 'FREE SERIES' : 'PRO SERIES')).trim(),
+    (imageUrl && imageUrl.trim()) ? imageUrl.trim() : 'https://images.unsplash.com/photo-1434030216411-0b793f4b4173?auto=format&fit=crop&w=600&q=80',
+    (creatorName || 'StudySaathi Exam Board').trim()
+  );
+
+  const created = db.prepare('SELECT * FROM test_series WHERE id = ?').get(id);
+  res.status(201).json({ success: true, series: { ...created, papersCount: 0 } });
+});
+
+app.delete('/api/test-series/:id', (req, res) => {
+  db.prepare('DELETE FROM test_papers WHERE series_id = ?').run(req.params.id);
+  db.prepare('DELETE FROM test_series WHERE id = ?').run(req.params.id);
+  res.json({ success: true });
+});
+
+app.get('/api/test-series/:id/papers', (req, res) => {
+  const rows = db.prepare('SELECT * FROM test_papers WHERE series_id = ? ORDER BY rowid ASC').all(req.params.id);
+  const papers = rows.map(p => {
+    let questions = [];
+    try { questions = p.questions_json ? JSON.parse(p.questions_json) : []; } catch {}
+    return {
+      ...p,
+      questions,
+      totalMarks: questions.length * (p.marks_per_question || 4)
+    };
+  });
+  res.json({ papers });
+});
+
+app.post('/api/test-series/:id/papers', (req, res) => {
+  const { title, exam, durationMinutes, marksPerQuestion, negativeMarks, questions, createdBy } = req.body || {};
+  const series = db.prepare('SELECT * FROM test_series WHERE id = ?').get(req.params.id);
+  if (!series) return res.status(404).json({ error: 'Test series not found' });
+  if (!title || !String(title).trim() || !Array.isArray(questions) || questions.length === 0) {
+    return res.status(400).json({ error: 'Paper title and at least 1 question are required' });
+  }
+
+  const id = 'TP-' + Date.now();
+  db.prepare(`
+    INSERT INTO test_papers (id, series_id, title, exam, duration_minutes, marks_per_question, negative_marks, questions_json, created_by, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
+  `).run(
+    id,
+    series.id,
+    String(title).trim(),
+    (exam || series.exam).trim(),
+    Math.max(5, Number(durationMinutes) || 30),
+    Math.max(1, Number(marksPerQuestion) || 4),
+    Math.max(0, Number(negativeMarks) || 0),
+    JSON.stringify(questions),
+    (createdBy || 'Admin').trim()
+  );
+
+  res.status(201).json({
+    success: true,
+    paper: {
+      id,
+      series_id: series.id,
+      title: String(title).trim(),
+      exam: (exam || series.exam).trim(),
+      duration_minutes: Math.max(5, Number(durationMinutes) || 30),
+      marks_per_question: Math.max(1, Number(marksPerQuestion) || 4),
+      negative_marks: Math.max(0, Number(negativeMarks) || 0),
+      questions
+    }
+  });
+});
+
+app.delete('/api/test-papers/:id', (req, res) => {
+  db.prepare('DELETE FROM test_papers WHERE id = ?').run(req.params.id);
+  res.json({ success: true });
+});
+
+app.post('/api/test-series/purchase', (req, res) => {
+  const { userEmail, userName, seriesId, amount, paymentId } = req.body || {};
+  if (!userEmail || !seriesId) return res.status(400).json({ error: 'Email and Test Series ID are required' });
+  const id = 'TSP-' + Date.now();
+  db.prepare(`
+    INSERT INTO test_series_purchases (id, user_email, user_name, series_id, amount, payment_id, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, datetime('now'))
+  `).run(id, String(userEmail).trim().toLowerCase(), userName || 'Student', seriesId, Number(amount) || 0, paymentId || ('TSP-' + Date.now()));
+  createNotification({
+    targetEmail: String(userEmail).trim().toLowerCase(),
+    message: `Test Series unlocked! Open Test Series to start practicing.`,
+    linkPage: 'test-series'
+  });
+  res.status(201).json({ success: true });
+});
+
+app.post('/api/test-papers/:id/submit', (req, res) => {
+  const { userEmail, userName, answers, timeSpentSec } = req.body || {};
+  const paper = db.prepare('SELECT * FROM test_papers WHERE id = ?').get(req.params.id);
+  if (!paper) return res.status(404).json({ error: 'Test paper not found' });
+
+  let questions = [];
+  try { questions = JSON.parse(paper.questions_json || '[]'); } catch {}
+  const marksPerQ = paper.marks_per_question || 4;
+  const negMarks = paper.negative_marks || 0;
+
+  let correct = 0;
+  let wrong = 0;
+  let skipped = 0;
+  questions.forEach((q, idx) => {
+    const ans = answers?.[idx];
+    if (ans === undefined || ans === null) skipped++;
+    else if (Number(ans) === Number(q.correctAnswerIndex)) correct++;
+    else wrong++;
+  });
+
+  const score = Number((correct * marksPerQ - wrong * negMarks).toFixed(2));
+  const totalMarks = questions.length * marksPerQ;
+  const accuracy = questions.length > 0 ? Math.round((correct / questions.length) * 100) : 0;
+
+  if (userEmail) {
+    db.prepare(`
+      INSERT INTO test_series_attempts (id, user_email, user_name, paper_id, series_id, score, total_marks, accuracy_pct, time_spent_sec, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
+    `).run('TSA-' + Date.now(), String(userEmail).trim().toLowerCase(), userName || 'Student', paper.id, paper.series_id, score, totalMarks, accuracy, Number(timeSpentSec) || 0);
+  }
+
+  res.json({ success: true, correct, wrong, skipped, score, totalMarks, accuracy });
 });
 
 // Serve static compiled frontends for production hosting (Student at / and Admin at /admin)

@@ -210,6 +210,16 @@ export default function Navbar() {
               PYQs
             </button>
             <button
+              onClick={() => navigate('test-series')}
+              className={`px-2.5 py-2 rounded-lg transition whitespace-nowrap ${
+                currentPage === 'test-series'
+                  ? 'text-[#5A4BDA] font-extrabold bg-indigo-50'
+                  : 'text-slate-700 hover:text-[#5A4BDA] hover:bg-slate-50'
+              }`}
+            >
+              Test Series
+            </button>
+            <button
               onClick={() => navigate('store')}
               className={`px-2.5 py-2 rounded-lg transition whitespace-nowrap flex items-center gap-1.5 ${
                 currentPage === 'store'
@@ -550,6 +560,7 @@ export default function Navbar() {
             { id: 'ncert', label: 'NCERT Hub & Tests' },
             { id: 'current-affairs', label: 'News & Media' },
             { id: 'pyqs', label: 'PYQs' },
+            { id: 'test-series', label: 'Test Series' },
             { id: 'store', label: 'Saathi Store (New & Used Stationery)' },
             { id: 'community', label: 'Study Community & Groups' },
             { id: 'study-materials', label: 'Free Study Materials' },

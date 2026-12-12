@@ -98,6 +98,25 @@ export default function AdminDashboardPage({ standalone = false }) {
   const [adminSubscriptions, setAdminSubscriptions] = useState([]);
   const [adminPlans, setAdminPlans] = useState([]);
   const [adminStudentSubs, setAdminStudentSubs] = useState([]);
+  const [testSeriesList, setTestSeriesList] = useState([]);
+  const [selectedSeriesForPapers, setSelectedSeriesForPapers] = useState('');
+  const [seriesPapersList, setSeriesPapersList] = useState([]);
+  const [newSeries, setNewSeries] = useState({
+    title: '',
+    examCategory: 'UPSC CSE',
+    description: '',
+    price: 199,
+    totalTests: 5
+  });
+  const [newPaper, setNewPaper] = useState({
+    title: '',
+    durationMinutes: 30,
+    marksPerQuestion: 2,
+    negativeMarks: 0.66
+  });
+  const [paperQuestions, setPaperQuestions] = useState([
+    { question: '', options: ['', '', '', ''], correctAnswerIndex: 0, explanation: '' }
+  ]);
   const [planAudience, setPlanAudience] = useState('mentor');
   const [planName, setPlanName] = useState('');
   const [planPrice, setPlanPrice] = useState('');
@@ -314,6 +333,21 @@ export default function AdminDashboardPage({ standalone = false }) {
         const pRes = await fetch('/api/pyqs');
         const pData = await pRes.json();
         setPyqsList(pData.pyqs || []);
+      } else if (activeMenu === 'Test Series') {
+        const tsRes = await fetch('/api/test-series');
+        const tsData = await tsRes.json();
+        const series = tsData.series || [];
+        setTestSeriesList(series);
+        if (series.length > 0 && !selectedSeriesForPapers) {
+          setSelectedSeriesForPapers(series[0].id);
+          const ppRes = await fetch(`/api/test-series/${series[0].id}/papers`);
+          const ppData = await ppRes.json();
+          setSeriesPapersList(ppData.papers || []);
+        } else if (selectedSeriesForPapers) {
+          const ppRes = await fetch(`/api/test-series/${selectedSeriesForPapers}/papers`);
+          const ppData = await ppRes.json();
+          setSeriesPapersList(ppData.papers || []);
+        }
       } else if (activeMenu === 'Study Materials') {
         const smRes = await fetch('/api/admin/study-materials');
         const smData = await smRes.json();
@@ -1130,6 +1164,7 @@ export default function AdminDashboardPage({ standalone = false }) {
     { title: 'Current Affairs', icon: Calendar },
     { title: 'Subscriptions', icon: Award },
     { title: 'PYQs', icon: HelpCircle },
+    { title: 'Test Series', icon: FileText },
     { title: 'Study Materials', icon: FolderOpen },
     { title: 'Orders & Sales', icon: ShoppingCart },
     { title: 'Payments', icon: DollarSign },
@@ -3564,6 +3599,363 @@ export default function AdminDashboardPage({ standalone = false }) {
                   ))}
                 </div>
               )}
+            </div>
+          )}
+
+          {/* SECTION 8C-2: TEST SERIES & FULL TEST PAPER MAKER */}
+          {activeMenu === 'Test Series' && (
+            <div className="space-y-6 animate-in fade-in">
+              {/* Create Test Series */}
+              <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-4">
+                <div>
+                  <h2 className="text-xl font-bold text-slate-900">Create Test Series (All Competitive &amp; Board Exams)</h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Publish paid or free test series packages for UPSC, JEE, NEET, SSC, Banking, Defense, GATE, and Boards.
+                  </p>
+                </div>
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    if (!newSeries.title.trim()) return;
+                    try {
+                      const res = await fetch('/api/test-series', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                          title: newSeries.title,
+                          exam: newSeries.examCategory,
+                          description: newSeries.description,
+                          price: newSeries.price
+                        })
+                      });
+                      const data = await res.json();
+                      if (!res.ok) throw new Error(data.error || 'Failed to create test series');
+                      showToast('Test Series published!');
+                      setNewSeries({ title: '', examCategory: 'UPSC CSE', description: '', price: 199, totalTests: 5 });
+                      loadAllAdminData();
+                    } catch (err) {
+                      showToast(err.message, 'error');
+                    }
+                  }}
+                  className="grid grid-cols-1 md:grid-cols-3 gap-3"
+                >
+                  <input
+                    type="text"
+                    required
+                    placeholder="Test Series Title (e.g. UPSC Prelims 2026 GS Full Mock)"
+                    value={newSeries.title}
+                    onChange={(e) => setNewSeries({ ...newSeries, title: e.target.value })}
+                    className="md:col-span-2 px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium outline-none focus:border-black"
+                  />
+                  <select
+                    value={newSeries.examCategory}
+                    onChange={(e) => setNewSeries({ ...newSeries, examCategory: e.target.value })}
+                    className="px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold outline-none focus:border-black"
+                  >
+                    {['UPSC CSE', 'JEE Main & Adv', 'NEET UG', 'SSC CGL', 'Banking', 'Defense', 'IIT JAM', 'GATE', 'Boards & Foundation', 'State PCS'].map((c) => (
+                      <option key={c} value={c}>{c}</option>
+                    ))}
+                  </select>
+                  <input
+                    type="number"
+                    min="0"
+                    placeholder="Price (₹, 0 = Free)"
+                    value={newSeries.price}
+                    onChange={(e) => setNewSeries({ ...newSeries, price: Number(e.target.value) })}
+                    className="px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium outline-none focus:border-black"
+                  />
+                  <input
+                    type="number"
+                    min="1"
+                    placeholder="Target Total Tests"
+                    value={newSeries.totalTests}
+                    onChange={(e) => setNewSeries({ ...newSeries, totalTests: Number(e.target.value) })}
+                    className="px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium outline-none focus:border-black"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Short description / syllabus coverage"
+                    value={newSeries.description}
+                    onChange={(e) => setNewSeries({ ...newSeries, description: e.target.value })}
+                    className="px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium outline-none focus:border-black"
+                  />
+                  <div className="md:col-span-3 flex justify-end">
+                    <button
+                      type="submit"
+                      className="px-5 py-2.5 bg-[#5A4BDA] hover:bg-[#493bc7] text-white text-xs font-bold rounded-xl transition flex items-center gap-1.5"
+                    >
+                      <Plus className="w-4 h-4" />
+                      <span>Publish Test Series</span>
+                    </button>
+                  </div>
+                </form>
+
+                {/* Existing Series List */}
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 pt-2">
+                  {testSeriesList.map((ts) => (
+                    <div
+                      key={ts.id}
+                      className={`p-4 rounded-2xl border transition cursor-pointer ${
+                        selectedSeriesForPapers === ts.id ? 'border-[#5A4BDA] bg-indigo-50/40' : 'border-slate-200 bg-slate-50/60 hover:border-slate-300'
+                      }`}
+                      onClick={async () => {
+                        setSelectedSeriesForPapers(ts.id);
+                        const ppRes = await fetch(`/api/test-series/${ts.id}/papers`);
+                        const ppData = await ppRes.json();
+                        setSeriesPapersList(ppData.papers || []);
+                      }}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded bg-black text-white">{ts.exam || ts.examCategory}</span>
+                          <h3 className="text-sm font-bold text-slate-900 mt-2">{ts.title}</h3>
+                          <p className="text-xs text-slate-500 mt-0.5 line-clamp-2">{ts.description || 'Comprehensive exam mock test series'}</p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={async (e) => {
+                            e.stopPropagation();
+                            const res = await fetch(`/api/test-series/${ts.id}`, { method: 'DELETE' });
+                            if (res.ok) {
+                              showToast('Test Series deleted');
+                              if (selectedSeriesForPapers === ts.id) setSelectedSeriesForPapers('');
+                              loadAllAdminData();
+                            }
+                          }}
+                          className="p-1.5 text-slate-400 hover:text-red-600 rounded-lg"
+                          title="Delete Test Series"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                      <div className="flex items-center justify-between text-xs font-bold text-slate-700 mt-3 pt-2 border-t border-slate-200/70">
+                        <span>{ts.price > 0 ? `₹${ts.price}` : 'FREE'}</span>
+                        <span>{ts.papersCount || 0} Papers</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Full Test Paper Maker */}
+              <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-5">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-xl font-bold text-slate-900">Test Paper Maker</h2>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      Build timed MCQ papers with custom marking, negative marks, and detailed explanations.
+                    </p>
+                  </div>
+                  <select
+                    value={selectedSeriesForPapers}
+                    onChange={async (e) => {
+                      const sid = e.target.value;
+                      setSelectedSeriesForPapers(sid);
+                      if (sid) {
+                        const ppRes = await fetch(`/api/test-series/${sid}/papers`);
+                        const ppData = await ppRes.json();
+                        setSeriesPapersList(ppData.papers || []);
+                      } else {
+                        setSeriesPapersList([]);
+                      }
+                    }}
+                    className="px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold outline-none"
+                  >
+                    <option value="">Select Test Series...</option>
+                    {testSeriesList.map((ts) => (
+                      <option key={ts.id} value={ts.id}>{ts.title} ({ts.exam || ts.examCategory})</option>
+                    ))}
+                  </select>
+                </div>
+
+                {selectedSeriesForPapers ? (
+                  <form
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      const validQs = paperQuestions.filter((item) => item.question.trim() && item.options.every((o) => o.trim()));
+                      if (!newPaper.title.trim() || validQs.length === 0) {
+                        showToast('Enter paper title and at least one complete MCQ with 4 options.', 'error');
+                        return;
+                      }
+                      try {
+                        const res = await fetch(`/api/test-series/${selectedSeriesForPapers}/papers`, {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({ ...newPaper, questions: validQs })
+                        });
+                        const data = await res.json();
+                        if (!res.ok) throw new Error(data.error || 'Failed to publish paper');
+                        showToast('Test Paper published!');
+                        setNewPaper({ title: '', durationMinutes: 30, marksPerQuestion: 2, negativeMarks: 0.66 });
+                        setPaperQuestions([{ question: '', options: ['', '', '', ''], correctAnswerIndex: 0, explanation: '' }]);
+                        loadAllAdminData();
+                      } catch (err) {
+                        showToast(err.message, 'error');
+                      }
+                    }}
+                    className="space-y-4"
+                  >
+                    <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+                      <input
+                        type="text"
+                        required
+                        placeholder="Paper Title (e.g. Mock Test 01 - Full Syllabus)"
+                        value={newPaper.title}
+                        onChange={(e) => setNewPaper({ ...newPaper, title: e.target.value })}
+                        className="md:col-span-2 px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium outline-none focus:border-black"
+                      />
+                      <input
+                        type="number"
+                        min="5"
+                        placeholder="Duration (mins)"
+                        value={newPaper.durationMinutes}
+                        onChange={(e) => setNewPaper({ ...newPaper, durationMinutes: Number(e.target.value) })}
+                        className="px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium outline-none focus:border-black"
+                      />
+                      <div className="grid grid-cols-2 gap-2">
+                        <input
+                          type="number"
+                          step="0.5"
+                          min="1"
+                          title="Marks per Question"
+                          placeholder="+Marks"
+                          value={newPaper.marksPerQuestion}
+                          onChange={(e) => setNewPaper({ ...newPaper, marksPerQuestion: Number(e.target.value) })}
+                          className="px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold outline-none"
+                        />
+                        <input
+                          type="number"
+                          step="0.01"
+                          min="0"
+                          title="Negative Marks"
+                          placeholder="-Neg"
+                          value={newPaper.negativeMarks}
+                          onChange={(e) => setNewPaper({ ...newPaper, negativeMarks: Number(e.target.value) })}
+                          className="px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold outline-none"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="space-y-3">
+                      {paperQuestions.map((pq, qIdx) => (
+                        <div key={qIdx} className="p-4 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-3">
+                          <div className="flex items-center justify-between">
+                            <span className="text-xs font-extrabold text-slate-900">Question {qIdx + 1}</span>
+                            {paperQuestions.length > 1 && (
+                              <button
+                                type="button"
+                                onClick={() => setPaperQuestions(paperQuestions.filter((_, i) => i !== qIdx))}
+                                className="text-xs font-bold text-red-600 hover:underline"
+                              >
+                                Remove
+                              </button>
+                            )}
+                          </div>
+                          <input
+                            type="text"
+                            placeholder="Enter question statement..."
+                            value={pq.question}
+                            onChange={(e) => {
+                              const next = [...paperQuestions];
+                              next[qIdx].question = e.target.value;
+                              setPaperQuestions(next);
+                            }}
+                            className="w-full px-3.5 py-2 bg-white border border-slate-200 rounded-xl text-sm outline-none focus:border-black"
+                          />
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                            {pq.options.map((opt, oIdx) => (
+                              <div key={oIdx} className="flex items-center gap-2">
+                                <input
+                                  type="radio"
+                                  name={`correct-${qIdx}`}
+                                  checked={pq.correctAnswerIndex === oIdx}
+                                  onChange={() => {
+                                    const next = [...paperQuestions];
+                                    next[qIdx].correctAnswerIndex = oIdx;
+                                    setPaperQuestions(next);
+                                  }}
+                                />
+                                <input
+                                  type="text"
+                                  placeholder={`Option ${String.fromCharCode(65 + oIdx)}`}
+                                  value={opt}
+                                  onChange={(e) => {
+                                    const next = [...paperQuestions];
+                                    next[qIdx].options[oIdx] = e.target.value;
+                                    setPaperQuestions(next);
+                                  }}
+                                  className="flex-1 px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs outline-none focus:border-black"
+                                />
+                              </div>
+                            ))}
+                          </div>
+                          <input
+                            type="text"
+                            placeholder="Detailed solution / explanation (shown after submit)..."
+                            value={pq.explanation}
+                            onChange={(e) => {
+                              const next = [...paperQuestions];
+                              next[qIdx].explanation = e.target.value;
+                              setPaperQuestions(next);
+                            }}
+                            className="w-full px-3.5 py-2 bg-white border border-slate-200 rounded-xl text-xs outline-none focus:border-black"
+                          />
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <button
+                        type="button"
+                        onClick={() => setPaperQuestions([...paperQuestions, { question: '', options: ['', '', '', ''], correctAnswerIndex: 0, explanation: '' }])}
+                        className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-900 text-xs font-bold rounded-xl transition flex items-center gap-1.5"
+                      >
+                        <Plus className="w-4 h-4" />
+                        <span>Add Question</span>
+                      </button>
+                      <button
+                        type="submit"
+                        className="px-5 py-2.5 bg-black hover:bg-zinc-800 text-white text-xs font-bold rounded-xl transition"
+                      >
+                        Publish Test Paper ({paperQuestions.length} Qs)
+                      </button>
+                    </div>
+                  </form>
+                ) : (
+                  <p className="text-xs text-slate-500">Create or select a Test Series above to add MCQ Test Papers.</p>
+                )}
+
+                {/* Existing Papers in Selected Series */}
+                {seriesPapersList.length > 0 && (
+                  <div className="pt-4 border-t border-slate-200 space-y-2">
+                    <h3 className="text-sm font-bold text-slate-900">Published Papers ({seriesPapersList.length})</h3>
+                    {seriesPapersList.map((p) => (
+                      <div key={p.id} className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                        <div>
+                          <span className="font-bold text-slate-900">{p.title}</span>
+                          <span className="text-slate-500 ml-2">
+                            {p.duration_minutes || p.durationMinutes}m • +{p.marks_per_question || p.marksPerQuestion} / -{p.negative_marks ?? p.negativeMarks ?? 0} • {(p.questions || []).length} Qs
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const res = await fetch(`/api/test-papers/${p.id}`, { method: 'DELETE' });
+                            if (res.ok) {
+                              showToast('Paper deleted');
+                              loadAllAdminData();
+                            }
+                          }}
+                          className="p-1.5 text-slate-400 hover:text-red-600 rounded-lg"
+                          title="Delete Paper"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
           )}
 

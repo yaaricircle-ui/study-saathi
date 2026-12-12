@@ -227,6 +227,75 @@ export default function PaymentModal() {
           return;
         }
 
+        // 0C. Test Series Purchase Payment
+        if (paymentItem.type === 'test_series') {
+          const res = await fetch('/api/test-series/purchase', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              userEmail: effectiveEmail,
+              userName: effectiveName || effectiveEmail.split('@')[0],
+              seriesId: paymentItem.id,
+              amount: paymentItem.amount,
+              paymentId: gatewayTxId || ('TSP-' + Date.now())
+            })
+          });
+          const data = await res.json();
+          if (!res.ok || !data.success) {
+            setIsProcessing(false);
+            showToast(data.error || 'Test Series unlock failed', 'error');
+            return;
+          }
+          setIsProcessing(false);
+          setIsSuccess(true);
+          setCompletedOrder({
+            id: gatewayTxId || ('TSP-' + Date.now().toString().slice(-6)),
+            userName: effectiveName || effectiveEmail.split('@')[0],
+            userEmail: effectiveEmail,
+            resourceTitle: paymentItem.title,
+            amount: paymentItem.amount,
+            status: 'Unlocked',
+            date: new Date().toISOString().split('T')[0],
+            type: 'test_series'
+          });
+          triggerConfetti();
+          if (refreshNotifications) refreshNotifications();
+          return;
+        }
+
+        // 0D. Mentor Application Subscription Payment
+        if (paymentItem.type === 'mentor_application_sub' && paymentItem.applicationData) {
+          const res = await fetch('/api/mentors/apply', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              ...paymentItem.applicationData,
+              subscriptionPaymentId: gatewayTxId || ('MSUB-' + Date.now())
+            })
+          });
+          const data = await res.json();
+          if (!res.ok || !data.success) {
+            setIsProcessing(false);
+            showToast(data.error || 'Mentor application submission failed', 'error');
+            return;
+          }
+          setIsProcessing(false);
+          setIsSuccess(true);
+          setCompletedOrder({
+            id: data.applicationId || ('APP-' + Date.now().toString().slice(-6)),
+            userName: effectiveName || effectiveEmail.split('@')[0],
+            userEmail: effectiveEmail,
+            resourceTitle: paymentItem.title,
+            amount: paymentItem.amount,
+            status: 'Submitted for Admin Approval',
+            date: new Date().toISOString().split('T')[0],
+            type: 'mentor_application_sub'
+          });
+          triggerConfetti();
+          if (refreshNotifications) refreshNotifications();
+          return;
+        }
+
         // 1. Mentor Class Booking Payment
         if (paymentItem.type === 'mentor_booking' && paymentItem.bookingData) {
           const res = await fetch('/api/mentors/book', {

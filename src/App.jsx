@@ -25,6 +25,7 @@ import StudyMaterialsPage from './pages/StudyMaterialsPage';
 import SupportPage from './pages/SupportPage';
 import ClassesPage from './pages/ClassesPage';
 import SaathiStorePage from './pages/SaathiStorePage';
+import TestSeriesPage from './pages/TestSeriesPage';
 import { getAdminPortalUrl } from './config/portals';
 import { ArrowLeft } from 'lucide-react';
 
@@ -73,6 +74,8 @@ export default function App() {
         return <ClassesPage />;
       case 'store':
         return <SaathiStorePage />;
+      case 'test-series':
+        return <TestSeriesPage />;
       case 'admin':
         return (
           <div className="min-h-[60vh] flex items-center justify-center p-6">
@@ -137,7 +140,7 @@ export default function App() {
       {!isAdmin && <Navbar />}
 
       <div className="flex-1">
-        {['notes', 'note-detail', 'ncert', 'current-affairs', 'pyqs', 'store', 'community', 'study-materials', 'sell-notes', 'profile', 'ai-tools'].includes(currentPage) && (
+        {['notes', 'note-detail', 'ncert', 'current-affairs', 'pyqs', 'store', 'test-series', 'community', 'study-materials', 'sell-notes', 'profile', 'ai-tools'].includes(currentPage) && (
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4">
             <button
               onClick={() => goBack()}
