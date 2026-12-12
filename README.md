@@ -89,25 +89,4 @@ The backend is powered by **Node.js + Express 5** using **`better-sqlite3`** run
 10. **Platform Settings (`Settings`)**:
     * Edit platform name, commission rate, and maintenance mode with persistent SQLite storage.
 
----
 
-## 🚀 How to Run the Application
-
-```powershell
-# Run both Backend API (Port 5000) and Frontend Vite (Port 5173) simultaneously:
-npm run dev
-```
-
-* **Frontend Client**: `http://localhost:5173/`
-* **Local Network IP (Phone / Partner Access)**: `http://10.239.229.163:5173/`
-* **Backend SQLite API**: `http://localhost:5000/`
-
----
-
-## 🔑 Seeded Demo Credentials
-
-| Persona | Email | Password |
-|---|---|---|
-| **Super Admin** | `admin@studysaathi.com` | `admin123` |
-| **Verified Seller** | `riya.seller@studysaathi.com` | `seller123` |
-| **Student Aspirant** | `aman.student@aspirant.org` | `student123` |
