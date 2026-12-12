@@ -6,9 +6,6 @@ const AppContext = createContext();
 export function AppProvider({ children, storagePrefix = 'studysaathi' }) {
   const userStorageKey = `${storagePrefix}_user`;
   const tokenStorageKey = `${storagePrefix}_token`;
-  const cartStorageKey = user?.email
-    ? `${storagePrefix}_cart_${user.email.toLowerCase()}`
-    : `${storagePrefix}_cart_guest`;
 
   const [currentPage, setCurrentPage] = useState('home');
   const [history, setHistory] = useState(['home']);
@@ -21,6 +18,9 @@ export function AppProvider({ children, storagePrefix = 'studysaathi' }) {
       return null;
     }
   });
+  const cartStorageKey = user?.email
+    ? `${storagePrefix}_cart_${user.email.toLowerCase()}`
+    : `${storagePrefix}_cart_guest`;
   const [authToken, setAuthToken] = useState(() => {
     try {
       return localStorage.getItem(tokenStorageKey) || '';
