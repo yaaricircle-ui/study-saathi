@@ -378,7 +378,17 @@ export default function Navbar() {
                     )}
                   </div>
                   <div className="max-h-72 overflow-y-auto divide-y divide-zinc-50">
-                    {notifications.length === 0 ? (
+                    {!user ? (
+                      <div className="px-4 py-8 text-center space-y-2.5">
+                        <p className="text-xs text-zinc-500">Sign in to view your personal notifications &amp; order alerts.</p>
+                        <button
+                          onClick={() => { setNotifDropdownOpen(false); navigate('login'); }}
+                          className="px-4 py-1.5 bg-[#5A4BDA] text-white rounded-xl text-xs font-bold"
+                        >
+                          Sign In
+                        </button>
+                      </div>
+                    ) : notifications.length === 0 ? (
                       <div className="px-4 py-8 text-center text-xs text-zinc-400">
                         No notifications right now. Activity alerts will appear here.
                       </div>
@@ -407,7 +417,14 @@ export default function Navbar() {
 
             {/* Cart Button */}
             <button
-              onClick={() => setCartOpen(true)}
+              onClick={() => {
+                if (!user) {
+                  showToast('Please sign in to view your cart & place orders', 'error');
+                  navigate('login');
+                  return;
+                }
+                setCartOpen(true);
+              }}
               className="p-2 text-slate-600 hover:text-[#5A4BDA] hover:bg-indigo-50 rounded-xl relative transition"
               title="Cart"
             >

@@ -80,6 +80,7 @@ export default function PaymentModal() {
     refreshNotifications,
     user,
     setUser,
+    authToken,
     navigate
   } = useApp();
 
@@ -237,7 +238,10 @@ export default function PaymentModal() {
         // 3. Notes / Cart Purchase Order
         const response = await fetch('/api/orders', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            ...(authToken ? { Authorization: `Bearer ${authToken}` } : {})
+          },
           body: JSON.stringify({
             userId: user?.id || '',
             userName: effectiveName || effectiveEmail.split('@')[0],

@@ -6,7 +6,9 @@ const AppContext = createContext();
 export function AppProvider({ children, storagePrefix = 'studysaathi' }) {
   const userStorageKey = `${storagePrefix}_user`;
   const tokenStorageKey = `${storagePrefix}_token`;
-  const cartStorageKey = `${storagePrefix}_cart`;
+  const cartStorageKey = user?.email
+    ? `${storagePrefix}_cart_${user.email.toLowerCase()}`
+    : `${storagePrefix}_cart_guest`;
 
   const [currentPage, setCurrentPage] = useState('home');
   const [history, setHistory] = useState(['home']);
@@ -76,14 +78,7 @@ export function AppProvider({ children, storagePrefix = 'studysaathi' }) {
       window.scrollTo({ top: 0, behavior: 'instant' });
     }
   };
-  const [cart, setCart] = useState(() => {
-    try {
-      const saved = localStorage.getItem(cartStorageKey);
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
+  const [cart, setCart] = useState([]);
   const [cartOpen, setCartOpen] = useState(false);
   const [paymentModalOpen, setPaymentModalOpen] = useState(false);
   const [paymentItem, setPaymentItem] = useState(null);
@@ -91,20 +86,41 @@ export function AppProvider({ children, storagePrefix = 'studysaathi' }) {
   const [notifications, setNotifications] = useState([]);
   const [quickActionModal, setQuickActionModal] = useState(null);
 
+  // Load user-specific cart when user logs in; clear cart when logged out
   useEffect(() => {
+    if (!user?.email) {
+      setCart([]);
+      setCartOpen(false);
+      return;
+    }
+    try {
+      const saved = localStorage.getItem(cartStorageKey);
+      setCart(saved ? JSON.parse(saved) : []);
+    } catch {
+      setCart([]);
+    }
+  }, [user?.email, cartStorageKey]);
+
+  useEffect(() => {
+    if (!user?.email) return;
     try {
       localStorage.setItem(cartStorageKey, JSON.stringify(cart));
     } catch (e) {
       console.error(e);
     }
-  }, [cart, cartStorageKey]);
+  }, [cart, cartStorageKey, user?.email]);
 
   const refreshNotifications = async () => {
+    if (!user?.email) {
+      setNotifications([]);
+      return;
+    }
     try {
       const params = new URLSearchParams();
-      if (user?.email) params.append('email', user.email);
+      params.append('email', user.email);
       if (user?.role) params.append('role', user.role);
-      const res = await fetch(`/api/notifications?${params.toString()}`);
+      const headers = authToken ? { Authorization: `Bearer ${authToken}` } : {};
+      const res = await fetch(`/api/notifications?${params.toString()}`, { headers });
       if (res.ok) {
         const data = await res.json();
         setNotifications(data.notifications || []);
@@ -119,12 +135,16 @@ export function AppProvider({ children, storagePrefix = 'studysaathi' }) {
   }, [user?.email, user?.role]);
 
   const markAllNotificationsRead = async () => {
+    if (!user?.email) return;
     setNotifications(prev => prev.map(n => ({ ...n, read: true })));
     try {
       await fetch('/api/notifications/read-all', {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: user?.email || '', role: user?.role || 'student' })
+        headers: {
+          'Content-Type': 'application/json',
+          ...(authToken ? { Authorization: `Bearer ${authToken}` } : {})
+        },
+        body: JSON.stringify({ email: user.email, role: user.role || 'student' })
       });
     } catch (e) {
       console.error(e);
@@ -132,19 +152,24 @@ export function AppProvider({ children, storagePrefix = 'studysaathi' }) {
   };
 
   const addToCart = (note) => {
+    if (!user) {
+      showToast('Please sign in to add items to your cart', 'error');
+      navigate('login');
+      return;
+    }
     if (cart.some(item => item.id === note.id)) {
-      showToast('Note is already in your cart!', 'info');
+      showToast('Item is already in your cart!', 'info');
       setCartOpen(true);
       return;
     }
     setCart(prev => [...prev, {
       id: note.id,
       title: note.title,
-      exam: note.exam,
-      subject: note.subject,
+      exam: note.exam || note.category,
+      subject: note.subject || note.condition,
       price: note.price,
       format: note.format || 'PDF',
-      coverImage: note.coverImage
+      coverImage: note.coverImage || note.image_url
     }]);
     showToast(`Added "${note.title}" to cart!`);
     setCartOpen(true);
@@ -158,6 +183,12 @@ export function AppProvider({ children, storagePrefix = 'studysaathi' }) {
   const clearCart = () => setCart([]);
 
   const openCheckout = (item = null) => {
+    if (!user) {
+      showToast('Please sign in to place an order or make a payment', 'error');
+      setCartOpen(false);
+      navigate('login');
+      return;
+    }
     setPaymentItem(item || (cart.length > 0 ? {
       title: cart.length === 1 ? cart[0].title : `${cart.length} Study Resources Bundle`,
       amount: cart.reduce((sum, i) => sum + i.price, 0),

@@ -982,15 +982,26 @@ app.post('/api/notes', upload.single('file'), (req, res) => {
 // ==========================================
 
 app.post('/api/orders', (req, res) => {
+  const authHeader = req.headers.authorization || '';
+  const bearerToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+  const tokenUser = bearerToken ? db.verifySessionToken(bearerToken) : null;
+
   const { userId, userName, userEmail, resourceTitle, resourceId, amount, paymentMethod } = req.body;
-  if (!userEmail && !userId) {
-    return res.status(400).json({ error: 'Please sign in before placing an order.' });
+  const effectiveId = tokenUser?.id || userId;
+  const effectiveEmail = tokenUser?.email || userEmail;
+
+  if (!effectiveEmail && !effectiveId) {
+    return res.status(401).json({ error: 'Authentication required. Please sign in before placing an order.' });
   }
 
   const numAmount = Math.max(0, Number(amount) || 0);
-  const buyer = userId
-    ? db.prepare('SELECT * FROM users WHERE id = ?').get(userId)
-    : db.prepare('SELECT * FROM users WHERE LOWER(email) = LOWER(?)').get(String(userEmail).trim());
+  const buyer = effectiveId
+    ? db.prepare('SELECT * FROM users WHERE id = ?').get(effectiveId)
+    : db.prepare('SELECT * FROM users WHERE LOWER(email) = LOWER(?)').get(String(effectiveEmail).trim());
+
+  if (!buyer) {
+    return res.status(401).json({ error: 'Verified user account required to place an order. Please sign in.' });
+  }
 
   if (String(paymentMethod || '').toUpperCase().startsWith('WALLET')) {
     if (!buyer) return res.status(400).json({ error: 'Account required for Wallet payment.' });
@@ -2465,16 +2476,23 @@ app.delete('/api/community/groups/:id', (req, res) => {
 
 // Notifications API
 app.get('/api/notifications', (req, res) => {
+  const authHeader = req.headers.authorization || '';
+  const bearerToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+  const tokenUser = bearerToken ? db.verifySessionToken(bearerToken) : null;
+
   const { email = '', role = 'student' } = req.query;
-  const cleanEmail = String(email).trim().toLowerCase();
+  const cleanEmail = String(tokenUser?.email || email || '').trim().toLowerCase();
+  const effectiveRole = tokenUser?.role || role;
+
+  if (!cleanEmail && effectiveRole !== 'admin') {
+    return res.json({ notifications: [] });
+  }
 
   let rows;
-  if (role === 'admin') {
+  if (effectiveRole === 'admin') {
     rows = db.prepare("SELECT * FROM notifications WHERE target_role IN ('all', 'admin') OR (target_email != '' AND LOWER(target_email) = ?) ORDER BY rowid DESC LIMIT 20").all(cleanEmail);
-  } else if (cleanEmail) {
-    rows = db.prepare("SELECT * FROM notifications WHERE target_role = 'all' OR LOWER(target_email) = ? ORDER BY rowid DESC LIMIT 20").all(cleanEmail);
   } else {
-    rows = db.prepare("SELECT * FROM notifications WHERE target_role = 'all' ORDER BY rowid DESC LIMIT 10").all();
+    rows = db.prepare("SELECT * FROM notifications WHERE target_role = 'all' OR LOWER(target_email) = ? ORDER BY rowid DESC LIMIT 20").all(cleanEmail);
   }
 
   res.json({
@@ -2489,14 +2507,22 @@ app.get('/api/notifications', (req, res) => {
 });
 
 app.put('/api/notifications/read-all', (req, res) => {
+  const authHeader = req.headers.authorization || '';
+  const bearerToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+  const tokenUser = bearerToken ? db.verifySessionToken(bearerToken) : null;
+
   const { email = '', role = 'student' } = req.body || {};
-  const cleanEmail = String(email).trim().toLowerCase();
-  if (role === 'admin') {
+  const cleanEmail = String(tokenUser?.email || email || '').trim().toLowerCase();
+  const effectiveRole = tokenUser?.role || role;
+
+  if (!cleanEmail && effectiveRole !== 'admin') {
+    return res.status(401).json({ error: 'Authentication required' });
+  }
+
+  if (effectiveRole === 'admin') {
     db.prepare("UPDATE notifications SET is_read = 1 WHERE target_role IN ('all', 'admin') OR LOWER(target_email) = ?").run(cleanEmail);
-  } else if (cleanEmail) {
-    db.prepare("UPDATE notifications SET is_read = 1 WHERE target_role = 'all' OR LOWER(target_email) = ?").run(cleanEmail);
   } else {
-    db.prepare("UPDATE notifications SET is_read = 1 WHERE target_role = 'all'").run();
+    db.prepare("UPDATE notifications SET is_read = 1 WHERE target_role = 'all' OR LOWER(target_email) = ?").run(cleanEmail);
   }
   res.json({ success: true });
 });
