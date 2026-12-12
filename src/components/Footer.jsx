@@ -59,7 +59,7 @@ export default function Footer() {
               <li><button onClick={() => navigate('classes')} className="hover:text-white transition">My Classes &amp; Schedule</button></li>
               <li><button onClick={() => navigate('become-mentor')} className="hover:text-white transition">Become a Mentor (90% Pay)</button></li>
               <li><button onClick={() => navigate('notes')} className="hover:text-white transition">Notes Marketplace</button></li>
-              <li><button onClick={() => navigate('study-materials')} className="hover:text-white transition">Study Materials Library</button></li>
+              <li><button onClick={() => navigate('notes')} className="hover:text-white transition">Notes &amp; Study Library</button></li>
               <li><button onClick={() => navigate('ncert')} className="hover:text-white transition">NCERT Digital Books</button></li>
               <li><button onClick={() => navigate('pyqs')} className="hover:text-white transition">Previous Year Questions</button></li>
               <li><button onClick={() => navigate('current-affairs')} className="hover:text-white transition">Daily News</button></li>

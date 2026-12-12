@@ -635,10 +635,10 @@ app.post('/api/auth/become-seller', (req, res) => {
 
 // Update Profile
 app.put('/api/auth/profile', (req, res) => {
-  const { id, name, bio } = req.body;
+  const { id, name, bio, avatar } = req.body;
   if (!id) return res.status(400).json({ error: 'User ID is required' });
 
-  db.prepare('UPDATE users SET name = COALESCE(?, name), bio = COALESCE(?, bio) WHERE id = ?').run(name, bio, id);
+  db.prepare('UPDATE users SET name = COALESCE(?, name), bio = COALESCE(?, bio), avatar = COALESCE(?, avatar) WHERE id = ?').run(name || null, bio || null, avatar || null, id);
   const user = db.prepare('SELECT * FROM users WHERE id = ?').get(id);
 
   res.json({
@@ -657,6 +657,17 @@ app.put('/api/auth/profile', (req, res) => {
     },
     message: 'Profile updated successfully'
   });
+});
+
+app.post('/api/auth/avatar', upload.single('avatar'), (req, res) => {
+  const { id } = req.body || {};
+  if (!id || !req.file) {
+    return res.status(400).json({ error: 'User ID and avatar image file are required' });
+  }
+  const avatarUrl = `/uploads/${req.file.filename}`;
+  db.prepare('UPDATE users SET avatar = ? WHERE id = ?').run(avatarUrl, id);
+  const user = db.prepare('SELECT * FROM users WHERE id = ?').get(id);
+  res.json({ success: true, avatar: avatarUrl, user: user ? { ...user, walletBalance: user.wallet_balance } : null });
 });
 
 // Wallet Operations (Gateway Top-Up or Payout Withdrawal Request)
@@ -904,8 +915,8 @@ app.get('/api/notes/:id/download', (req, res) => {
 });
 
 // Upload New Note (Students -> pending admin approval; Mentors/Admin -> approved)
-app.post('/api/notes', upload.single('file'), (req, res) => {
-  const { title, subject, exam, price, description, pages, authorId, author, format } = req.body;
+app.post('/api/notes', upload.fields([{ name: 'file', maxCount: 1 }, { name: 'thumbnail', maxCount: 1 }]), (req, res) => {
+  const { title, subject, exam, price, description, pages, authorId, author, format, thumbnailUrl } = req.body;
   if (!title || !subject || !exam) {
     return res.status(400).json({ error: 'Title, subject and exam are required' });
   }
@@ -916,15 +927,21 @@ app.post('/api/notes', upload.single('file'), (req, res) => {
   const authorAvatar = authorUser?.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(authorName)}`;
   const numPrice = Math.max(0, Number(price) || 0);
   const numPages = Math.max(1, Number(pages) || 45);
-  const isImageUpload = req.file && /\.(png|jpe?g|webp|gif)$/i.test(req.file.originalname);
-  const uploadedFileUrl = req.file ? `/uploads/${req.file.filename}` : '';
-  const coverImg = isImageUpload ? uploadedFileUrl : getDefaultCoverForExam(exam);
+  const mainFile = req.files?.file?.[0] || req.file || null;
+  const thumbFile = req.files?.thumbnail?.[0] || null;
+  const isImageUpload = mainFile && /\.(png|jpe?g|webp|gif)$/i.test(mainFile.originalname);
+  const uploadedFileUrl = mainFile ? `/uploads/${mainFile.filename}` : '';
+  const coverImg = thumbFile
+    ? `/uploads/${thumbFile.filename}`
+    : (thumbnailUrl && String(thumbnailUrl).trim())
+      ? String(thumbnailUrl).trim()
+      : (isImageUpload ? uploadedFileUrl : getDefaultCoverForExam(exam));
 
   const previewImgs = JSON.stringify([coverImg]);
   const highlights = JSON.stringify([
     `${numPages} pages syllabus-mapped notes`,
     `Structured specifically for ${exam} ${subject}`,
-    req.file ? `Original attached file: ${req.file.originalname}` : 'Instant digital access & summary sheet'
+    mainFile ? `Original attached file: ${mainFile.originalname}` : 'Instant digital access & summary sheet'
   ]);
 
   const isPrivileged = authorUser && (authorUser.role === 'admin' || authorUser.role === 'mentor');
@@ -2142,7 +2159,7 @@ app.delete('/api/current-affairs/:id', (req, res) => {
 
 // PYQs
 app.get('/api/pyqs', (req, res) => {
-  const { exam, subject, year, type } = req.query;
+  const { exam, subject, year, type, email } = req.query;
   let query = 'SELECT * FROM pyqs WHERE 1=1';
   const params = [];
 
@@ -2152,37 +2169,49 @@ app.get('/api/pyqs', (req, res) => {
   if (year && year !== 'All Years') { query += ' AND year = ?'; params.push(Number(year)); }
 
   const rows = db.prepare(query + ' ORDER BY created_at DESC').all(...params);
-  const pyqs = rows.map(r => ({
-    id: r.id,
-    type: r.type,
-    exam: r.exam,
-    stage: r.stage,
-    year: r.year,
-    subject: r.subject,
-    title: r.title || r.question || `${r.exam} ${r.year} Question Paper`,
-    fileUrl: r.file_url || '',
-    fileSize: r.file_size || 'PDF',
-    question: r.question,
-    options: r.options_json ? JSON.parse(r.options_json) : null,
-    correctAnswerIndex: r.correct_answer_index,
-    explanation: r.explanation,
-    modelAnswer: r.model_answer_json ? JSON.parse(r.model_answer_json) : null,
-    createdAt: r.created_at
-  }));
+  const cleanEmail = String(email || '').trim().toLowerCase();
+  const boughtIds = cleanEmail
+    ? db.prepare('SELECT pyq_id FROM pyq_purchases WHERE LOWER(user_email) = ?').all(cleanEmail).map(r => r.pyq_id)
+    : [];
+
+  const pyqs = rows.map(r => {
+    const numPrice = Math.max(0, Number(r.price) || 0);
+    return {
+      id: r.id,
+      type: r.type,
+      exam: r.exam,
+      stage: r.stage,
+      year: r.year,
+      subject: r.subject,
+      title: r.title || r.question || `${r.exam} ${r.year} Question Paper`,
+      fileUrl: r.file_url || '',
+      fileSize: r.file_size || 'PDF',
+      price: numPrice,
+      isFree: numPrice === 0,
+      isPurchased: numPrice === 0 || boughtIds.includes(r.id),
+      question: r.question,
+      options: r.options_json ? JSON.parse(r.options_json) : null,
+      correctAnswerIndex: r.correct_answer_index,
+      explanation: r.explanation,
+      modelAnswer: r.model_answer_json ? JSON.parse(r.model_answer_json) : null,
+      createdAt: r.created_at
+    };
+  });
 
   res.json({ pyqs });
 });
 
 app.post('/api/pyqs', upload.single('file'), (req, res) => {
-  const { exam, subject, year, type, title, question, explanation, stage } = req.body;
+  const { exam, subject, year, type, title, question, explanation, stage, price } = req.body;
   const id = 'pyq-' + Date.now();
   const uploadedFileUrl = req.file ? `/uploads/${req.file.filename}` : '';
   const sizeLabel = req.file ? `${(req.file.size / (1024 * 1024)).toFixed(2)} MB` : 'PDF';
   const paperTitle = (title && title.trim()) || (question && question.trim()) || `${exam || 'UPSC CSE'} ${year || 2024} ${subject || 'General'} Paper`;
+  const numPrice = Math.max(0, Math.round(Number(price) || 0));
 
   db.prepare(`
-    INSERT INTO pyqs (id, type, exam, stage, year, subject, title, file_url, file_size, question, explanation, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, date('now'))
+    INSERT INTO pyqs (id, type, exam, stage, year, subject, title, file_url, file_size, price, is_free, question, explanation, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, date('now'))
   `).run(
     id,
     type || 'pdf',
@@ -2193,11 +2222,37 @@ app.post('/api/pyqs', upload.single('file'), (req, res) => {
     paperTitle,
     uploadedFileUrl,
     sizeLabel,
+    numPrice,
+    numPrice === 0 ? 1 : 0,
     paperTitle,
     explanation || 'Official previous year question paper PDF with syllabus mapping.'
   );
 
   res.status(201).json({ success: true, id, fileUrl: uploadedFileUrl, message: 'Previous year question paper PDF uploaded to bank!' });
+});
+
+app.post('/api/pyqs/purchase', (req, res) => {
+  const { userEmail, pyqId, amount, paymentId, paymentMethod } = req.body || {};
+  if (!userEmail || !pyqId) return res.status(400).json({ error: 'Email and PYQ ID are required' });
+  const cleanEmail = String(userEmail).trim().toLowerCase();
+  const paper = db.prepare('SELECT * FROM pyqs WHERE id = ?').get(pyqId);
+  if (!paper) return res.status(404).json({ error: 'PYQ paper not found' });
+  const cost = Math.max(0, Number(paper.price) || Number(amount) || 0);
+
+  if (cost > 0 && String(paymentMethod || '').toUpperCase().startsWith('WALLET')) {
+    const buyer = db.prepare('SELECT * FROM users WHERE LOWER(email) = ?').get(cleanEmail);
+    if (!buyer || (buyer.wallet_balance || 0) < cost) {
+      return res.status(400).json({ error: `Insufficient wallet balance (₹${buyer?.wallet_balance || 0}). Please top up your wallet or use Razorpay.` });
+    }
+    db.prepare('UPDATE users SET wallet_balance = wallet_balance - ? WHERE id = ?').run(cost, buyer.id);
+  }
+
+  db.prepare(`
+    INSERT INTO pyq_purchases (id, user_email, pyq_id, amount, payment_id, created_at)
+    VALUES (?, ?, ?, ?, ?, datetime('now'))
+  `).run('PYQP-' + Date.now(), cleanEmail, pyqId, cost, paymentId || ('PYQ-' + Date.now()));
+
+  res.status(201).json({ success: true, message: 'PYQ Paper unlocked!' });
 });
 
 app.get('/api/pyqs/:id/download', (req, res) => {
@@ -2850,9 +2905,34 @@ app.post('/api/mentors/book', (req, res) => {
 
   const bookingId = 'MB-' + Date.now();
   const meetingLink = req.body.meetingLink || 'https://meet.google.com/new';
-  const cost = (mentor.hourly_rate !== undefined && mentor.hourly_rate !== null)
+  const useSubscriptionCredit = Boolean(req.body.useSubscriptionCredit);
+  let cost = (mentor.hourly_rate !== undefined && mentor.hourly_rate !== null)
     ? Math.max(0, Number(mentor.hourly_rate))
     : ((amount !== undefined && amount !== null && amount !== '') ? Math.max(0, Number(amount)) : 0);
+
+  let paymentMethod = cost === 0 ? 'FREE (₹0)' : (req.body.paymentMethod || 'razorpay');
+
+  if (useSubscriptionCredit) {
+    const activeSub = db.prepare(
+      "SELECT * FROM student_subscriptions WHERE LOWER(student_email) = LOWER(?) AND status = 'active' AND classes_used < classes_limit ORDER BY rowid DESC LIMIT 1"
+    ).get(student.email);
+    if (!activeSub) {
+      return res.status(400).json({ error: 'No remaining class credits in your Student Subscription. Please pay directly or upgrade your plan.' });
+    }
+    db.prepare('UPDATE student_subscriptions SET classes_used = classes_used + 1 WHERE id = ?').run(activeSub.id);
+    cost = 0;
+    paymentMethod = `SUBSCRIPTION_CREDIT (${activeSub.plan_name})`;
+  } else if (cost > 0 && String(paymentMethod).toUpperCase().startsWith('WALLET')) {
+    if (!student.id || String(student.id).startsWith('guest-')) {
+      return res.status(401).json({ error: 'Please sign in to pay using your Wallet.' });
+    }
+    const uRow = db.prepare('SELECT wallet_balance FROM users WHERE id = ?').get(student.id);
+    const bal = uRow?.wallet_balance || 0;
+    if (bal < cost) {
+      return res.status(400).json({ error: `Insufficient wallet balance (₹${bal}). Need ₹${cost - bal} more — please top up your wallet or use Razorpay.` });
+    }
+    db.prepare('UPDATE users SET wallet_balance = wallet_balance - ? WHERE id = ?').run(cost, student.id);
+  }
 
   db.prepare(`
     INSERT INTO mentor_bookings (id, mentor_id, mentor_name, student_id, student_name, student_email, exam, subject, date, time_slot, topic_doubt, amount, status, meeting_link, created_at)
@@ -2863,16 +2943,6 @@ app.post('/api/mentors/book', (req, res) => {
     subject || (mentor.subjects_taught ? mentor.subjects_taught.split(',')[0].trim() : 'General'),
     date, timeSlot, topicDoubt || 'Conceptual doubt and strategic roadmap', cost, meetingLink
   );
-
-  // Record payment order (Free ₹0 sessions bypass wallet deduction)
-  const paymentMethod = cost === 0 ? 'FREE (₹0)' : (req.body.paymentMethod || 'razorpay');
-  if (cost > 0 && String(paymentMethod).toUpperCase().startsWith('WALLET') && student.id && !String(student.id).startsWith('guest-')) {
-    const uRow = db.prepare('SELECT wallet_balance FROM users WHERE id = ?').get(student.id);
-    if (!uRow || (uRow.wallet_balance || 0) < cost) {
-      return res.status(400).json({ error: 'Insufficient wallet balance for this booking. Please use Razorpay, UPI, or Card.' });
-    }
-    db.prepare('UPDATE users SET wallet_balance = wallet_balance - ? WHERE id = ?').run(cost, student.id);
-  }
 
   const classOrderId = 'ORD-CLS-' + Date.now().toString().slice(-6);
   db.prepare(`

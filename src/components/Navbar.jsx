@@ -266,16 +266,6 @@ export default function Navbar() {
                     </div>
                   </button>
                   <button
-                    onClick={() => { navigate('study-materials'); setMoreDropdownOpen(false); }}
-                    className="w-full px-4 py-2 text-left text-xs font-semibold text-zinc-800 hover:bg-zinc-100 hover:text-black flex items-center gap-2.5 transition"
-                  >
-                    <BookOpen className="w-4 h-4 text-zinc-800" />
-                    <div>
-                      <div className="font-bold">Study Materials</div>
-                      <div className="text-[10px] text-zinc-500 font-normal">Free Blueprints &amp; PDFs</div>
-                    </div>
-                  </button>
-                  <button
                     onClick={() => { navigate('community'); setMoreDropdownOpen(false); }}
                     className="w-full px-4 py-2 text-left text-xs font-semibold text-zinc-800 hover:bg-zinc-100 hover:text-black flex items-center gap-2.5 transition"
                   >
@@ -563,7 +553,6 @@ export default function Navbar() {
             { id: 'test-series', label: 'Test Series' },
             { id: 'store', label: 'Saathi Store (New & Used Stationery)' },
             { id: 'community', label: 'Study Community & Groups' },
-            { id: 'study-materials', label: 'Free Study Materials' },
             { id: 'become-mentor', label: 'Careers & Teaching' },
             { id: 'support', label: 'Support & Complaint Chat' }
           ].map(item => (

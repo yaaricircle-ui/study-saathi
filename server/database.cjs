@@ -546,6 +546,15 @@ function initDatabase() {
       time_spent_sec INTEGER DEFAULT 0,
       created_at TEXT
     );
+
+    CREATE TABLE IF NOT EXISTS pyq_purchases (
+      id TEXT PRIMARY KEY,
+      user_email TEXT NOT NULL,
+      pyq_id TEXT NOT NULL,
+      amount INTEGER NOT NULL DEFAULT 0,
+      payment_id TEXT,
+      created_at TEXT
+    );
   `);
 
   // Safe schema migrations for existing SQLite databases
@@ -567,6 +576,8 @@ function initDatabase() {
   ensureColumn('pyqs', 'title', 'TEXT');
   ensureColumn('pyqs', 'file_url', 'TEXT');
   ensureColumn('pyqs', 'file_size', 'TEXT');
+  ensureColumn('pyqs', 'price', 'INTEGER DEFAULT 0');
+  ensureColumn('pyqs', 'is_free', 'INTEGER DEFAULT 1');
   ensureColumn('current_affairs', 'author_role', 'TEXT');
   ensureColumn('current_affairs', 'author_email', 'TEXT');
   ensureColumn('current_affairs', 'media_type', 'TEXT');

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
+import { ACADEMIC_EXAM_GROUPS, SUBJECT_FILTERS } from '../constants/exams';
 import { 
   Home, 
   FileText, 
@@ -26,7 +27,16 @@ export default function SellNotesPage() {
   const [pages, setPages] = useState('');
   const [description, setDescription] = useState('');
   const [selectedFile, setSelectedFile] = useState(null);
+  const [thumbnailFile, setThumbnailFile] = useState(null);
+  const [thumbnailUrl, setThumbnailUrl] = useState('https://images.unsplash.com/photo-1456513080510-7bf3a84b82f8?auto=format&fit=crop&w=600&q=80');
   const [isDragging, setIsDragging] = useState(false);
+
+  const THUMBNAIL_PRESETS = [
+    { label: 'Classic Study Desk', url: 'https://images.unsplash.com/photo-1456513080510-7bf3a84b82f8?auto=format&fit=crop&w=600&q=80' },
+    { label: 'Science & Lab', url: 'https://images.unsplash.com/photo-1532094349884-543bc11b234d?auto=format&fit=crop&w=600&q=80' },
+    { label: 'Mathematics & Chalkboard', url: 'https://images.unsplash.com/photo-1635070041078-e363dbe005cb?auto=format&fit=crop&w=600&q=80' },
+    { label: 'Law, Polity & Books', url: 'https://images.unsplash.com/photo-1589829085413-56de8ae18c73?auto=format&fit=crop&w=600&q=80' }
+  ];
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
 
@@ -77,6 +87,11 @@ export default function SellNotesPage() {
       formData.append('author', user.name);
       if (selectedFile) {
         formData.append('file', selectedFile);
+      }
+      if (thumbnailFile) {
+        formData.append('thumbnail', thumbnailFile);
+      } else if (thumbnailUrl.trim()) {
+        formData.append('thumbnailUrl', thumbnailUrl.trim());
       }
 
       const res = await fetch('/api/notes', {
@@ -322,22 +337,15 @@ export default function SellNotesPage() {
                       className="w-full px-3 py-2.5 bg-zinc-50 border border-zinc-200 rounded-xl text-xs sm:text-sm font-semibold text-zinc-800 focus:outline-none focus:border-[#5A4BDA]"
                     >
                       <option value="">Select subject</option>
-                      <option value="Physics">Physics</option>
-                      <option value="Chemistry">Chemistry</option>
-                      <option value="Mathematics">Mathematics</option>
-                      <option value="Biology">Biology</option>
-                      <option value="Polity">Polity</option>
-                      <option value="History">History</option>
-                      <option value="Geography">Geography</option>
-                      <option value="Economy">Economy</option>
-                      <option value="Quantitative Aptitude">Quantitative Aptitude</option>
-                      <option value="Reasoning">Reasoning</option>
+                      {SUBJECT_FILTERS.filter(s => s !== 'All Subjects').map(s => (
+                        <option key={s} value={s}>{s}</option>
+                      ))}
                     </select>
                   </div>
 
                   <div>
                     <label className="text-xs font-bold text-zinc-700 block mb-1">
-                      Target Exam <span className="text-[#5A4BDA]">*</span>
+                      Target Exam / Level <span className="text-[#5A4BDA]">*</span>
                     </label>
                     <select
                       required
@@ -345,13 +353,12 @@ export default function SellNotesPage() {
                       onChange={(e) => setExam(e.target.value)}
                       className="w-full px-3 py-2.5 bg-zinc-50 border border-zinc-200 rounded-xl text-xs sm:text-sm font-semibold text-zinc-800 focus:outline-none focus:border-[#5A4BDA]"
                     >
-                      <option value="">Select exam</option>
-                      <option value="JEE Main & Adv">JEE Main & Adv</option>
-                      <option value="NEET UG">NEET UG</option>
-                      <option value="UPSC CSE">UPSC CSE</option>
-                      <option value="SSC CGL">SSC CGL</option>
-                      <option value="Banking (IBPS/SBI)">Banking (IBPS/SBI)</option>
-                      <option value="Defense (NDA/CDS)">Defense (NDA/CDS)</option>
+                      <option value="">Select exam or degree</option>
+                      {ACADEMIC_EXAM_GROUPS.map(grp => (
+                        <optgroup key={grp.group} label={grp.group}>
+                          {grp.exams.map(ex => <option key={ex} value={ex}>{ex}</option>)}
+                        </optgroup>
+                      ))}
                     </select>
                   </div>
                 </div>
@@ -385,6 +392,46 @@ export default function SellNotesPage() {
                       onChange={(e) => setPages(e.target.value)}
                       placeholder="e.g. 180"
                       className="w-full px-4 py-2.5 bg-zinc-50 border border-zinc-200 rounded-xl text-xs sm:text-sm text-zinc-900 focus:outline-none focus:border-[#5A4BDA] font-medium"
+                    />
+                  </div>
+                </div>
+
+                {/* Decorative Front Thumbnail / Cover Image */}
+                <div className="p-4 rounded-2xl border border-zinc-200 bg-zinc-50/70 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs font-bold text-zinc-800">
+                      Front Cover Thumbnail (Decorative Picture)
+                    </label>
+                    <span className="text-[10px] font-semibold text-zinc-500">Shown on Marketplace cards</span>
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    {THUMBNAIL_PRESETS.map((preset) => (
+                      <button
+                        key={preset.label}
+                        type="button"
+                        onClick={() => { setThumbnailFile(null); setThumbnailUrl(preset.url); }}
+                        className={`rounded-xl overflow-hidden border-2 transition text-left ${
+                          !thumbnailFile && thumbnailUrl === preset.url ? 'border-[#5A4BDA] ring-2 ring-indigo-100' : 'border-zinc-200 hover:border-zinc-400'
+                        }`}
+                      >
+                        <img src={preset.url} alt={preset.label} className="w-full h-14 object-cover" />
+                        <div className="px-2 py-1 text-[10px] font-bold text-zinc-700 truncate bg-white">{preset.label}</div>
+                      </button>
+                    ))}
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={(e) => setThumbnailFile(e.target.files?.[0] || null)}
+                      className="px-3 py-2 bg-white border border-zinc-200 rounded-xl text-xs file:mr-2 file:py-1 file:px-2 file:rounded-lg file:border-0 file:bg-zinc-900 file:text-white file:text-[10px] file:font-bold"
+                    />
+                    <input
+                      type="url"
+                      placeholder="Or paste custom cover image URL..."
+                      value={thumbnailUrl}
+                      onChange={(e) => { setThumbnailFile(null); setThumbnailUrl(e.target.value); }}
+                      className="px-3 py-2 bg-white border border-zinc-200 rounded-xl text-xs outline-none focus:border-[#5A4BDA]"
                     />
                   </div>
                 </div>

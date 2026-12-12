@@ -1,47 +1,50 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useApp } from '../context/AppContext';
-import { 
-  HelpCircle, 
-  Search, 
-  ChevronDown, 
-  ChevronUp, 
-  CheckCircle2, 
-  XCircle, 
-  Download, 
-  BookOpen, 
-  FileText, 
-  ArrowRight,
-  Filter
+import CompactFilterBar from '../components/CompactFilterBar';
+import { ALL_EXAMS_FLAT, SUBJECT_FILTERS } from '../constants/exams';
+import {
+  Folder,
+  Download,
+  Lock,
+  ArrowLeft,
+  FileText,
+  Sparkles,
+  CheckCircle2
 } from 'lucide-react';
 
+const FOLDER_COLORS = [
+  'text-blue-500 bg-blue-50 border-blue-100',
+  'text-violet-500 bg-violet-50 border-violet-100',
+  'text-emerald-500 bg-emerald-50 border-emerald-100',
+  'text-amber-500 bg-amber-50 border-amber-100',
+  'text-rose-500 bg-rose-50 border-rose-100',
+  'text-cyan-500 bg-cyan-50 border-cyan-100',
+  'text-indigo-500 bg-indigo-50 border-indigo-100',
+  'text-orange-500 bg-orange-50 border-orange-100'
+];
+
 export default function PyqsPage() {
-  const { showToast } = useApp();
+  const { user, openCheckout, paymentModalOpen, navigate, showToast } = useApp();
 
-  const [exam, setExam] = useState('UPSC CSE');
-  const [subject, setSubject] = useState('Polity');
-  const [year, setYear] = useState('2024');
-  const [stage, setStage] = useState('prelims'); // 'prelims' | 'mains'
-  const [pyqs, setPyqs] = useState([]);
+  const [allPyqs, setAllPyqs] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [expandedQuestions, setExpandedQuestions] = useState({});
-  const [selectedAnswers, setSelectedAnswers] = useState({});
+  const [selectedFolderExam, setSelectedFolderExam] = useState(null); // null = show folder grid + recent, or string = exam folder
 
-  useEffect(() => {
-    fetchPyqs();
-  }, [stage]);
+  // Compact Filter & Sort state
+  const [searchQuery, setSearchQuery] = useState('');
+  const [examFilter, setExamFilter] = useState('All Exams');
+  const [subjectFilter, setSubjectFilter] = useState('All Subjects');
+  const [priceFilter, setPriceFilter] = useState('all'); // 'all' | 'free' | 'paid'
+  const [sortBy, setSortBy] = useState('newest'); // 'newest' | 'year-desc' | 'price-asc'
 
   const fetchPyqs = async () => {
+    setLoading(true);
     try {
-      setLoading(true);
       const params = new URLSearchParams();
-      if (exam) params.append('exam', exam);
-      if (subject) params.append('subject', subject);
-      if (year) params.append('year', year);
-      params.append('type', stage);
-
+      if (user?.email) params.set('email', user.email);
       const res = await fetch(`/api/pyqs?${params.toString()}`);
       const data = await res.json();
-      setPyqs(data.pyqs || []);
+      setAllPyqs(data.pyqs || []);
     } catch (e) {
       console.error(e);
     } finally {
@@ -49,312 +52,260 @@ export default function PyqsPage() {
     }
   };
 
-  const handleFilterSearch = (e) => {
-    e.preventDefault();
-    fetchPyqs();
-    showToast(`Loaded questions for ${exam} - ${subject} (${year})`);
-  };
+  useEffect(() => {
+    if (!paymentModalOpen) {
+      fetchPyqs();
+    }
+  }, [user?.email, paymentModalOpen]);
 
-  const toggleExpand = (id) => {
-    setExpandedQuestions(prev => ({
-      ...prev,
-      [id]: !prev[id]
+  // Folder counts across all exams (Boards to PG/Masters + any custom exam in DB)
+  const folderList = useMemo(() => {
+    const counts = {};
+    ALL_EXAMS_FLAT.forEach((ex) => {
+      counts[ex] = 0;
+    });
+    allPyqs.forEach((p) => {
+      const ex = p.exam || 'General';
+      counts[ex] = (counts[ex] || 0) + 1;
+    });
+    return Object.entries(counts).map(([name, count], idx) => ({
+      name,
+      count,
+      colorClass: FOLDER_COLORS[idx % FOLDER_COLORS.length]
     }));
-  };
+  }, [allPyqs]);
 
-  const handleOptionSelect = (qId, optionIndex) => {
-    setSelectedAnswers(prev => ({
-      ...prev,
-      [qId]: optionIndex
-    }));
-  };
+  const activeExam = selectedFolderExam || examFilter;
 
-  const handleDownloadPyqs = () => {
-    showToast(`Downloading Solved PYQ PDF for ${exam} ${subject} (${year})...`);
-    setTimeout(() => {
-      showToast('Download complete!', 'success');
-    }, 1200);
+  const filteredPyqs = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    let list = allPyqs.filter((p) => {
+      if (activeExam !== 'All Exams' && String(p.exam || '').toLowerCase() !== activeExam.toLowerCase()) {
+        if (!String(p.exam || '').toLowerCase().includes(activeExam.toLowerCase())) return false;
+      }
+      if (subjectFilter !== 'All Subjects' && String(p.subject || '').toLowerCase() !== subjectFilter.toLowerCase()) {
+        return false;
+      }
+      if (priceFilter === 'free' && Number(p.price || 0) > 0) return false;
+      if (priceFilter === 'paid' && Number(p.price || 0) === 0) return false;
+      if (!q) return true;
+      return (
+        String(p.title || '').toLowerCase().includes(q) ||
+        String(p.exam || '').toLowerCase().includes(q) ||
+        String(p.subject || '').toLowerCase().includes(q) ||
+        String(p.year || '').includes(q)
+      );
+    });
+    if (sortBy === 'year-desc') list = [...list].sort((a, b) => Number(b.year || 0) - Number(a.year || 0));
+    else if (sortBy === 'price-asc') list = [...list].sort((a, b) => Number(a.price || 0) - Number(b.price || 0));
+    return list;
+  }, [allPyqs, activeExam, subjectFilter, priceFilter, searchQuery, sortBy]);
+
+  const handlePaperAction = (paper) => {
+    if (paper.isPurchased || Number(paper.price || 0) === 0) {
+      window.open(`/api/pyqs/${paper.id}/download`, '_blank');
+      showToast(`Downloading ${paper.title}...`);
+      return;
+    }
+    if (!user) {
+      showToast('Please sign in to unlock paid PYQ papers', 'error');
+      navigate('login');
+      return;
+    }
+    openCheckout({
+      id: paper.id,
+      title: `PYQ Paper: ${paper.title}`,
+      amount: Number(paper.price),
+      type: 'pyq'
+    });
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
-      
-      {/* Title */}
-      <div>
-        <h1 className="text-xl sm:text-2xl font-bold text-slate-900">
-          Previous Year Questions
-        </h1>
-        <p className="text-xs text-slate-500 mt-0.5">
-          Topic-wise solved PYQs with official UPSC & State PCS answer keys
-        </p>
-      </div>
-
-      {/* Filter Bar matching Screenshot 1 */}
-      <form onSubmit={handleFilterSearch} className="bg-white rounded-3xl border border-slate-200/90 p-5 shadow-2xs">
-        <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 items-end">
-          
-          {/* Exam Dropdown */}
-          <div>
-            <label className="text-xs font-semibold text-slate-600 block mb-1">Exam</label>
-            <select
-              value={exam}
-              onChange={(e) => setExam(e.target.value)}
-              className="w-full py-2.5 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-medium text-slate-700 focus:outline-none focus:border-[#5A4BDA]"
-            >
-              <option value="UPSC CSE">UPSC CSE</option>
-              <option value="State PCS">State PCS</option>
-              <option value="SSC CGL">SSC CGL</option>
-            </select>
+    <div className="min-h-screen bg-slate-50 py-8 px-4 sm:px-6 lg:px-8 text-slate-900">
+      <div className="max-w-7xl mx-auto space-y-6">
+        {/* Header Banner */}
+        <div className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="space-y-1.5">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-50 border border-indigo-200 text-[#5A4BDA] text-[11px] font-extrabold uppercase tracking-wider">
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>PW-Style PYQ Portal • School Boards to PG &amp; Competitive</span>
+            </div>
+            <h1 className="text-2xl sm:text-3xl font-black text-[#1B2124]">
+              Previous Year Question Papers (Free &amp; Paid PDFs)
+            </h1>
+            <p className="text-xs sm:text-sm text-slate-500 max-w-2xl">
+              Browse exam folders from Class 10/12 Boards to JEE, NEET, UPSC, GATE, IIT JAM &amp; University PG exams. Download PDFs cleanly for offline practice.
+            </p>
           </div>
-
-          {/* Subject Dropdown */}
-          <div>
-            <label className="text-xs font-semibold text-slate-600 block mb-1">Subject</label>
-            <select
-              value={subject}
-              onChange={(e) => setSubject(e.target.value)}
-              className="w-full py-2.5 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-medium text-slate-700 focus:outline-none focus:border-[#5A4BDA]"
-            >
-              <option value="Polity">Polity</option>
-              <option value="History">History</option>
-              <option value="Economy">Economy</option>
-              <option value="Geography">Geography</option>
-              <option value="General Studies">General Studies</option>
-            </select>
-          </div>
-
-          {/* Year Dropdown */}
-          <div>
-            <label className="text-xs font-semibold text-slate-600 block mb-1">Year</label>
-            <select
-              value={year}
-              onChange={(e) => setYear(e.target.value)}
-              className="w-full py-2.5 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-medium text-slate-700 focus:outline-none focus:border-[#5A4BDA]"
-            >
-              <option value="2024">2024</option>
-              <option value="2023">2023</option>
-              <option value="2022">2022</option>
-              <option value="2021">2021</option>
-            </select>
-          </div>
-
-          {/* Search Button */}
-          <div>
+          {selectedFolderExam && (
             <button
-              type="submit"
-              className="w-full bg-[#5A4BDA] hover:bg-[#4938C7] text-white font-bold py-2.5 px-4 rounded-xl text-xs sm:text-sm shadow-xs transition flex items-center justify-center gap-2"
+              onClick={() => {
+                setSelectedFolderExam(null);
+                setExamFilter('All Exams');
+              }}
+              className="px-4 py-2.5 rounded-xl bg-zinc-950 text-white text-xs font-bold hover:bg-black transition flex items-center gap-1.5 self-start"
             >
-              <Search className="w-4 h-4" />
-              <span>Search</span>
+              <ArrowLeft className="w-4 h-4" />
+              <span>All Exam Folders</span>
             </button>
-          </div>
-
-        </div>
-      </form>
-
-      {/* Stage Tabs: Prelims | Mains */}
-      <div className="flex items-center justify-between">
-        <div className="flex bg-slate-100 p-1 rounded-xl text-xs font-bold">
-          <button
-            onClick={() => setStage('prelims')}
-            className={`px-5 py-2 rounded-lg transition ${
-              stage === 'prelims'
-                ? 'bg-zinc-950 text-white shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            Prelims (Objective MCQs)
-          </button>
-          <button
-            onClick={() => setStage('mains')}
-            className={`px-5 py-2 rounded-lg transition ${
-              stage === 'mains'
-                ? 'bg-zinc-950 text-white shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            Mains (Subjective)
-          </button>
+          )}
         </div>
 
-        <button
-          onClick={handleDownloadPyqs}
-          className="border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs px-3.5 py-2 rounded-xl transition flex items-center gap-1.5 shadow-2xs"
-        >
-          <Download className="w-3.5 h-3.5" />
-          <span>Download PDF Paper</span>
-        </button>
-      </div>
+        {/* Compact Filter & Sort Toolbar */}
+        <CompactFilterBar
+          search={searchQuery}
+          onSearchChange={setSearchQuery}
+          searchPlaceholder="Search PYQ papers by title, year (e.g. 2024), exam, or subject..."
+          exam={activeExam}
+          onExamChange={(val) => {
+            setSelectedFolderExam(val === 'All Exams' ? null : val);
+            setExamFilter(val);
+          }}
+          extraFilters={[
+            {
+              label: 'Subject',
+              value: subjectFilter,
+              onChange: setSubjectFilter,
+              options: SUBJECT_FILTERS.map((s) => ({ value: s, label: s }))
+            },
+            {
+              label: 'Pricing',
+              value: priceFilter,
+              onChange: setPriceFilter,
+              options: [
+                { value: 'all', label: 'All (Free & Paid)' },
+                { value: 'free', label: 'Free PDFs Only' },
+                { value: 'paid', label: 'Paid Bundles Only' }
+              ]
+            }
+          ]}
+          sort={sortBy}
+          onSortChange={setSortBy}
+          sortOptions={[
+            { value: 'newest', label: 'Sort: Latest Uploaded' },
+            { value: 'year-desc', label: 'Year: Newest First' },
+            { value: 'price-asc', label: 'Price: Low to High' }
+          ]}
+          hasActiveFilters={activeExam !== 'All Exams' || subjectFilter !== 'All Subjects' || priceFilter !== 'all' || searchQuery.trim() !== ''}
+          onReset={() => {
+            setSelectedFolderExam(null);
+            setExamFilter('All Exams');
+            setSubjectFilter('All Subjects');
+            setPriceFilter('all');
+            setSearchQuery('');
+            setSortBy('newest');
+          }}
+        />
 
-      {/* Questions List */}
-      <div className="space-y-4">
-        {loading ? (
-          <div className="py-12 text-center text-slate-400">
-            <div className="w-8 h-8 border-2 border-[#5A4BDA] border-t-transparent rounded-full animate-spin mx-auto mb-2" />
-            <span className="text-xs">Fetching verified PYQs...</span>
+        {/* Step 1: Folder Grid (Shown when no specific folder is open and search is empty) */}
+        {!selectedFolderExam && examFilter === 'All Exams' && !searchQuery.trim() && (
+          <div className="space-y-3">
+            <h2 className="text-sm font-black uppercase tracking-wider text-slate-500">
+              Browse by Exam &amp; Degree Folder ({folderList.length})
+            </h2>
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3.5">
+              {folderList.map((folder) => (
+                <button
+                  key={folder.name}
+                  type="button"
+                  onClick={() => {
+                    setSelectedFolderExam(folder.name);
+                    setExamFilter(folder.name);
+                  }}
+                  className="bg-white rounded-2xl border border-slate-200/90 hover:border-[#5A4BDA] hover:shadow-md p-5 text-center transition flex flex-col items-center justify-center gap-2 group"
+                >
+                  <div className={`w-11 h-11 rounded-2xl border flex items-center justify-center ${folder.colorClass} group-hover:scale-105 transition`}>
+                    <Folder className="w-6 h-6 fill-current" />
+                  </div>
+                  <div className="text-xs sm:text-sm font-extrabold text-slate-900 line-clamp-1">{folder.name}</div>
+                  <div className="text-[11px] font-semibold text-slate-500">{folder.count} Papers</div>
+                </button>
+              ))}
+            </div>
           </div>
-        ) : pyqs.length === 0 ? (
-          <div className="bg-white rounded-3xl border border-slate-200 p-8 text-center text-slate-500">
-            <p className="text-sm font-semibold">No questions found for the selected filter combination.</p>
-            <p className="text-xs text-slate-400 mt-1">Try switching to Prelims or selecting All Years.</p>
-          </div>
-        ) : (
-          pyqs.map((q, idx) => {
-            const isExpanded = !!expandedQuestions[q.id];
-            const selectedOpt = selectedAnswers[q.id];
+        )}
 
-            return (
-              <div
-                key={q.id}
-                className="bg-white rounded-3xl border border-slate-200/90 hover:border-indigo-300 shadow-2xs overflow-hidden transition"
-              >
-                {/* Header Row */}
-                <div className="p-5 flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-                  <div className="space-y-2 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-[11px] font-bold text-white bg-[#1B2124] px-2.5 py-0.5 rounded-md">
-                        {q.exam} {q.stage} {q.year}
-                      </span>
-                      <span className="text-xs text-slate-400">•</span>
-                      <span className="text-xs text-slate-600 font-semibold">{q.subject}</span>
-                      {q.fileSize && (
-                        <span className="text-[10px] font-bold bg-indigo-50 text-[#5A4BDA] px-2 py-0.5 rounded-full">
-                          {q.fileSize}
+        {/* Step 2: PW-Style Alternating Cream & Deep Navy Question Paper Rows */}
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-base font-black text-slate-900">
+              {selectedFolderExam ? `${selectedFolderExam} Question Papers` : 'All Available Question Paper PDFs'} ({filteredPyqs.length})
+            </h2>
+            <span className="text-xs text-slate-500 font-medium">Instant PDF Download</span>
+          </div>
+
+          {loading ? (
+            <div className="py-12 text-center text-xs text-slate-500">Loading PYQ Question Papers...</div>
+          ) : filteredPyqs.length === 0 ? (
+            <div className="bg-white rounded-3xl border border-dashed border-slate-300 p-12 text-center space-y-2">
+              <FileText className="w-10 h-10 text-slate-300 mx-auto" />
+              <div className="text-sm font-extrabold text-slate-800">No Question Papers uploaded in this filter yet</div>
+              <p className="text-xs text-slate-500">Admin can upload Free or Paid PYQ PDFs for any exam from Admin Portal → PYQs.</p>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {filteredPyqs.map((paper, idx) => {
+                const isDarkRow = idx % 2 === 1;
+                const isUnlocked = paper.isPurchased || Number(paper.price || 0) === 0;
+                return (
+                  <div
+                    key={paper.id}
+                    className={`rounded-2xl px-5 py-4 sm:px-6 sm:py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border transition shadow-2xs ${
+                      isDarkRow
+                        ? 'bg-[#0F2537] text-white border-[#1B3A54]'
+                        : 'bg-[#FAF7F0] text-[#1B2124] border-[#EFE8D8]'
+                    }`}
+                  >
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className={`text-sm sm:text-base font-extrabold ${isDarkRow ? 'text-white' : 'text-[#1B2124]'}`}>
+                          {paper.title}
                         </span>
-                      )}
+                        <span
+                          className={`text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full ${
+                            Number(paper.price || 0) === 0
+                              ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
+                              : isUnlocked
+                                ? 'bg-indigo-500/20 text-indigo-300 border border-indigo-400/30'
+                                : 'bg-amber-500/20 text-amber-500 border border-amber-500/30'
+                          }`}
+                        >
+                          {Number(paper.price || 0) === 0 ? 'FREE' : isUnlocked ? 'UNLOCKED' : `₹${paper.price}`}
+                        </span>
+                      </div>
+                      <p className={`text-xs ${isDarkRow ? 'text-slate-300' : 'text-slate-600'}`}>
+                        {paper.exam} • {paper.subject} • {paper.year} ({paper.stage || 'Paper'}) • {paper.fileSize || 'PDF'} — Study offline anytime
+                      </p>
                     </div>
 
-                    <h3 className="text-sm sm:text-base font-bold text-[#1B2124] whitespace-pre-line leading-relaxed">
-                      {idx + 1}. {q.title || q.question}
-                    </h3>
-                    {q.explanation && (q.type === 'pdf' || q.fileUrl) && (
-                      <p className="text-xs text-slate-500">{q.explanation}</p>
-                    )}
+                    <button
+                      type="button"
+                      onClick={() => handlePaperAction(paper)}
+                      className={`px-5 py-2.5 rounded-xl text-xs font-extrabold transition flex items-center justify-center gap-1.5 shrink-0 ${
+                        isDarkRow
+                          ? 'bg-white hover:bg-slate-100 text-[#0F2537]'
+                          : 'bg-[#1B2124] hover:bg-black text-white'
+                      }`}
+                    >
+                      {isUnlocked ? (
+                        <>
+                          <Download className="w-3.5 h-3.5" />
+                          <span>Download PDF</span>
+                        </>
+                      ) : (
+                        <>
+                          <Lock className="w-3.5 h-3.5" />
+                          <span>Unlock ₹{paper.price}</span>
+                        </>
+                      )}
+                    </button>
                   </div>
-
-                  {/* Action Buttons: Download PYQ PDF / Preview or Expand Legacy Question */}
-                  <div className="flex items-center gap-2 shrink-0">
-                    {(q.type === 'pdf' || q.fileUrl) ? (
-                      <>
-                        {q.fileUrl && (
-                          <button
-                            onClick={() => toggleExpand(q.id)}
-                            className="text-xs font-bold text-[#4938C7] bg-indigo-50 hover:bg-indigo-100 px-3.5 py-2 rounded-xl transition flex items-center gap-1.5"
-                          >
-                            <span>{isExpanded ? 'Hide Preview' : 'Preview PDF'}</span>
-                            {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-                          </button>
-                        )}
-                        <a
-                          href={`/api/pyqs/${q.id}/download`}
-                          className="text-xs font-bold bg-[#5A4BDA] hover:bg-[#4938C7] text-white px-4 py-2 rounded-xl transition flex items-center gap-1.5 shadow-xs"
-                        >
-                          <span>Download PYQ PDF</span>
-                        </a>
-                      </>
-                    ) : (
-                      <button
-                        onClick={() => toggleExpand(q.id)}
-                        className="text-xs font-bold text-[#4938C7] hover:text-indigo-900 bg-indigo-50 hover:bg-indigo-100 px-3.5 py-2 rounded-xl transition flex items-center gap-1.5"
-                      >
-                        <span>{q.type === 'prelims' ? 'View Question' : 'View Answer'}</span>
-                        {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                {/* Expanded Interactive Section / Inline PDF Preview */}
-                {isExpanded && (
-                  <div className="px-5 pb-5 pt-2 border-t border-slate-100 bg-slate-50/50 space-y-4 animate-in fade-in">
-                    {q.fileUrl && (
-                      <div className="rounded-2xl overflow-hidden border border-slate-200 bg-white">
-                        <iframe
-                          src={q.fileUrl}
-                          title={q.title || 'PYQ Paper PDF'}
-                          className="w-full h-[520px] border-0"
-                        />
-                      </div>
-                    )}
-                    
-                    {/* Prelims Options */}
-                    {q.type === 'prelims' && q.options && (
-                      <div className="space-y-2">
-                        <span className="text-xs font-bold text-slate-700 block">
-                          Choose an option to test yourself:
-                        </span>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                          {q.options.map((opt, optIdx) => {
-                            const isChosen = selectedOpt === optIdx;
-                            const isCorrect = q.correctAnswerIndex === optIdx;
-                            let btnStyle = 'bg-white border-slate-200 text-slate-800 hover:border-[#5A4BDA]';
-
-                            if (selectedOpt !== undefined) {
-                              if (isCorrect) {
-                                btnStyle = 'bg-indigo-50 border-[#5A4BDA] text-indigo-950 font-semibold';
-                              } else if (isChosen) {
-                                btnStyle = 'bg-zinc-200 border-zinc-500 text-zinc-900';
-                              }
-                            }
-
-                            return (
-                              <button
-                                key={optIdx}
-                                onClick={() => handleOptionSelect(q.id, optIdx)}
-                                className={`text-left p-3 rounded-2xl border text-xs transition flex items-center justify-between ${btnStyle}`}
-                              >
-                                <span><strong className="mr-2">{String.fromCharCode(65 + optIdx)}.</strong> {opt}</span>
-                                {selectedOpt !== undefined && isCorrect && (
-                                  <CheckCircle2 className="w-4 h-4 text-[#5A4BDA] shrink-0 ml-2" />
-                                )}
-                                {selectedOpt !== undefined && isChosen && !isCorrect && (
-                                  <XCircle className="w-4 h-4 text-zinc-700 shrink-0 ml-2" />
-                                )}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Prelims Explanation */}
-                    {q.type === 'prelims' && (
-                      <div className="bg-white rounded-2xl p-4 border border-slate-200/80 space-y-1.5 text-xs">
-                        <div className="flex items-center gap-1.5 text-[#4938C7] font-bold">
-                          <CheckCircle2 className="w-4 h-4" />
-                          <span>Correct Option: ({String.fromCharCode(65 + q.correctAnswerIndex)})</span>
-                        </div>
-                        <div className="text-slate-700 leading-relaxed whitespace-pre-line mt-2">
-                          {q.explanation}
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Mains Model Answer */}
-                    {q.type === 'mains' && q.modelAnswer && (
-                      <div className="bg-white rounded-2xl p-5 border border-slate-200 space-y-3 text-xs leading-relaxed">
-                        <h4 className="font-bold uppercase tracking-wider text-[11px] text-[#4938C7]">
-                          Structured Model Answer Framework
-                        </h4>
-                        <div className="space-y-2">
-                          {q.modelAnswer.structure.map((point, pIdx) => (
-                            <div key={pIdx} className="flex items-start gap-2.5 text-slate-700">
-                              <span className="font-bold text-[#5A4BDA]">•</span>
-                              <p>{point}</p>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-
-                  </div>
-                )}
-              </div>
-            );
-          })
-        )}
+                );
+              })}
+            </div>
+          )}
+        </div>
       </div>
-
     </div>
   );
 }

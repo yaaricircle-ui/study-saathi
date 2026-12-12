@@ -48,7 +48,7 @@ export default function App() {
       case 'sell-notes':
         return <SellNotesPage />;
       case 'study-materials':
-        return <StudyMaterialsPage />;
+        return <NotesMarketplacePage />;
       case 'mentors':
         return <MentorsPage />;
       case 'become-mentor':

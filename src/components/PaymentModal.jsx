@@ -93,6 +93,7 @@ export default function PaymentModal() {
   const [buyerName, setBuyerName] = useState(user?.name || '');
   const [buyerEmail, setBuyerEmail] = useState(user?.email || '');
   const [cardNumber, setCardNumber] = useState('');
+  const [liveWalletBalance, setLiveWalletBalance] = useState(Number(user?.walletBalance || 0));
 
   useEffect(() => {
     if (paymentModalOpen) {
@@ -107,8 +108,22 @@ export default function PaymentModal() {
           setIsLiveKeysConfigured(Boolean(d.isLiveKeysConfigured));
         })
         .catch(() => {});
+      if (user?.email) {
+        fetch(`/api/auth/me?email=${encodeURIComponent(user.email)}`)
+          .then(r => r.json())
+          .then(d => {
+            if (d.user) {
+              const bal = Number(d.user.walletBalance || 0);
+              setLiveWalletBalance(bal);
+              setUser(prev => prev ? { ...prev, walletBalance: bal } : prev);
+            }
+          })
+          .catch(() => setLiveWalletBalance(Number(user?.walletBalance || 0)));
+      } else {
+        setLiveWalletBalance(0);
+      }
     }
-  }, [paymentModalOpen, paymentItem?.id, paymentItem?.amount, paymentItem?.type]);
+  }, [paymentModalOpen, paymentItem?.id, paymentItem?.amount, paymentItem?.type, user?.email]);
 
   const loadRazorpaySdk = () => {
     return new Promise((resolve) => {
@@ -136,6 +151,17 @@ export default function PaymentModal() {
     if (!effectiveEmail) {
       showToast('Please enter your email or sign in to complete checkout', 'error');
       return;
+    }
+    if (paymentMethod === 'wallet') {
+      if (!user) {
+        showToast('Please sign in to pay using StudySaathi Wallet', 'error');
+        return;
+      }
+      if (liveWalletBalance < Number(paymentItem.amount || 0)) {
+        const shortfall = Math.ceil(Number(paymentItem.amount || 0) - liveWalletBalance);
+        showToast(`Insufficient wallet balance (₹${liveWalletBalance}). Top up ₹${shortfall} more to pay via Wallet.`, 'error');
+        return;
+      }
     }
     if (paymentMethod === 'razorpay' && !isLiveKeysConfigured && paymentItem.amount > 0) {
       if (!razorpayPayIdInput.trim() || !razorpayPayIdInput.trim().startsWith('pay_')) {
@@ -293,6 +319,41 @@ export default function PaymentModal() {
           });
           triggerConfetti();
           if (refreshNotifications) refreshNotifications();
+          return;
+        }
+
+        // 0E. Paid PYQ Paper Unlock
+        if (paymentItem.type === 'pyq') {
+          const res = await fetch('/api/pyqs/purchase', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              userEmail: effectiveEmail,
+              pyqId: paymentItem.id,
+              amount: paymentItem.amount,
+              paymentId: gatewayTxId || ('PYQ-' + Date.now()),
+              paymentMethod: methodLabel
+            })
+          });
+          const data = await res.json();
+          if (!res.ok || !data.success) {
+            setIsProcessing(false);
+            showToast(data.error || 'PYQ unlock failed', 'error');
+            return;
+          }
+          setIsProcessing(false);
+          setIsSuccess(true);
+          setCompletedOrder({
+            id: gatewayTxId || ('PYQ-' + Date.now().toString().slice(-6)),
+            userName: effectiveName || effectiveEmail.split('@')[0],
+            userEmail: effectiveEmail,
+            resourceTitle: paymentItem.title,
+            amount: paymentItem.amount,
+            status: 'Unlocked',
+            date: new Date().toISOString().split('T')[0],
+            type: 'pyq'
+          });
+          triggerConfetti();
           return;
         }
 
@@ -853,6 +914,7 @@ export default function PaymentModal() {
               {/* Wallets */}
               {/* Wallet Option (Hidden for Wallet Top-Up) */}
               {paymentItem.type !== 'wallet_topup' && (
+              <div className="space-y-2">
               <div 
                 onClick={() => setPaymentMethod('wallet')}
                 className={`p-3.5 rounded-2xl border cursor-pointer transition flex items-center justify-between ${
@@ -866,7 +928,7 @@ export default function PaymentModal() {
                   <div>
                     <div className="text-sm font-bold text-zinc-900">StudySaathi Wallet</div>
                     <div className="text-xs text-zinc-500 font-medium">
-                      {user ? `Available Balance: ₹${user.walletBalance || 0}` : 'Sign in to use StudySaathi Wallet'}
+                      {user ? `Available Balance: ₹${liveWalletBalance}` : 'Sign in to use StudySaathi Wallet'}
                     </div>
                   </div>
                 </div>
@@ -878,14 +940,34 @@ export default function PaymentModal() {
                   className="w-4 h-4 accent-black"
                 />
               </div>
+              {paymentMethod === 'wallet' && (!user || liveWalletBalance < Number(paymentItem.amount || 0)) && (
+                <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex flex-wrap items-center justify-between gap-2">
+                  <span>
+                    {!user
+                      ? 'Sign in to check your wallet balance.'
+                      : `Insufficient balance (₹${liveWalletBalance}). Need ₹${Math.ceil(Number(paymentItem.amount || 0) - liveWalletBalance)} more.`}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPaymentModalOpen(false);
+                      navigate(user ? 'profile' : 'login');
+                    }}
+                    className="px-3 py-1 rounded-lg bg-black text-white font-bold text-[11px] hover:bg-zinc-800 transition"
+                  >
+                    {user ? 'Top Up Wallet →' : 'Sign In →'}
+                  </button>
+                </div>
+              )}
+              </div>
               )}
             </div>
 
             {/* Pay Button */}
             <button
               onClick={handlePay}
-              disabled={isProcessing}
-              className="w-full bg-[#5A4BDA] hover:bg-[#4938C7] disabled:opacity-75 text-white font-black py-3.5 px-6 rounded-2xl text-base shadow-lg shadow-[#5A4BDA]/30 transition flex items-center justify-center gap-2"
+              disabled={isProcessing || (paymentMethod === 'wallet' && (!user || liveWalletBalance < Number(paymentItem.amount || 0)))}
+              className="w-full bg-[#5A4BDA] hover:bg-[#4938C7] disabled:opacity-50 disabled:cursor-not-allowed text-white font-black py-3.5 px-6 rounded-2xl text-base shadow-lg shadow-[#5A4BDA]/30 transition flex items-center justify-center gap-2"
             >
               {isProcessing ? (
                 <>

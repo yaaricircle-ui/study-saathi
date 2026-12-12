@@ -33,6 +33,7 @@ export default function MentorsPage() {
   const [selectedSubject, setSelectedSubject] = useState('All Subjects');
   const [searchQuery, setSearchQuery] = useState('');
   const [sortBy, setSortBy] = useState('rating');
+  const [bookingPaymentMode, setBookingPaymentMode] = useState('direct');
 
   // Booking Modal State
   const [bookingModalOpen, setBookingModalOpen] = useState(false);
@@ -47,7 +48,10 @@ export default function MentorsPage() {
     const q = user?.email ? `?email=${encodeURIComponent(user.email)}` : '';
     fetch(`/api/student/subscription${q}`)
       .then(r => r.json())
-      .then(d => setStudentSubInfo(d))
+      .then(d => {
+        setStudentSubInfo(d);
+        if (Number(d.classesRemaining || 0) > 0) setBookingPaymentMode('credit');
+      })
       .catch(() => {});
   }, [user?.email]);
 
@@ -153,8 +157,10 @@ export default function MentorsPage() {
     const examName = selectedExam !== 'All Exams' ? selectedExam : selectedMentor.exams_taught.split(',')[0].trim();
     const rate = Math.max(0, Number(selectedMentor.hourly_rate ?? 0));
 
-    // Direct booking for Free (₹0) mentors without payment modal
-    if (rate === 0) {
+    const useCredit = rate > 0 && bookingPaymentMode === 'credit' && studentSubInfo.classesRemaining > 0;
+
+    // Direct booking for Free (₹0) mentors OR when using a Subscription Class Credit
+    if (rate === 0 || useCredit) {
       try {
         const res = await fetch('/api/mentors/book', {
           method: 'POST',
@@ -169,16 +175,20 @@ export default function MentorsPage() {
             date: bookingDate,
             timeSlot: bookingTime,
             topicDoubt: topicDoubt.trim() || 'Conceptual revision and exam strategy roadmap',
-            amount: 0,
-            paymentMethod: 'FREE (₹0)'
+            amount: useCredit ? 0 : 0,
+            useSubscriptionCredit: useCredit,
+            paymentMethod: useCredit ? 'SUBSCRIPTION_CREDIT' : 'FREE (₹0)'
           })
         });
         const data = await res.json();
         if (res.ok && data.success) {
           setBookingModalOpen(false);
-          showToast('Free 1-on-1 session booked! Open Profile → Online Classes to join.', 'success');
+          if (useCredit) {
+            setStudentSubInfo(prev => ({ ...prev, classesRemaining: Math.max(0, prev.classesRemaining - 1) }));
+          }
+          showToast(useCredit ? 'Booked using 1 Subscription Class Credit!' : 'Free 1-on-1 session booked! Open Profile → Online Classes to join.', 'success');
         } else {
-          showToast(data.error || 'Could not book free session', 'error');
+          showToast(data.error || 'Could not book session', 'error');
         }
       } catch {
         showToast('Network error booking session', 'error');
@@ -707,6 +717,37 @@ export default function MentorsPage() {
                     ></textarea>
                   </div>
 
+                  {/* Subscription Credit vs Direct Teacher Payment */}
+                  {Number(selectedMentor.hourly_rate) > 0 && studentSubInfo.classesRemaining > 0 && (
+                    <div className="p-3.5 rounded-xl border border-indigo-200 bg-indigo-50/50 space-y-2 text-xs">
+                      <div className="font-extrabold text-zinc-900">Choose Payment Option</div>
+                      <label className="flex items-center justify-between gap-2 p-2 rounded-lg bg-white border border-indigo-200 cursor-pointer">
+                        <span className="flex items-center gap-2 font-bold text-zinc-800">
+                          <input
+                            type="radio"
+                            name="bookingPayMode"
+                            checked={bookingPaymentMode === 'credit'}
+                            onChange={() => setBookingPaymentMode('credit')}
+                          />
+                          <span>Use 1 Subscription Class Credit</span>
+                        </span>
+                        <span className="text-[11px] font-extrabold text-[#0F766E]">{studentSubInfo.classesRemaining} left • ₹0</span>
+                      </label>
+                      <label className="flex items-center justify-between gap-2 p-2 rounded-lg bg-white border border-zinc-200 cursor-pointer">
+                        <span className="flex items-center gap-2 font-bold text-zinc-800">
+                          <input
+                            type="radio"
+                            name="bookingPayMode"
+                            checked={bookingPaymentMode === 'direct'}
+                            onChange={() => setBookingPaymentMode('direct')}
+                          />
+                          <span>Pay Mentor Directly</span>
+                        </span>
+                        <span className="text-[11px] font-extrabold text-zinc-900">₹{selectedMentor.hourly_rate}</span>
+                      </label>
+                    </div>
+                  )}
+
                   {/* Pricing Summary */}
                   <div className="bg-zinc-50 p-3.5 rounded-xl border border-zinc-200 flex items-center justify-between text-xs">
                     <div>
@@ -716,7 +757,11 @@ export default function MentorsPage() {
                     <div className="text-right">
                       <span className="text-zinc-500 block">Total Fee</span>
                       <span className="text-base font-black text-zinc-950">
-                        {Number(selectedMentor.hourly_rate) === 0 ? 'FREE (₹0)' : `₹${selectedMentor.hourly_rate}`}
+                        {Number(selectedMentor.hourly_rate) === 0
+                          ? 'FREE (₹0)'
+                          : bookingPaymentMode === 'credit' && studentSubInfo.classesRemaining > 0
+                            ? '1 Class Credit (₹0)'
+                            : `₹${selectedMentor.hourly_rate}`}
                       </span>
                     </div>
                   </div>

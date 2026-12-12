@@ -428,10 +428,10 @@ export default function HomePage() {
                   <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
                 </button>
                 <button
-                  onClick={() => navigate('study-materials')}
+                  onClick={() => navigate('notes')}
                   className="inline-flex items-center gap-2 bg-white hover:bg-indigo-50 text-[#5A4BDA] font-bold px-5 py-3 rounded-xl border border-indigo-200 transition text-xs sm:text-sm shadow-2xs"
                 >
-                  <span>Free Study Materials</span>
+                  <span>Notes &amp; Study Library</span>
                 </button>
                 <button
                   onClick={() => navigate('become-mentor')}

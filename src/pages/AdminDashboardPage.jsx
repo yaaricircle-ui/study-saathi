@@ -54,6 +54,7 @@ import {
 } from 'lucide-react';
 import { saveFirebaseConfig, getDefaultFirebaseConfig } from '../services/firebase';
 import { getStudentPortalUrl } from '../config/portals';
+import { ACADEMIC_EXAM_GROUPS, SUBJECT_FILTERS } from '../constants/exams';
 
 export default function AdminDashboardPage({ standalone = false }) {
   const { user, setUser, setAuthSession, navigate, showToast } = useApp();
@@ -190,6 +191,7 @@ export default function AdminDashboardPage({ standalone = false }) {
   const [pyqTitle, setPyqTitle] = useState('');
   const [pyqFile, setPyqFile] = useState(null);
   const [pyqExp, setPyqExp] = useState('');
+  const [pyqPrice, setPyqPrice] = useState('0');
 
   const [smTitle, setSmTitle] = useState('');
   const [smExam, setSmExam] = useState('UPSC CSE');
@@ -961,6 +963,7 @@ export default function AdminDashboardPage({ standalone = false }) {
       formData.append('type', 'pdf');
       formData.append('title', pyqTitle || `${pyqExam} ${pyqYear} ${pyqSubject} Question Paper`);
       formData.append('explanation', pyqExp);
+      formData.append('price', pyqPrice || '0');
       if (pyqFile) formData.append('file', pyqFile);
 
       await fetch('/api/pyqs', {
@@ -972,6 +975,7 @@ export default function AdminDashboardPage({ standalone = false }) {
       setPyqTitle('');
       setPyqFile(null);
       setPyqExp('');
+      setPyqPrice('0');
       loadAllAdminData();
     } catch (e) {
       console.error(e);
@@ -1165,7 +1169,6 @@ export default function AdminDashboardPage({ standalone = false }) {
     { title: 'Subscriptions', icon: Award },
     { title: 'PYQs', icon: HelpCircle },
     { title: 'Test Series', icon: FileText },
-    { title: 'Study Materials', icon: FolderOpen },
     { title: 'Orders & Sales', icon: ShoppingCart },
     { title: 'Payments', icon: DollarSign },
     { title: 'Content Management', icon: Megaphone },
@@ -9106,14 +9109,13 @@ export default function AdminDashboardPage({ standalone = false }) {
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 <div>
-                  <label className="font-semibold block mb-1">Exam</label>
+                  <label className="font-semibold block mb-1">Exam / Level</label>
                   <select value={pyqExam} onChange={e => setPyqExam(e.target.value)} className="w-full p-2 bg-slate-50 border rounded-xl">
-                    <option value="UPSC CSE">UPSC CSE</option>
-                    <option value="JEE Main & Adv">JEE Main &amp; Adv</option>
-                    <option value="NEET UG">NEET UG</option>
-                    <option value="SSC CGL">SSC CGL</option>
-                    <option value="Banking">Banking</option>
-                    <option value="Defense">Defense</option>
+                    {ACADEMIC_EXAM_GROUPS.map(grp => (
+                      <optgroup key={grp.group} label={grp.group}>
+                        {grp.exams.map(ex => <option key={ex} value={ex}>{ex}</option>)}
+                      </optgroup>
+                    ))}
                   </select>
                 </div>
                 <div>
@@ -9122,25 +9124,33 @@ export default function AdminDashboardPage({ standalone = false }) {
                     <option value="Prelims">Prelims</option>
                     <option value="Mains">Mains</option>
                     <option value="Tier 1">Tier 1</option>
+                    <option value="Board Exam">Board Exam</option>
+                    <option value="Semester / PG">Semester / PG</option>
                     <option value="Full Paper">Full Paper</option>
                   </select>
                 </div>
                 <div>
                   <label className="font-semibold block mb-1">Subject</label>
                   <select value={pyqSubject} onChange={e => setPyqSubject(e.target.value)} className="w-full p-2 bg-slate-50 border rounded-xl">
-                    {['Polity', 'History', 'Economy', 'Geography', 'Physics', 'Chemistry', 'Biology', 'Maths', 'General Studies'].map(s => <option key={s} value={s}>{s}</option>)}
+                    {SUBJECT_FILTERS.filter(s => s !== 'All Subjects').map(s => <option key={s} value={s}>{s}</option>)}
                   </select>
                 </div>
                 <div>
                   <label className="font-semibold block mb-1">Year</label>
                   <select value={pyqYear} onChange={e => setPyqYear(e.target.value)} className="w-full p-2 bg-slate-50 border rounded-xl">
-                    {[2025, 2024, 2023, 2022, 2021, 2020, 2019].map(y => <option key={y} value={y}>{y}</option>)}
+                    {[2026, 2025, 2024, 2023, 2022, 2021, 2020, 2019].map(y => <option key={y} value={y}>{y}</option>)}
                   </select>
                 </div>
               </div>
-              <div>
-                <label className="font-semibold block mb-1">Upload PYQ Question Paper PDF *</label>
-                <input type="file" accept=".pdf" required onChange={e => setPyqFile(e.target.files[0])} className="w-full p-2 bg-slate-50 border rounded-xl text-[11px]" />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div>
+                  <label className="font-semibold block mb-1">Upload PYQ PDF *</label>
+                  <input type="file" accept=".pdf" required onChange={e => setPyqFile(e.target.files[0])} className="w-full p-2 bg-slate-50 border rounded-xl text-[11px]" />
+                </div>
+                <div>
+                  <label className="font-semibold block mb-1">Price (₹, 0 = Free)</label>
+                  <input type="number" min="0" value={pyqPrice} onChange={e => setPyqPrice(e.target.value)} placeholder="0 for Free" className="w-full p-2 bg-slate-50 border rounded-xl" />
+                </div>
               </div>
               <div>
                 <label className="font-semibold block mb-1">Paper Overview / Key Topics (Optional)</label>

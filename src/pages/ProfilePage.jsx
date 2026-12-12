@@ -240,7 +240,8 @@ export default function ProfilePage() {
           body: JSON.stringify({
             id: user?.id,
             name: editName,
-            bio: editBio
+            bio: editBio,
+            avatar: selectedAvatar
           })
         });
       } catch (err) {
@@ -1066,19 +1067,55 @@ export default function ProfilePage() {
 
               <form onSubmit={handleUpdateProfile} className="space-y-4 text-xs">
                 <div>
-                  <label className="font-bold text-zinc-700 block mb-2">Select Profile Avatar</label>
-                  <div className="flex items-center gap-3 flex-wrap">
-                    {AVATAR_OPTIONS.map((imgUrl, idx) => (
-                      <img
-                        key={idx}
-                        src={imgUrl}
-                        alt="Avatar Option"
-                        onClick={() => setSelectedAvatar(imgUrl)}
-                        className={`w-12 h-12 rounded-full object-cover cursor-pointer transition border-2 ${
-                          selectedAvatar === imgUrl ? 'border-[#5A4BDA] scale-110 shadow-md ring-2 ring-indigo-100' : 'border-zinc-200 opacity-70 hover:opacity-100'
-                        }`}
+                  <label className="font-bold text-zinc-700 block mb-2">Profile Picture (Upload Photo or Choose Avatar)</label>
+                  <div className="flex items-center gap-4 flex-wrap">
+                    <img
+                      src={selectedAvatar}
+                      alt="Current Avatar"
+                      className="w-16 h-16 rounded-2xl object-cover border-2 border-[#5A4BDA] shadow-sm"
+                    />
+                    <label className="cursor-pointer px-4 py-2 rounded-xl bg-zinc-900 hover:bg-black text-white font-bold text-xs transition inline-flex items-center gap-1.5">
+                      <Upload className="w-3.5 h-3.5" />
+                      <span>Upload Custom Photo</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={async (e) => {
+                          const file = e.target.files?.[0];
+                          if (!file || !user?.id) return;
+                          const fd = new FormData();
+                          fd.append('id', user.id);
+                          fd.append('avatar', file);
+                          try {
+                            const res = await fetch('/api/auth/avatar', { method: 'POST', body: fd });
+                            const data = await res.json();
+                            if (res.ok && data.avatar) {
+                              setSelectedAvatar(data.avatar);
+                              setUser(prev => ({ ...prev, avatar: data.avatar }));
+                              showToast('Profile picture updated!');
+                            } else {
+                              showToast(data.error || 'Could not upload photo', 'error');
+                            }
+                          } catch {
+                            showToast('Upload error', 'error');
+                          }
+                        }}
                       />
-                    ))}
+                    </label>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      {AVATAR_OPTIONS.map((imgUrl, idx) => (
+                        <img
+                          key={idx}
+                          src={imgUrl}
+                          alt="Avatar Option"
+                          onClick={() => setSelectedAvatar(imgUrl)}
+                          className={`w-10 h-10 rounded-full object-cover cursor-pointer transition border-2 ${
+                            selectedAvatar === imgUrl ? 'border-[#5A4BDA] scale-110 shadow-md ring-2 ring-indigo-100' : 'border-zinc-200 opacity-70 hover:opacity-100'
+                          }`}
+                        />
+                      ))}
+                    </div>
                   </div>
                 </div>
 
@@ -1112,12 +1149,11 @@ export default function ProfilePage() {
                       onChange={(e) => setTargetExam(e.target.value)}
                       className="w-full px-3.5 py-2.5 bg-zinc-50 border border-zinc-200 rounded-xl focus:outline-none focus:border-[#5A4BDA] font-medium"
                     >
-                      <option>UPSC CSE</option>
-                      <option>JEE Main & Advanced</option>
-                      <option>NEET UG</option>
-                      <option>SSC CGL</option>
-                      <option>Banking (IBPS/SBI)</option>
-                      <option>Defense (NDA/CDS)</option>
+                      {ACADEMIC_EXAM_GROUPS.map(grp => (
+                        <optgroup key={grp.group} label={grp.group}>
+                          {grp.exams.map(ex => <option key={ex} value={ex}>{ex}</option>)}
+                        </optgroup>
+                      ))}
                     </select>
                   </div>
 
