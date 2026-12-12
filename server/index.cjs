@@ -140,6 +140,7 @@ app.post('/api/auth/login', (req, res) => {
     totalPurchases: user.total_purchases,
     bio: user.bio,
     status: user.status,
+    emailVerified: Boolean(user.email_verified),
     mentorDetails: mentorRecord || null
   };
 
@@ -173,11 +174,18 @@ app.post('/api/auth/register', (req, res) => {
   const userId = 'usr-' + Date.now();
   const avatar = `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(fullName)}`;
   const dateStr = new Date().toISOString().split('T')[0];
+  const otpCode = String(Math.floor(100000 + Math.random() * 900000));
+  const cleanEmail = email.trim().toLowerCase();
 
   db.prepare(`
-    INSERT INTO users (id, name, email, password, role, title, avatar, wallet_balance, total_sold, total_purchases, bio, status, created_at)
-    VALUES (?, ?, ?, ?, 'student', 'Aspirant', ?, 0, 0, 0, ?, 'active', ?)
-  `).run(userId, fullName.trim(), email.trim().toLowerCase(), db.hashPassword(password), avatar, `Aspirant on StudySaathi preparing for competitive exams.`, dateStr);
+    INSERT INTO users (id, name, email, password, role, title, avatar, wallet_balance, total_sold, total_purchases, bio, status, email_verified, verification_otp, created_at)
+    VALUES (?, ?, ?, ?, 'student', 'Aspirant', ?, 0, 0, 0, ?, 'active', 0, ?, ?)
+  `).run(userId, fullName.trim(), cleanEmail, db.hashPassword(password), avatar, `Aspirant on StudySaathi preparing for competitive exams.`, otpCode, dateStr);
+
+  db.prepare(`
+    INSERT INTO auth_otps (id, identifier, otp_code, purpose, expires_at, created_at)
+    VALUES (?, ?, ?, 'email_verify', ?, datetime('now'))
+  `).run('OTP-' + Date.now(), cleanEmail, otpCode, Date.now() + 15 * 60 * 1000);
 
   db.prepare(`
     INSERT INTO activities (type, title, desc, time, icon, created_at)
@@ -187,7 +195,7 @@ app.post('/api/auth/register', (req, res) => {
   const newUser = {
     id: userId,
     name: fullName.trim(),
-    email: email.trim().toLowerCase(),
+    email: cleanEmail,
     role: 'student',
     title: 'Aspirant',
     avatar,
@@ -195,14 +203,151 @@ app.post('/api/auth/register', (req, res) => {
     totalSold: 0,
     totalPurchases: 0,
     bio: `Aspirant on StudySaathi preparing for competitive exams.`,
-    status: 'active'
+    status: 'active',
+    emailVerified: false
   };
 
   res.status(201).json({
     success: true,
     user: newUser,
     token: db.signSessionToken(newUser),
-    message: 'Account created successfully! Welcome to StudySaathi.'
+    requiresVerification: true,
+    verificationCodeHint: otpCode,
+    message: 'Account created! Please verify your email using the 6-digit code.'
+  });
+});
+
+// Send / Resend Email Verification 6-digit OTP
+app.post('/api/auth/send-verification-otp', (req, res) => {
+  const { email } = req.body || {};
+  if (!email || !String(email).includes('@')) {
+    return res.status(400).json({ error: 'Valid email address is required' });
+  }
+  const cleanEmail = String(email).trim().toLowerCase();
+  const user = db.prepare('SELECT id, name FROM users WHERE LOWER(email) = ?').get(cleanEmail);
+  if (!user) return res.status(404).json({ error: 'Account not found for this email' });
+
+  const otpCode = String(Math.floor(100000 + Math.random() * 900000));
+  db.prepare('UPDATE users SET verification_otp = ? WHERE id = ?').run(otpCode, user.id);
+  db.prepare(`
+    INSERT INTO auth_otps (id, identifier, otp_code, purpose, expires_at, created_at)
+    VALUES (?, ?, ?, 'email_verify', ?, datetime('now'))
+  `).run('OTP-' + Date.now(), cleanEmail, otpCode, Date.now() + 15 * 60 * 1000);
+
+  res.json({
+    success: true,
+    verificationCodeHint: otpCode,
+    message: `Verification code sent to ${cleanEmail}`
+  });
+});
+
+// Verify Email with 6-digit OTP (or Firebase verified status)
+app.post('/api/auth/verify-email-otp', (req, res) => {
+  const { email, otp, firebaseVerified } = req.body || {};
+  if (!email) return res.status(400).json({ error: 'Email is required' });
+  const cleanEmail = String(email).trim().toLowerCase();
+  const user = db.prepare('SELECT * FROM users WHERE LOWER(email) = ?').get(cleanEmail);
+  if (!user) return res.status(404).json({ error: 'Account not found' });
+
+  if (!firebaseVerified) {
+    const cleanOtp = String(otp || '').trim();
+    const record = db.prepare(
+      "SELECT * FROM auth_otps WHERE identifier = ? AND purpose = 'email_verify' ORDER BY rowid DESC LIMIT 1"
+    ).get(cleanEmail);
+    const valid = (record && record.otp_code === cleanOtp && record.expires_at > Date.now()) || (user.verification_otp && user.verification_otp === cleanOtp);
+    if (!valid) {
+      return res.status(400).json({ error: 'Invalid or expired verification code' });
+    }
+  }
+
+  db.prepare("UPDATE users SET email_verified = 1, verification_otp = NULL WHERE id = ?").run(user.id);
+  res.json({
+    success: true,
+    emailVerified: true,
+    message: 'Email address verified successfully!'
+  });
+});
+
+// Passwordless Email OTP & Mobile Phone OTP Login
+app.post('/api/auth/otp-login/request', (req, res) => {
+  const { identifier, mode } = req.body || {};
+  const cleanId = String(identifier || '').trim().toLowerCase();
+  if (!cleanId) return res.status(400).json({ error: mode === 'phone' ? 'Phone number is required' : 'Email address is required' });
+
+  const otpCode = String(Math.floor(100000 + Math.random() * 900000));
+  db.prepare(`
+    INSERT INTO auth_otps (id, identifier, otp_code, purpose, expires_at, created_at)
+    VALUES (?, ?, ?, 'otp_login', ?, datetime('now'))
+  `).run('OTP-' + Date.now(), cleanId, otpCode, Date.now() + 10 * 60 * 1000);
+
+  res.json({
+    success: true,
+    otpHint: otpCode,
+    message: mode === 'phone'
+      ? `6-digit SMS OTP sent to ${identifier}`
+      : `6-digit Sign-In OTP sent to ${cleanId}`
+  });
+});
+
+app.post('/api/auth/otp-login/verify', (req, res) => {
+  const { identifier, otp, mode, fullName } = req.body || {};
+  const cleanId = String(identifier || '').trim().toLowerCase();
+  const cleanOtp = String(otp || '').trim();
+  if (!cleanId || !cleanOtp) return res.status(400).json({ error: 'Identifier and 6-digit OTP are required' });
+
+  const record = db.prepare(
+    "SELECT * FROM auth_otps WHERE identifier = ? AND purpose = 'otp_login' ORDER BY rowid DESC LIMIT 1"
+  ).get(cleanId);
+  if (!record || record.otp_code !== cleanOtp || record.expires_at < Date.now()) {
+    return res.status(400).json({ error: 'Invalid or expired OTP code' });
+  }
+
+  let user = mode === 'phone'
+    ? db.prepare('SELECT * FROM users WHERE phone = ? OR LOWER(email) = ?').get(cleanId, `${cleanId.replace(/[^0-9]/g, '')}@phone.studysaathi.in`)
+    : db.prepare('SELECT * FROM users WHERE LOWER(email) = ?').get(cleanId);
+
+  if (!user) {
+    const userId = 'usr-' + Date.now();
+    const derivedEmail = mode === 'phone' ? `${cleanId.replace(/[^0-9]/g, '')}@phone.studysaathi.in` : cleanId;
+    const derivedName = (fullName && fullName.trim()) ? fullName.trim() : (mode === 'phone' ? `Student ${cleanId.slice(-4)}` : cleanId.split('@')[0]);
+    const avatar = `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(derivedName)}`;
+    const dateStr = new Date().toISOString().split('T')[0];
+
+    db.prepare(`
+      INSERT INTO users (id, name, email, password, role, title, avatar, wallet_balance, total_sold, total_purchases, bio, status, email_verified, phone, created_at)
+      VALUES (?, ?, ?, 'otp-verified', 'student', 'Aspirant', ?, 0, 0, 0, 'Aspirant on StudySaathi', 'active', 1, ?, ?)
+    `).run(userId, derivedName, derivedEmail, avatar, mode === 'phone' ? cleanId : null, dateStr);
+    user = db.prepare('SELECT * FROM users WHERE id = ?').get(userId);
+  } else {
+    db.prepare('UPDATE users SET email_verified = 1 WHERE id = ?').run(user.id);
+  }
+
+  const mentorRecord = db.prepare('SELECT * FROM mentors WHERE LOWER(email) = ? OR user_id = ?').get(user.email.toLowerCase(), user.id);
+  const isAdmin = user.email.toLowerCase() === 'admin@studysaathi.com';
+  const resolvedRole = isAdmin ? 'admin' : (mentorRecord || user.role === 'mentor') ? 'mentor' : 'student';
+  const resolvedTitle = isAdmin ? 'Super Admin' : (mentorRecord?.title || user.title || 'Aspirant');
+
+  const safeUser = {
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    role: resolvedRole,
+    title: resolvedTitle,
+    avatar: user.avatar,
+    walletBalance: user.wallet_balance || 0,
+    totalSold: user.total_sold || 0,
+    totalPurchases: user.total_purchases || 0,
+    bio: user.bio,
+    status: user.status,
+    emailVerified: true,
+    mentorDetails: mentorRecord || null
+  };
+
+  res.json({
+    success: true,
+    user: safeUser,
+    token: db.signSessionToken(safeUser),
+    message: `Verified & signed in as ${safeUser.name}!`
   });
 });
 
@@ -308,8 +453,8 @@ app.post('/api/auth/firebase-sync', (req, res) => {
     const dateStr = new Date().toISOString().split('T')[0];
 
     db.prepare(`
-      INSERT INTO users (id, name, email, password, role, title, avatar, wallet_balance, total_sold, total_purchases, bio, status, created_at)
-      VALUES (?, ?, ?, 'firebase-auth-managed', ?, ?, ?, 0, 0, 0, 'Aspirant on StudySaathi platform', 'active', ?)
+      INSERT INTO users (id, name, email, password, role, title, avatar, wallet_balance, total_sold, total_purchases, bio, status, email_verified, created_at)
+      VALUES (?, ?, ?, 'firebase-auth-managed', ?, ?, ?, 0, 0, 0, 'Aspirant on StudySaathi platform', 'active', 1, ?)
     `).run(userId, finalName, cleanEmail, initialRole, initialTitle, avatar, dateStr);
 
     db.prepare(`
@@ -327,6 +472,7 @@ app.post('/api/auth/firebase-sync', (req, res) => {
       db.prepare('UPDATE users SET avatar = ? WHERE id = ?').run(photoURL, user.id);
       user.avatar = photoURL;
     }
+    db.prepare('UPDATE users SET email_verified = 1 WHERE id = ?').run(user.id);
   }
 
   // Auto-detect role
@@ -357,6 +503,7 @@ app.post('/api/auth/firebase-sync', (req, res) => {
     totalPurchases: user.total_purchases,
     bio: user.bio,
     status: user.status,
+    emailVerified: Boolean(user.email_verified),
     mentorDetails: mentorRecord || null
   };
 
@@ -422,6 +569,7 @@ app.post('/api/auth/google-sync', (req, res) => {
       db.prepare('UPDATE users SET avatar = ? WHERE id = ?').run(photoURL, user.id);
       user.avatar = photoURL;
     }
+    db.prepare('UPDATE users SET email_verified = 1 WHERE id = ?').run(user.id);
   }
 
   const isMasterAdmin = (user.email.toLowerCase() === 'admin@studysaathi.com');

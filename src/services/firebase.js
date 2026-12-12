@@ -8,7 +8,9 @@ import {
   signInWithRedirect,
   getRedirectResult,
   GoogleAuthProvider, 
+  GithubAuthProvider,
   sendPasswordResetEmail, 
+  sendEmailVerification,
   signOut,
   updateProfile,
   onAuthStateChanged
@@ -171,6 +173,43 @@ export const firebaseSignInWithGoogle = async () => {
       code: error.code, 
       message: mapFirebaseAuthError(error) 
     };
+  }
+};
+
+export const firebaseSignInWithGitHub = async () => {
+  try {
+    if (!auth) initFirebase();
+    const provider = new GithubAuthProvider();
+    const result = await signInWithPopup(auth, provider);
+    return { success: true, user: result.user };
+  } catch (error) {
+    if (error.code === 'auth/popup-blocked') {
+      try {
+        const provider = new GithubAuthProvider();
+        await signInWithRedirect(auth, provider);
+        return { success: false, redirecting: true, code: error.code, message: 'Redirecting to GitHub Sign-In...' };
+      } catch (redirErr) {
+        return { success: false, code: redirErr.code, message: mapFirebaseAuthError(redirErr) };
+      }
+    }
+    return {
+      success: false,
+      code: error.code,
+      message: mapFirebaseAuthError(error)
+    };
+  }
+};
+
+export const firebaseSendVerificationEmail = async () => {
+  try {
+    if (!auth) initFirebase();
+    if (auth && auth.currentUser && !auth.currentUser.emailVerified) {
+      await sendEmailVerification(auth.currentUser);
+      return { success: true, message: `Firebase verification link sent to ${auth.currentUser.email}` };
+    }
+    return { success: false, message: 'No unverified Firebase session active' };
+  } catch (error) {
+    return { success: false, code: error.code, message: mapFirebaseAuthError(error) };
   }
 };
 

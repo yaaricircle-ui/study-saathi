@@ -418,7 +418,21 @@ function initDatabase() {
       status TEXT DEFAULT 'active',
       created_at TEXT
     );
+
+    CREATE TABLE IF NOT EXISTS auth_otps (
+      id TEXT PRIMARY KEY,
+      identifier TEXT NOT NULL,
+      otp_code TEXT NOT NULL,
+      purpose TEXT NOT NULL,
+      expires_at INTEGER NOT NULL,
+      created_at TEXT
+    );
   `);
+
+  // Safe schema migrations for existing SQLite databases
+  ensureColumn('users', 'email_verified', 'INTEGER DEFAULT 0');
+  ensureColumn('users', 'verification_otp', 'TEXT');
+  ensureColumn('users', 'phone', 'TEXT');
 
   // Safe schema migrations for existing SQLite databases
   ensureColumn('notes', 'file_url', 'TEXT');

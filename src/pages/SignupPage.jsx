@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
 import logoImg from '../assets/logo.png';
 import { 
@@ -13,9 +13,9 @@ import {
   ShieldCheck, 
   Users, 
   Award,
-  X 
+  X
 } from 'lucide-react';
-import { isFirebaseConfigured, firebaseSignInWithGoogle } from '../services/firebase';
+import { isFirebaseConfigured, firebaseSignInWithGoogle, firebaseSignInWithGitHub, firebaseCheckGoogleRedirect, firebaseSignUp, firebaseSendVerificationEmail } from '../services/firebase';
 
 export default function SignupPage() {
   const { navigate, goBack, setAuthSession, showToast } = useApp();
@@ -27,6 +27,37 @@ export default function SignupPage() {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+
+  // Email Verification Step State
+  const [pendingVerification, setPendingVerification] = useState(null); // { user, token, email, otpHint }
+  const [verifyOtpInput, setVerifyOtpInput] = useState('');
+  const [verifyingEmail, setVerifyingEmail] = useState(false);
+
+  useEffect(() => {
+    if (!isFirebaseConfigured()) return;
+    firebaseCheckGoogleRedirect().then(async (fb) => {
+      if (fb.success && fb.user) {
+        setLoading(true);
+        try {
+          const res = await fetch('/api/auth/firebase-sync', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              uid: fb.user.uid,
+              email: fb.user.email,
+              displayName: fb.user.displayName,
+              photoURL: fb.user.photoURL
+            })
+          });
+          const data = await res.json();
+          if (res.ok && data.success) {
+            handleRouteRole(data.user, data.token || '');
+          }
+        } catch {}
+        setLoading(false);
+      }
+    });
+  }, []);
 
   // Google Modal State
   const [showGoogleModal, setShowGoogleModal] = useState(false);
@@ -74,7 +105,19 @@ export default function SignupPage() {
       const data = await res.json();
 
       if (res.ok && data.success) {
-        handleRouteRole(data.user, data.token || '');
+        // Also register in Firebase & trigger Firebase email verification link if configured
+        if (isFirebaseConfigured()) {
+          firebaseSignUp(email.trim(), password.trim(), fullName.trim()).then((fbRes) => {
+            if (fbRes.success) firebaseSendVerificationEmail().catch(() => {});
+          }).catch(() => {});
+        }
+        setPendingVerification({
+          user: data.user,
+          token: data.token || '',
+          email: data.user.email,
+          otpHint: data.verificationCodeHint || ''
+        });
+        showToast('Account created! Enter the 6-digit email verification code.');
       } else {
         setErrorMsg(data.error || 'Registration failed');
         showToast(data.error || 'Registration failed', 'error');
@@ -128,6 +171,77 @@ export default function SignupPage() {
     setShowGoogleModal(true);
   };
 
+  const handleGitHubSignupClick = async () => {
+    setErrorMsg('');
+    setLoading(true);
+    const fb = await firebaseSignInWithGitHub();
+    if (fb.success && fb.user) {
+      try {
+        const res = await fetch('/api/auth/firebase-sync', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            uid: fb.user.uid,
+            email: fb.user.email || `${fb.user.uid}@github.studysaathi.in`,
+            displayName: fb.user.displayName || 'GitHub Learner',
+            photoURL: fb.user.photoURL
+          })
+        });
+        const data = await res.json();
+        if (res.ok && data.success) {
+          handleRouteRole(data.user, data.token || '');
+          setLoading(false);
+          return;
+        }
+      } catch {}
+    }
+    setLoading(false);
+    if (!fb.success && !fb.redirecting) {
+      setErrorMsg(fb.message || 'GitHub sign-up requires GitHub provider enabled in Firebase Console.');
+    }
+  };
+
+  const handleVerifySignupOtp = async (e) => {
+    e.preventDefault();
+    if (!pendingVerification || !verifyOtpInput.trim()) return;
+    setVerifyingEmail(true);
+    setErrorMsg('');
+    try {
+      const res = await fetch('/api/auth/verify-email-otp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: pendingVerification.email, otp: verifyOtpInput.trim() })
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        showToast('Email verified successfully!');
+        handleRouteRole({ ...pendingVerification.user, emailVerified: true }, pendingVerification.token);
+      } else {
+        setErrorMsg(data.error || 'Invalid verification code');
+      }
+    } catch {
+      setErrorMsg('Network error verifying email');
+    } finally {
+      setVerifyingEmail(false);
+    }
+  };
+
+  const handleResendSignupOtp = async () => {
+    if (!pendingVerification) return;
+    try {
+      const res = await fetch('/api/auth/send-verification-otp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: pendingVerification.email })
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setPendingVerification(prev => ({ ...prev, otpHint: data.verificationCodeHint || prev.otpHint }));
+        showToast('New verification code sent!');
+      }
+    } catch {}
+  };
+
   const handleExecuteGoogleSync = async (googleUser) => {
     setShowGoogleModal(false);
     setLoading(true);
@@ -147,7 +261,19 @@ export default function SignupPage() {
       const data = await res.json();
 
       if (res.ok && data.success) {
-        handleRouteRole(data.user, data.token || '');
+        // Also register in Firebase & trigger Firebase email verification link if configured
+        if (isFirebaseConfigured()) {
+          firebaseSignUp(email.trim(), password.trim(), fullName.trim()).then((fbRes) => {
+            if (fbRes.success) firebaseSendVerificationEmail().catch(() => {});
+          }).catch(() => {});
+        }
+        setPendingVerification({
+          user: data.user,
+          token: data.token || '',
+          email: data.user.email,
+          otpHint: data.verificationCodeHint || ''
+        });
+        showToast('Account created! Enter the 6-digit email verification code.');
       } else {
         setErrorMsg(data.error || 'Could not register with Google.');
       }
@@ -253,21 +379,77 @@ export default function SignupPage() {
               </button>
             </div>
 
-            {/* Google OAuth Button */}
-            <button
-              type="button"
-              onClick={handleGoogleSignupClick}
-              disabled={loading}
-              className="w-full py-2.5 px-4 bg-white hover:bg-zinc-50 border-2 border-zinc-200 hover:border-zinc-400 rounded-xl font-bold text-xs text-zinc-800 shadow-xs transition flex items-center justify-center gap-3 disabled:opacity-50 mb-5"
-            >
-              <svg className="w-4 h-4" viewBox="0 0 24 24">
-                <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
-                <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
-                <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"/>
-                <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/>
-              </svg>
-              <span>Sign up with Google</span>
-            </button>
+            {/* Social OAuth Buttons (Google + GitHub) */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-5">
+              <button
+                type="button"
+                onClick={handleGoogleSignupClick}
+                disabled={loading}
+                className="w-full py-2.5 px-4 bg-white hover:bg-zinc-50 border-2 border-zinc-200 hover:border-zinc-400 rounded-xl font-bold text-xs text-zinc-800 shadow-xs transition flex items-center justify-center gap-2.5 disabled:opacity-50"
+              >
+                <svg className="w-4 h-4" viewBox="0 0 24 24">
+                  <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+                  <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+                  <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"/>
+                  <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/>
+                </svg>
+                <span>Google</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleGitHubSignupClick}
+                disabled={loading}
+                className="w-full py-2.5 px-4 bg-zinc-950 hover:bg-black border-2 border-zinc-950 rounded-xl font-bold text-xs text-white shadow-xs transition flex items-center justify-center gap-2.5 disabled:opacity-50"
+              >
+                <svg className="w-4 h-4 shrink-0 fill-current" viewBox="0 0 24 24"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/></svg>
+                <span>GitHub</span>
+              </button>
+            </div>
+
+            {pendingVerification ? (
+              <form onSubmit={handleVerifySignupOtp} className="p-5 rounded-2xl bg-indigo-50/70 border border-indigo-200 space-y-4">
+                <div>
+                  <h4 className="text-base font-black text-zinc-950">Verify Your Email Address</h4>
+                  <p className="text-xs text-zinc-600 mt-1">
+                    Enter the 6-digit verification code for <strong>{pendingVerification.email}</strong> (we also triggered a Firebase verification email if enabled).
+                  </p>
+                </div>
+                {pendingVerification.otpHint && (
+                  <div className="p-2.5 rounded-xl bg-white border border-indigo-200 text-xs font-semibold text-indigo-950">
+                    Your 6-Digit Verification Code: <span className="font-mono font-black">{pendingVerification.otpHint}</span>
+                  </div>
+                )}
+                {errorMsg && (
+                  <div className="p-3 rounded-xl bg-zinc-900 text-white text-xs font-bold">{errorMsg}</div>
+                )}
+                <input
+                  type="text"
+                  required
+                  maxLength="6"
+                  value={verifyOtpInput}
+                  onChange={(e) => setVerifyOtpInput(e.target.value)}
+                  placeholder="Enter 6-digit code"
+                  className="w-full px-4 py-3 bg-white border border-indigo-200 rounded-xl text-sm font-mono tracking-widest focus:outline-none focus:border-[#5A4BDA]"
+                />
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={handleResendSignupOtp}
+                    className="text-xs font-bold text-[#5A4BDA] hover:underline"
+                  >
+                    Resend Code
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={verifyingEmail}
+                    className="px-5 py-2.5 bg-[#5A4BDA] hover:bg-[#4938C7] text-white rounded-xl text-xs font-bold"
+                  >
+                    {verifyingEmail ? 'Verifying...' : 'Verify & Enter StudySaathi →'}
+                  </button>
+                </div>
+              </form>
+            ) : (
+            <>
 
             <div className="relative flex items-center justify-center mb-5">
               <div className="border-t border-zinc-200 w-full"></div>
@@ -420,6 +602,8 @@ export default function SignupPage() {
                 )}
               </button>
             </form>
+            </>
+            )}
           </div>
 
           <div className="mt-6 pt-4 border-t border-zinc-100 text-center text-xs text-zinc-500">
